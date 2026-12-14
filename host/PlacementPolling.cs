@@ -1,0 +1,30 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace PSAICanvas {
+// An unavailable target needs no synchronous COM read every UI tick. A new
+// pending set or explicit placement bypasses this wait. No stale document list
+// is used for the actual write: FillCapture.Place validates target and geometry.
+internal sealed class PlacementPolling {
+    string key="";int failures;DateTime next;
+    sealed class Retry { public int failures;public DateTime next; }
+    readonly Dictionary<string,Retry> retries=new Dictionary<string,Retry>();
+    public bool Due(string pending,DateTime now,bool explicitRequest=false){return explicitRequest || pending!=key || now>=next;}
+    public void Wait(string pending,DateTime now){if(pending!=key)failures=0;key=pending;failures=Math.Min(4,failures+1);next=now.AddSeconds(Math.Min(15,Math.Pow(2,failures)));}
+    public void Ready(){key="";failures=0;next=DateTime.MinValue;}
+    // A broken file/layer must not monopolize the whole return queue. Prefer
+    // ready results even for a manual retry; bypass backoff only if none exist.
+    public string Next(IEnumerable<string> candidates,DateTime now,bool explicitRequest=false){
+        var ids=candidates.ToArray();var active=new HashSet<string>(ids);
+        foreach(var id in retries.Keys.Where(id=>!active.Contains(id)).ToArray())retries.Remove(id);
+        foreach(var id in ids){Retry retry;if(!retries.TryGetValue(id,out retry) || now>=retry.next)return id;}
+        return explicitRequest?ids.OrderBy(id=>retries[id].next).FirstOrDefault():null;
+    }
+    public void Failed(string id,DateTime now){
+        Retry retry;if(!retries.TryGetValue(id,out retry))retries[id]=retry=new Retry();
+        retry.failures=Math.Min(4,retry.failures+1);retry.next=now.AddSeconds(Math.Min(15,Math.Pow(2,retry.failures)));
+    }
+    public void Complete(string id){retries.Remove(id);Ready();}
+}
+}

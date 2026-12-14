@@ -1,0 +1,179 @@
+/* In WebView the material can sample other plugin surfaces. The document in
+   Photoshop is a separate window. Give the frame its own readable base. */
+:root[data-ui=ios][data-theme] {
+  --st-bg: #272727;
+  --st-rail: #303030;
+  --st-surface: #373737;
+  --st-field: #434343;
+  --st-raised: #4d4d4d;
+  --st-text: #f7f7f7;
+  --st-muted: #c2c2c2;
+  --st-line: #ffffff24;
+  --st-accent: #80bdff;
+  --st-tint: #80bdff1a;
+  --action: #f5f5f5;
+  --on-action: #202020;
+  --glass: rgb(59 59 59 / 95%);
+  --glass-edge: inset 0 1px 0 #ffffff24, inset 0 -1px 0 #00000019;
+  --lift: var(--glass-edge), 0 3px 10px #00000020;
+  --blur: blur(14px);
+  --st-ease: cubic-bezier(.22,.85,.22,1);
+}
+:root[data-ui=ios][data-theme=light] {
+  --st-bg: #f4f4f4;
+  --st-rail: #ededed;
+  --st-surface: #fff;
+  --st-field: #f1f1f1;
+  --st-raised: #e6e6e6;
+  --st-text: #202020;
+  --st-muted: #5d5d5d;
+  --st-line: #0000001c;
+  --st-accent: #005dbb;
+  --st-tint: #0066bb0e;
+  --action: #242424;
+  --on-action: #fff;
+  --glass: rgb(255 255 255 / 93%);
+  --glass-edge: inset 0 1px 0 #ffffffeb, inset 0 -1px 0 #0000000c;
+  --lift: var(--glass-edge), 0 2px 8px #0000000d;
+}
+:root[data-ui=ios][data-theme] {
+  & .taskbar-composer .taskbar.composer-layout,
+  & .taskbar-resting #taskbar-rest-bar {
+    background: var(--st-surface);
+    border-color: var(--st-line);
+    box-shadow: var(--glass-edge);
+  }
+  & .taskbar-composer .taskbar.composer-layout { border-radius: 24px; }
+  & .taskbar-resting #taskbar-rest-bar { border-radius: 999px; }
+  & .taskbar-composer[data-generation-mode] .composer-editor {
+    padding-left: 10px;
+    border-radius: 14px;
+    background: var(--st-bg);
+    box-shadow: inset 0 0 0 1px var(--st-line);
+    transition: box-shadow 140ms;
+  }
+  & .taskbar-composer[data-generation-mode=codex] .composer-editor {
+    box-shadow: inset 3px 0 0 var(--st-accent), inset 0 0 0 1px var(--st-line);
+  }
+  & .taskbar-composer .composer-editor:focus-within {
+    outline: 1px solid var(--st-accent);
+    outline-offset: -1px;
+  }
+  & .taskbar-composer .composer-top-actions,
+  & .taskbar-composer .composer-counter,
+  & .chat-studio .chat-window-actions {
+    border-radius: 999px;
+    background: var(--st-field);
+    box-shadow: var(--glass-edge);
+  }
+  & .taskbar-composer :is(#reference-add,#reference-canvas) {
+    background: var(--st-field);
+    border: 1px solid var(--st-line);
+    border-radius: 50%;
+  }
+  & .taskbar-composer .reference-card { box-shadow: inset 0 0 0 1px var(--st-line); }
+  & .taskbar-composer .status-row .generation-mode-switch {
+    background: var(--st-field);
+    border-radius: 999px;
+    color: var(--st-text);
+  }
+  & .taskbar-composer .generation-mode-switch[data-mode=codex] { color: var(--st-accent); }
+  & .taskbar-composer :is(#generate,#cancel),
+  & .taskbar-resting #taskbar-rest-bar :is(#generate,#cancel),
+  & .chat-studio #composer .controls :is(#send,#stop),
+  & #settings .footer .primary {
+    background: var(--action);
+    color: var(--on-action);
+    box-shadow: var(--lift);
+    border-radius: 999px;
+  }
+  & .taskbar-composer :is(#generate,#cancel)::after { color: var(--on-action); }
+  & .chat-studio #send::before { background-color: currentColor; }
+  & .taskbar-resting #taskbar-rest-bar .rest-prompt { background: var(--st-bg); }
+
+  & .chat-studio .library-brand { margin: 0 2px 16px; padding: 0; gap: 8px; }
+  & .chat-studio .library-brand strong { flex: 1; font-size: 24px; line-height: 1.35; }
+  & .chat-studio .library-actions,
+  & .chat-studio .chat-window-actions {
+    display: inline-flex;
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+  }
+  & .chat-studio .chat-window-actions { padding: 2px; }
+  & .chat-studio header .chat-window-actions button,
+  & .chat-studio .library-actions button {
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border-radius: 50%;
+    color: var(--st-text);
+  }
+  & .chat-studio .library-actions #new { background: var(--action); color: var(--on-action); }
+  & .chat-studio .library-search { border-radius: 999px; background: var(--st-surface); }
+  & .chat-studio .conversation-group h2 { font-size: 11px; font-weight: 600; }
+  & .chat-studio .conversation-row[data-active=true] {
+    background: var(--st-surface);
+    box-shadow: var(--lift);
+    border-radius: 16px;
+  }
+  & .chat-studio .conversation-row[data-active=true]::before { content: none; }
+  & .chat-studio .conversation-row[data-active=true] .conversation-title { color: var(--st-text); font-weight: 650; }
+  & .chat-studio header strong { font-size: clamp(14px, 1.9vw, 20px); line-height: 1.4; }
+  & .chat-studio .message.user { margin-right: 0; background: var(--st-field); border-radius: 19px 19px 7px 19px; }
+  & .chat-studio .message .text { font-size: 14px; line-height: 1.8; }
+  & .chat-studio #composer {
+    background: var(--st-surface);
+    border: 1px solid var(--st-line);
+    border-radius: 24px;
+    box-shadow: var(--lift);
+  }
+  & .chat-studio #composer:focus-within { border-color: var(--st-muted); }
+  & .chat-studio #composer .controls #effort-toggle { border-radius: 999px; }
+  & :is(.chat-studio,.taskbar-composer) :is(#skills-panel,#effort-panel,#composer-skills-panel,#reference-mentions,#conversation-menu,#liquid-select-menu),
+  & .chat-studio #conversation-rename-form {
+    background: var(--glass);
+    border: 1px solid var(--st-line);
+    border-radius: 18px;
+    box-shadow: var(--lift), 0 10px 32px #0000001c;
+    backdrop-filter: var(--blur);
+  }
+  & #settings .settings-nav { background: var(--st-field); border-radius: 18px; }
+  & #settings .settings-nav.sliding-selection::before {
+    display: block;
+    border: 0;
+    border-radius: 12px;
+    background: var(--st-surface);
+    box-shadow: var(--lift);
+  }
+  & #settings .settings-nav button[aria-selected=true] { background: transparent; color: var(--st-text); }
+  & #settings .settings-card { box-shadow: var(--glass-edge); }
+  & #settings .settings-page:not([hidden]) { animation: page-arrive 175ms var(--st-ease); }
+  & :is(button,select,[role=option]):focus-visible { outline: 2px solid var(--st-accent); outline-offset: -2px; }
+}
+@keyframes page-arrive {
+  from { opacity: .75; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root[data-ui=ios][data-theme] {
+    --glass: var(--st-surface);
+    --blur: none;
+    --st-line: var(--st-muted);
+  }
+  :root[data-ui=ios][data-theme] :is(#sidebar-scrim,#conversation-dialog,#settings .footer) { backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-ui=ios] * { scroll-behavior: auto !important; }
+  :root[data-ui=ios] *, :root[data-ui=ios] *::before, :root[data-ui=ios] *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.canvas-glass{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;border-radius:inherit;z-index:-1}
+:root[data-ui=ios] .canvas-glass-active .glass-ready:is(.taskbar.composer-layout,#taskbar-rest-bar,#liquid-select-menu,#composer-skills-panel,#reference-mentions){isolation:isolate;background:transparent!important;box-shadow:inset 0 1px 0 #ffffff70,inset 0 -1px 1px #00000039,0 5px 16px #00000021}
+:root[data-ui=ios] .canvas-glass-active :is(.composer-editor,.rest-prompt){background:rgb(16 16 16 / 36%)!important}
+:root[data-ui=ios][data-theme=light] .canvas-glass-active :is(.composer-editor,.rest-prompt){background:rgb(255 255 255 / 48%)!important}
+:root[data-ui=ios] .canvas-glass-active .canvas-glass{display:block}
+body:not(.canvas-glass-active) .canvas-glass{display:none}

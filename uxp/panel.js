@@ -1,0 +1,231 @@
+'use strict';
+const nativePlatform = globalThis.aiFillPropertiesPlatform || null;
+const photoshop = nativePlatform ? null : require('photoshop'), uxp = nativePlatform ? null : require('uxp');
+const ControllerType = nativePlatform ? globalThis.AIFillPropertiesController : require('./controller.js');
+const $ = id => document.getElementById(id);
+let visible = false, timer = null, changeTimer = null;
+let renderKey = '';
+let appearance = 'ios', theme = 'dark', hostStartup = null, hostAttempted = false;
+const cards = [];
+let previewId = '', previewRevision = 0, previewRaw = false;
+let candidatePage = 0, pageBatch = '', pageSelection = '', lastView = null;
+function changePage(delta) {
+  if (!visible || !lastView || !lastView.matched || lastView.selecting) return;
+  const pages = Math.max(1, Math.ceil(lastView.total / 4));
+  const next = Math.max(0, Math.min(pages - 1, candidatePage + delta));
+  if (next === candidatePage) return;
+  candidatePage = next; render(lastView);
+  const source = delta > 0 ? $('variants-next') : $('variants-previous');
+  (source.getAttribute('aria-disabled') === 'true' ? (delta > 0 ? $('variants-previous') : $('variants-next')) : source).focus();
+}
+function closePreview(restoreFocus) {
+  previewRevision++;
+  $('full-preview').hidden = true;
+  $('full-image').hidden = true;
+  $('full-image').removeAttribute('src');
+  if (restoreFocus && visible) $('preview-open').focus();
+}
+async function openPreview() {
+  if (!visible || !previewId || !$('full-preview').hidden) return;
+  const id = previewId, revision = ++previewRevision;
+  $('full-preview').hidden = false; text($('preview-message'), '正在读取完整预览…');
+  text($('preview-dimensions'), ''); $('full-image').hidden = true; $('preview-close').focus();
+  try {
+    const value = await request('/v1/preview', { resultId: id, ...(previewRaw ? {unprotected:true} : {}) });
+    if (!visible || revision !== previewRevision || id !== previewId) return;
+    if (!value.image) throw new Error('预览暂不可用');
+    attribute($('full-image'), 'src', value.image); $('full-image').hidden = false;
+    text($('preview-message'), ''); text($('preview-dimensions'), value.width + ' × ' + value.height);
+  } catch (error) { if (visible && revision === previewRevision) text($('preview-message'), error.message || '预览读取失败，请关闭后重试'); }
+}
+function applyAppearance(value, colorTheme) {
+  if (value) appearance = value === 'classic' ? 'classic' : 'ios';
+  if (colorTheme) theme = colorTheme === 'light' ? 'light' : 'dark';
+  const name = appearance + ' theme-' + theme;
+  if (document.documentElement.className !== name) document.documentElement.className = name;
+  if (document.body.className !== name) document.body.className = name;
+}
+function text(node, value) { value = String(value || ''); if (node.textContent !== value) node.textContent = value; }
+function attribute(node, name, value) { value = String(value); if (node.getAttribute(name) !== value) node.setAttribute(name, value); }
+function setupCards() {
+  if (cards.length) return;
+  for (let index = 1; index <= 4; index++) {
+    const entry = { node: $('variant-' + index), image: $('variant-image-' + index), number: $('variant-number-' + index), label: $('variant-label-' + index), mark: $('variant-mark-' + index), pending: $('variant-pending-' + index), id: '', disabled: true };
+    const activate = () => { if (visible && !entry.disabled && entry.id) controller.select(entry.id, !!lastView.unprotected); };
+    entry.node.addEventListener('click', activate);
+    entry.node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(); } });
+    cards.push(entry);
+  }
+  const retry = () => { if (visible && !$('retry').hidden && !hostStartup) { hostAttempted = false; controller.invalidate(); controller.refresh(); } };
+  $('retry').addEventListener('click', retry);
+  $('retry').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); retry(); } });
+  $('preview-open').addEventListener('dblclick', openPreview);
+  $('preview-open').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPreview(); } });
+  $('preview-close').addEventListener('click', () => closePreview(true));
+  $('preview-close').addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ' || event.key === 'Escape') { event.preventDefault(); closePreview(true); } });
+  $('full-preview').addEventListener('keydown', event => { if (event.key === 'Escape') { event.preventDefault(); closePreview(true); } else if (event.key === 'Tab') { event.preventDefault(); $('preview-close').focus(); } });
+  for (const pair of [['variants-previous', -1], ['variants-next', 1]]) {
+    const node = $(pair[0]);
+    node.addEventListener('click', () => changePage(pair[1]));
+    node.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); changePage(pair[1]); } });
+  }
+}
+async function readHealth() {
+  if (nativePlatform) return nativePlatform.readHealth();
+  const response = await fetch('http://localhost:35867/v1/health');
+  if (!response.ok) throw new Error('RECAST 正在准备，请稍候…');
+  const state = await response.json();
+  if (!state.ok || state.product !== 'RECAST') throw new Error('RECAST 正在准备，请稍候…');
+  return state;
+}
+let lastActivity = null, checkingHealth = false, nativeReadAt = 0;
+async function syncAppearance() {
+  if (checkingHealth) return;
+  checkingHealth = true;
+  try {
+    const state = await readHealth();
+    if (!visible) return;
+    applyAppearance(state.uiAppearance, state.uiTheme);
+    const activity = state.activity || {};
+    const next = JSON.stringify([activity.busy, activity.placing, activity.photoshopExecuting, activity.capturingReference, activity.pending, activity.stage]);
+    if (lastActivity !== null && next !== lastActivity) changed();
+    lastActivity = next;
+    const nativeReadDue = Date.now() - nativeReadAt >= (lastView && lastView.matched ? 1200 : 3600);
+    if (nativePlatform && !changeTimer && (nativeReadDue || controller.retryPending)) { nativeReadAt = Date.now(); await controller.refresh(); }
+    else if (controller.retryPending && !changeTimer && !activity.photoshopExecuting && !activity.placing && !activity.capturingReference && !(activity.busy && ['capture', 'canvas'].includes(activity.stage))) await controller.refresh();
+  } catch (error) {
+    lastActivity = 'offline';
+    if (nativePlatform && visible) render(lastView && lastView.matched ? { ...lastView, canSelect: false, error: error.message || '属性窗暂未连接' } : { matched: false, disconnected: true, hint: error.message || '属性窗暂未连接' });
+  } finally { checkingHealth = false; }
+}
+async function ensureHost() {
+  try { return await readHealth(); } catch (error) {
+    if (!visible || nativePlatform) throw error;
+    if (hostStartup) return hostStartup;
+    if (hostAttempted) throw new Error('RECAST 暂未就绪，请稍后重试。');
+    hostAttempted = true;
+    hostStartup = startHost().finally(() => { hostStartup = null; });
+    return hostStartup;
+  }
+}
+async function startHost() {
+  render({ matched: false, hint: '正在准备 RECAST…' });
+  try {
+    // Photoshop exposes the PiPL ScopeString as this automation event.
+    // This invokes the installed native launcher,
+    // whose single-instance host owns the taskbar, chat, and this panel bridge.
+    await photoshop.core.executeAsModal(async () => {
+      const result = await photoshop.action.batchPlay([{ _obj: 'com.local.recast.generate', _options: { dialogOptions: 'silent' } }], {});
+      const error = result.find(value => value._obj === 'error');
+      if (error) throw new Error(error.message || 'RECAST 暂未就绪');
+    }, { commandName: '启动 RECAST' });
+    for (let attempt = 0; attempt < 20 && visible; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 400));
+      try { const state = await readHealth(); if (visible) applyAppearance(state.uiAppearance, state.uiTheme); return state; } catch {}
+    }
+    throw new Error('RECAST 暂未就绪');
+  } catch (error) {
+    throw new Error('RECAST 暂未就绪，请稍后重试。');
+  }
+}
+async function context(options) {
+  // COM creates and closes temporary documents while preparing a result.
+  // Do not inspect their transient layer objects from notification callbacks.
+  const health = await ensureHost(), activity = health.activity || {};
+  if (activity.photoshopExecuting || activity.placing || activity.capturingReference || (activity.busy && ['capture', 'canvas'].includes(activity.stage))) return { contextPending: true };
+  // One serialized host owns all Photoshop reads and writes. A generation
+  // starting after the health response is checked again by that dispatcher.
+  return request('/v1/context', { passive: !!(options && options.passive) });
+}
+async function request(path, data) {
+  if (nativePlatform) return nativePlatform.request(path, data);
+  const response = await fetch('http://localhost:35867' + path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-RECAST-Panel': '1' }, body: JSON.stringify({ ...data, panelRevision: 'generation-select-20261210' }) });
+  if (!response.ok) throw new Error('本机面板连接失败（' + response.status + '）');
+  const result = await response.json(); if (!result.ok) throw new Error(result.error || '切换未完成'); return result.value;
+}
+let promptGroup='';
+function updateGroup(view,selected){
+  const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect');
+  if(!button||!body||!field||!copy||!protect)return;
+  function toggle(open){body.hidden=!open;button.textContent='本组提示词 '+(open?'⌃':'⌄');button.setAttribute('aria-expanded',String(open));}
+  if(promptGroup!==view.batchId || !view.matched){promptGroup=view.batchId;toggle(false);copy.textContent='复制';}
+  field.value=view.instruction||'本组未记录提示词';copy.disabled=!view.instruction;
+  button.onclick=()=>toggle(body.hidden);
+  copy.onclick=async()=>{if(copy.disabled)return;try{await navigator.clipboard.writeText(view.instruction);copy.textContent='已复制';}
+    catch(e){field.focus();if(field.select)field.select();copy.textContent='请按 Ctrl+C';}};
+  protect.hidden=!view.hasFullOutpaint;protect.disabled=!view.canSelect||view.selecting||!selected;
+  protect.textContent='原图保护　'+(view.unprotected?'关':'开');protect.setAttribute('aria-pressed',String(!view.unprotected));
+  protect.onclick=()=>{if(selected && !protect.disabled)controller.select(selected.id,!view.unprotected);};
+  for(const action of [button,copy,protect]){
+    action.setAttribute('aria-disabled',String(!!action.disabled));
+    action.onkeydown=event=>{if(!action.disabled && !event.repeat && (event.key==='Enter'||event.key===' ')){event.preventDefault();action.onclick();}};
+  }
+}
+function render(view) {
+  if (!visible) return;
+  setupCards();
+  if (view.uiAppearance || view.uiTheme) applyAppearance(view.uiAppearance, view.uiTheme);
+  lastView = view;
+  const selected = view.matched && view.items.find(item => item.selected);
+  updateGroup(view,selected);
+  if (view.matched) {
+    const batch = view.batchId || JSON.stringify(view.context || [view.layerName]);
+    const selection = selected ? selected.id : '';
+    if (batch !== pageBatch || (selection && selection !== pageSelection)) candidatePage = selected ? Math.floor((selected.number - 1) / 4) : 0;
+    pageBatch = batch; pageSelection = selection;
+    candidatePage = Math.max(0, Math.min(Math.max(0, Math.ceil(view.total / 4) - 1), candidatePage));
+  }
+  const key = JSON.stringify([view, candidatePage]);
+  if (key === renderKey) return;
+  renderKey = key;
+  $('empty').hidden = !!view.matched; $('properties').hidden = !view.matched;
+  if (!view.matched) { if (previewId) closePreview(false); previewId = ''; text($('empty-label'), view.hint + (view.error ? '\n' + view.error : '')); $('retry').hidden = !view.disconnected; return; }
+  text($('layer-name'), view.layerName || 'RECAST 生成图层');
+  text($('count'), (selected ? selected.number : '—') + '/' + view.total);
+  const pages = Math.max(1, Math.ceil(view.total / 4));
+  $('variant-pages').hidden = pages <= 1;
+  text($('variants-page-label'), (candidatePage + 1) + ' / ' + pages);
+  for (const pair of [['variants-previous', candidatePage === 0], ['variants-next', candidatePage === pages - 1]]) {
+    const disabled = pair[1] || !!view.selecting;
+    attribute($(pair[0]), 'aria-disabled', disabled); attribute($(pair[0]), 'tabindex', disabled ? -1 : 0);
+  }
+  const preview = selected || view.items.find(item => !item.pending && !item.unavailable) || view.items[0];
+  const nextPreview = preview && !preview.pending && !preview.unavailable && preview.thumbnail ? preview.id : '';
+  if (nextPreview !== previewId || previewRaw !== !!view.unprotected) { closePreview(false); previewId = nextPreview; previewRaw = !!view.unprotected; }
+  attribute($('preview-open'), 'aria-disabled', !previewId); attribute($('preview-open'), 'tabindex', previewId ? 0 : -1);
+  const previewImage = $('selected-image');
+  previewImage.hidden = !preview || !preview.thumbnail;
+  if (preview) {
+    attribute(previewImage, 'src', preview.thumbnail); attribute(previewImage, 'alt', (preview.label || '方案 ' + preview.number) + ' · 完整预览');
+    text($('selected-label'), preview.label || '方案 ' + preview.number);
+  } else { previewImage.removeAttribute('src'); text($('selected-label'), '方案生成后将在这里显示'); }
+  // Four persistent plain containers avoid UXP's native TIconButton subtree
+  // lifetime while images arrive. Never destroy/recreate nodes during paint.
+  for (let index = 0; index < cards.length; index++) {
+    const entry = cards[index], item = view.items.find(value => value.number === candidatePage * 4 + index + 1);
+    entry.node.hidden = !item;
+    if (!item) { entry.id = ''; entry.disabled = true; continue; }
+    entry.id = item.id; entry.disabled = !!view.selecting || !view.canSelect || !!item.pending || !!item.unavailable;
+    const name = 'variant-card' + (item.selected ? ' selected' : '') + (entry.disabled ? ' disabled' : '');
+    if (entry.node.className !== name) entry.node.className = name;
+    const title = item.label || '方案 ' + item.number;
+    text(entry.number, item.number); attribute(entry.image, 'alt', title);
+    attribute(entry.node, 'aria-label', title); attribute(entry.node, 'aria-pressed', !!item.selected); attribute(entry.node, 'aria-disabled', entry.disabled); attribute(entry.node, 'tabindex', entry.disabled ? -1 : 0);
+    if (entry.image.getAttribute('src') !== item.thumbnail) entry.image.setAttribute('src', item.thumbnail);
+    text(entry.label, item.label); entry.label.hidden = !item.label; entry.mark.hidden = !item.selected; entry.pending.hidden = !item.pending;
+  }
+  text($('status'), view.error || view.hint || (view.selecting ? '正在切换…' : !view.canSelect ? '正在载入，稍后可选择' : view.items.length < view.total ? '方案逐张到达，已完成的方案可先选' : ''));
+}
+const controller = new ControllerType({ context, request, render });
+if (photoshop && photoshop.imaging) require('./canvas-material.js')(photoshop);
+function changed() { if (!visible) return; controller.invalidate(); if (changeTimer) clearTimeout(changeTimer); if (visible) changeTimer = setTimeout(() => { changeTimer = null; if (visible) controller.refresh(); }, 200); }
+const panelLifecycle = {
+  show() { if (!visible) { hostAttempted = false; nativeReadAt = 0; } visible = true; renderKey = ''; setupCards(); syncAppearance(); if (!nativePlatform) controller.refresh(); if (!timer) timer = setInterval(() => { if (visible) syncAppearance(); }, 1200); },
+  hide() { closePreview(false); visible = false; controller.invalidate(); if (timer) clearInterval(timer); if (changeTimer) clearTimeout(changeTimer); timer = changeTimer = null; },
+  destroy() { closePreview(false); visible = false; controller.invalidate(); if (timer) clearInterval(timer); if (changeTimer) clearTimeout(changeTimer); timer = changeTimer = null; }
+};
+if (nativePlatform) nativePlatform.setup(panelLifecycle);
+else {
+  try { photoshop.action.addNotificationListener(['select', 'make', 'delete', 'close', 'open', 'placedLayerReplaceContents', 'historyStateChanged'], changed); } catch (error) { /* Reopening the panel explicitly refreshes context. */ }
+  uxp.entrypoints.setup({ panels: { 'recast-properties': panelLifecycle } });
+}

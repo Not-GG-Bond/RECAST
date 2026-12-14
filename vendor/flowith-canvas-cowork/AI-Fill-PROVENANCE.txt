@@ -1,0 +1,8 @@
+Flowith Canvas Cowork, official CLI contract d59d24a.
+Vendored from the local official-tool distribution; scripts and MIT LICENSE retained.
+Copyright (c) 2026 Flowith AI. See LICENSE.
+AI Fill adds a narrow, documented adapter patch to the pinned official CLI:
+- `unlimited-precheck` performs read-only active-campaign and unlimited-queue checks for a bound Flowith user.
+- `FLOWITH_UNLIMITED_MODE`, `FLOWITH_UNLIMITED_CHANNEL`, and `FLOWITH_EXPECTED_USER_ID` cause the official image request to carry the verified access context; eligibility is checked again immediately before send.
+- The verified DesignFlow 0.7.22 adapter selected `channel1`; AI Fill never falls back to a credit-billed request when this path fails.
+The upstream image generation and media APIs are otherwise unchanged. AI Fill separately keeps its durable pre-submit journal and read-only card recovery. Runtime and CLI hashes are recorded by the build manifest; the upstream MIT license is retained.

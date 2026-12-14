@@ -1,0 +1,144 @@
+/* The dark composer shares the original controls and restores them for Classic. */
+body.fill-taskbar .taskbar{transition:border-color .18s ease}
+body.fill-taskbar.taskbar-inactive .taskbar{border-color:#ffffff24}
+@media(prefers-reduced-motion:reduce){body.fill-taskbar .taskbar{transition:none}}
+:root[data-ui=ios][data-theme]:has(.fill-taskbar){--taskbar-radius:25px;background:transparent}
+:root[data-ui=ios]:has(.fill-taskbar){color-scheme:dark;color:#f5f5f7}
+:root[data-ui=ios] .taskbar-composer .composer-layout{display:flex;flex-direction:column;gap:0;height:100vh;padding:15px 17px 10px;border:1px solid #ffffff30;border-radius:var(--taskbar-radius);background:linear-gradient(135deg,#3d3e43,#2c2d31 58%,#303136);box-shadow:inset 0 1px 0 #ffffff12}
+:root[data-ui=ios] .taskbar-composer .input-row{display:none}
+.composer-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-height:52px}
+.composer-references{min-width:0;flex:1}
+.composer-prompt-modes{flex:0 0 auto}
+:root[data-ui=ios] .taskbar-composer #promptMode{width:91px;height:27px;min-height:0;margin:0;padding:0 19px 0 8px;border:1px solid #ffffff1c;border-radius:9px;background-color:#ffffff08;color:inherit;font:11px 'Segoe UI','Microsoft YaHei UI',sans-serif;cursor:pointer}
+:root[data-ui=ios][data-theme=light] .taskbar-composer #promptMode{border-color:#28354a18;background-color:#ffffff70}
+.composer-utilities{display:flex;align-items:center;gap:2px;padding-top:0;flex-shrink:0}
+:root[data-ui=ios] .taskbar-composer .composer-utilities :is(.icon,.grip,.pin){position:static;width:25px;height:25px;padding:0;border-radius:8px;color:#a5a5ad;background:transparent;font-size:16px;line-height:25px}
+:root[data-ui=ios] .taskbar-composer .composer-utilities button:hover{background:#ffffff12;color:#ffffff}
+:root[data-ui=ios] .taskbar-composer .composer-utilities .grip{font-size:19px;line-height:23px}
+:root[data-ui=ios] .taskbar-composer .composer-utilities .pin{font-size:0}
+:root[data-ui=ios] .taskbar-composer .composer-utilities .pin::before{content:'';display:inline-block;width:16px;height:16px;vertical-align:middle;background:center/16px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b4bd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m16 3 5 5-4 2-2 5-3-3-5 5m5-5-3-3 5-2z'/%3E%3C/svg%3E")}
+:root[data-ui=ios] .taskbar-composer .composer-utilities .pin[aria-pressed=true]{background:#0a84ff20;color:#83bcff}
+:root[data-ui=ios] .taskbar-composer .composer-utilities .grip:disabled{color:#72727b}
+:root[data-ui=ios] .taskbar-composer #references-panel{display:flex;gap:9px;height:52px;padding:0;border:0;background:none;color:inherit}
+:root[data-ui=ios] .taskbar-composer #reference-list{gap:9px;max-width:calc(100% - 100px)}
+:root[data-ui=ios] .taskbar-composer #reference-list:empty{display:none}
+:root[data-ui=ios] .taskbar-composer .reference-card{border:1px solid #ffffff20;background:#202125;border-radius:12px}
+:root[data-ui=ios] .taskbar-composer .reference-number{top:3px;left:3px;background:#ffffffed;color:#33343a;box-shadow:0 0 0 1px #00000006}
+:root[data-ui=ios] .taskbar-composer #reference-add{border:0;background:#ffffff07;color:#a6a6af;border-radius:13px;font-size:23px}
+:root[data-ui=ios] .taskbar-composer #reference-add:hover:enabled{background:#ffffff12;color:#f5f5f7}
+#reference-canvas{display:flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:52px;padding:0;border:1px solid var(--line,#ffffff20);border-radius:10px;color:inherit;background:transparent}
+:root[data-ui=ios] .taskbar-composer #reference-canvas{border:0;background:#ffffff07;color:#a6a6af;border-radius:11px}
+:root[data-ui=ios] .taskbar-composer #reference-canvas:hover:enabled{background:#ffffff12;color:#f5f5f7}
+#reference-canvas:disabled{opacity:.4;cursor:default}
+#reference-list{max-width:calc(100% - 100px)}
+.composer-editor{display:flex;flex:1;min-height:60px;margin:9px 0 6px}
+:root[data-ui=ios] .taskbar-composer #prompt{display:block;resize:none;width:100%;height:100%;min-height:60px;padding:3px 1px;border:0;border-radius:0;background:none;color:#fafafa;font:14px/1.65 'Segoe UI','Microsoft YaHei UI',sans-serif;white-space:pre-wrap;overflow:auto;box-shadow:none;outline:0}
+:root[data-ui=ios] .taskbar-composer #prompt::placeholder{color:#a0a0a8}
+:root[data-ui=ios] .taskbar-composer #prompt:focus{border:0;box-shadow:none;outline:0}
+.composer-controls{display:flex;align-items:center;gap:7px;height:43px;flex-shrink:0;min-width:0}
+:root[data-ui=ios] .taskbar-composer .composer-controls button{flex-shrink:0}
+:root[data-ui=ios] .taskbar-composer #references-open{width:27px;height:31px;padding:0;font-size:0;color:#b4b4bd;border-radius:9px}
+:root[data-ui=ios] .taskbar-composer #references-open::before{content:'@';font-size:16px;line-height:31px}
+:root[data-ui=ios] .taskbar-composer #references-open:hover{background:#ffffff0b;color:#e7f2ff}
+.composer-model{position:relative;min-width:0;flex:0 1 132px}
+.composer-model::before{content:'✦';position:absolute;left:9px;top:3px;font-size:18px;color:#88baff;pointer-events:none}
+:root[data-ui=ios] .taskbar-composer .composer-controls select{height:31px;background-color:#ffffff0c;border:0;border-radius:18px;color:#e7e7ed;font-size:12px;cursor:pointer}
+:root[data-ui=ios] .taskbar-composer .composer-controls select option{background:#27282c;color:#eeeeee}
+:root[data-ui=ios] .taskbar-composer #model{width:100%;min-width:105px;padding:0 17px 0 29px}
+:root[data-ui=ios] .taskbar-composer #mode{width:85px;padding:0 8px;font-size:12px}
+:root[data-ui=ios] .taskbar-composer #chat-open{width:31px;height:31px;font-size:0;padding:0;border-radius:9px;color:#b4b4bd}
+:root[data-ui=ios] .taskbar-composer #chat-open::before{content:'';display:inline-block;width:18px;height:18px;vertical-align:middle;background:center/18px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b4b4bd' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'/%3E%3Cpath d='M7 9h10M7 13h6'/%3E%3C/svg%3E")}
+:root[data-ui=ios] .taskbar-composer #chat-open:hover{background:#ffffff0b;color:#e7f2ff}
+:root[data-ui=ios] .taskbar-composer .composer-options{width:27px;height:31px;padding:0;border-radius:9px;color:#b4b4bd;font-size:20px;letter-spacing:1px;line-height:22px}
+:root[data-ui=ios] .taskbar-composer .composer-options:hover,:root[data-ui=ios] .taskbar-composer .composer-options[aria-expanded=true]{background:#ffffff0b;color:#e7f2ff}
+.composer-spacer{flex:1;min-width:0}
+.composer-counter{display:flex;align-items:center;gap:0;flex-shrink:0;border:1px solid #ffffff17;border-radius:23px;height:42px;padding:0 4px}
+:root[data-ui=ios] .taskbar-composer .count-step{width:25px;height:30px;border-radius:50%;padding:0;font-size:19px;color:#aaaab2;line-height:28px}
+:root[data-ui=ios] .taskbar-composer .count-step:hover:enabled{background:#ffffff12;color:#ffffff}
+:root[data-ui=ios] .taskbar-composer .count-step:disabled{color:#72727b;opacity:.65}
+:root[data-ui=ios] .taskbar-composer .composer-counter #count{width:27px;height:30px;border-radius:7px;padding:0;background:none;color:#e7e7ed;font-size:13px;font-weight:600;text-align:center;text-align-last:center;appearance:none}
+:root[data-ui=ios] .taskbar-composer #generate,:root[data-ui=ios] .taskbar-composer #cancel{display:block;width:39px;height:39px;padding:0;flex-shrink:0;border:1px solid #54a7ff;border-radius:50%;background:#0a84ff;color:#fff;box-shadow:0 2px 7px #0066dd33;font-size:0}
+:root[data-ui=ios] .taskbar-composer #generate::before{content:'↑';font-size:26px;line-height:35px;font-weight:400}
+:root[data-ui=ios] .taskbar-composer #cancel::before{content:'■';font-size:13px;line-height:35px}
+:root[data-ui=ios] .taskbar-composer #generate:hover:enabled,:root[data-ui=ios] .taskbar-composer #cancel:hover:enabled{background:#3095ff}
+:root[data-ui=ios] .taskbar-composer .status-row{height:19px;padding:3px 1px 0;gap:5px;flex-shrink:0;color:#aaaab2;font-size:9px;min-width:0}
+:root[data-ui=ios] .taskbar-composer .status-row #status{font-size:9px;color:#a1a8b4;min-width:20px}
+:root[data-ui=ios] .taskbar-composer .indicator{width:4px;height:4px;background:#30d158}
+:root[data-ui=ios] .taskbar-composer .indicator.busy{background:#64b5ff}
+:root[data-ui=ios] .taskbar-composer :is(.stage-label,#elapsed){font-size:9px;color:#99caff}
+:root[data-ui=ios] .taskbar-composer #resolution-info{font-size:9px;flex:0 1 180px;max-width:180px;color:#a1a8b4}
+:root[data-ui=ios] .taskbar-composer .status-row button{font-size:9px;color:#b5cae5;padding:0}
+:root[data-ui=ios] .taskbar-composer .progress{left:19px;right:19px;bottom:0;height:2px;background:#ffffff08}
+:root[data-ui=ios] .taskbar-composer .progress span{background:#64acff}
+:root[data-ui=ios] .taskbar-composer .progress.waiting span{background:#64dca1}
+.composer-options-panel{position:absolute;right:122px;bottom:75px;z-index:10;display:flex;flex-wrap:wrap;max-width:calc(100% - 145px);align-items:center;gap:12px;padding:13px 15px;background:#27282c;border:1px solid #ffffff20;border-radius:15px;box-shadow:0 5px 25px #00000030;color:#c4c4ce}
+.composer-quality{display:flex;align-items:center;gap:10px;margin:0;font-size:11px;color:#a2a2ad;white-space:nowrap}
+:root[data-ui=ios] .taskbar-composer :is(#resolution,#color-preset){width:106px;height:30px;padding:0 7px;border:1px solid #ffffff15;border-radius:9px;background:#1b1c20;color:#f3f3f7;font-size:11px}
+:root[data-ui=ios] .taskbar-composer #color-preset{width:124px}
+:root[data-ui=ios] .taskbar-composer #outputs{font-size:11px;color:#b5cae5;white-space:nowrap}
+:root[data-ui=ios] .taskbar-composer #reference-mentions{position:absolute;z-index:20;left:12px;right:auto;bottom:69px;width:min(320px,calc(100% - 24px));height:auto;max-height:calc(100vh - 83px);padding:8px 10px;background:#27282c;border:1px solid #ffffff20;border-radius:15px;box-shadow:0 5px 25px #00000030}
+:root[data-ui=ios] .taskbar-composer .mention-heading{color:#f3f3f7;font-size:11px}
+:root[data-ui=ios] .taskbar-composer .mention-heading small{color:#a2a2ae;font-size:9px}
+:root[data-ui=ios] .taskbar-composer #reference-mention-list{max-height:127px}
+:root[data-ui=ios] .taskbar-composer .reference-option{height:36px;border-radius:9px}
+:root[data-ui=ios] .taskbar-composer .reference-option img{background:#ffffff0b}
+:root[data-ui=ios] .taskbar-composer .reference-option>span:not(.current-image-icon){flex:1;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;line-height:14px;overflow:hidden}
+:root[data-ui=ios] .taskbar-composer .reference-option small{max-width:100%;font-size:9px}
+:root[data-ui=ios] .taskbar-composer .reference-option strong{color:#f3f3f7}
+:root[data-ui=ios] .taskbar-composer .reference-option small,:root[data-ui=ios] .taskbar-composer .mention-empty{color:#a2a2ae}
+:root[data-ui=ios] .taskbar-composer .reference-option.active{background:#0a84ff25;border-color:#0a84ff88}
+:root[data-ui=ios] .taskbar-composer .reference-option:hover{background:#0a84ff35}
+:root[data-ui=ios] .taskbar-composer #reference-drop{background:#252a33f5;border-color:#70afff;color:#e8f3ff;border-radius:23px}
+:root[data-ui=ios] .taskbar-composer.settings-open .taskbar{display:none}
+:root[data-ui=ios] .taskbar-composer #settings{height:640px;background:#27282c;border-color:#ffffff20;border-radius:var(--taskbar-radius);color:#f5f5f7}
+@media(max-width:560px){:root[data-ui=ios] .taskbar-composer .composer-layout{padding-left:13px;padding-right:13px}.composer-controls{gap:4px}.composer-model{flex-basis:123px}:root[data-ui=ios] .taskbar-composer #mode{width:76px}:root[data-ui=ios] .taskbar-composer #chat-open{width:27px}:root[data-ui=ios] .taskbar-composer #resolution-info{display:none}.composer-options-panel{right:66px;max-width:calc(100% - 88px)}}
+:root[data-ui=ios] .taskbar-composer #cancel{background:#ff9f0a15;border-color:#ff9f0a55;color:#ffd596;box-shadow:none}
+:root[data-ui=ios] .taskbar-composer #cancel:hover:enabled{background:#ff9f0a25}
+.reference-prompt{flex:1;position:relative;resize:none;border:1px solid #4d4757;background:#1b1b20;color:#f0eaf6;border-radius:6px;min-width:100px;height:38px;padding:9px 11px;white-space:pre-wrap;overflow:auto;overflow-wrap:anywhere;outline:0}
+.reference-mention{position:absolute;right:2px;bottom:2px;width:20px;height:20px;padding:0;border:1px solid #ffffff35;border-radius:6px;background:#24262de8;color:#eef4ff;font:13px/18px 'Segoe UI',sans-serif;box-shadow:0 1px 3px #0005}
+.reference-mention:hover:enabled{background:#0a84ff;border-color:#70b8ff}
+.reference-mention:disabled{opacity:.4;cursor:default}
+#references-open{display:none!important}
+.taskbar-resize,.taskbar-resize-corner,.taskbar-resize-zone{display:none}
+body.editor-expanded :is(.taskbar-resize,.taskbar-resize-corner,.taskbar-resize-zone){display:none!important}
+#editor-expand{display:inline-flex;align-items:center;justify-content:center}
+#editor-expand[aria-expanded=true]{background:#0a84ff20;color:#83bcff}
+#editor-expand[aria-expanded=true] svg{transform:rotate(180deg)}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize{display:block;position:absolute;z-index:5;right:0;top:18px;bottom:18px;width:10px;padding:0;cursor:ew-resize;touch-action:none;border-radius:4px}
+.taskbar-resize::after{content:'';position:absolute;right:3px;top:calc(50% - 12px);width:2px;height:24px;border-radius:2px;background:#ffffff25}
+.taskbar-resize:hover::after,.taskbar-resize:focus-visible::after{background:#8fc3ff}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-corner{display:block;position:absolute;z-index:6;right:5px;bottom:5px;width:17px;height:17px;padding:0;cursor:nwse-resize;touch-action:none;border-radius:4px}
+.taskbar-resize-corner::after{content:'';position:absolute;right:3px;bottom:3px;width:8px;height:8px;border-right:2px solid #ffffff40;border-bottom:2px solid #ffffff40;border-radius:0 0 2px 0}
+.taskbar-resize-corner:hover::after,.taskbar-resize-corner:focus-visible::after{border-color:#8fc3ff}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone{display:block;position:absolute;z-index:6;margin:0;padding:0;border:0;background:transparent;border-radius:0;touch-action:none;transform:none;box-shadow:none;opacity:1}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone[data-resize-edge=w]{left:0;top:18px;bottom:18px;width:7px;cursor:ew-resize}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone[data-resize-edge=n]{left:18px;right:18px;top:0;height:7px;cursor:ns-resize}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone[data-resize-edge=s]{left:18px;right:23px;bottom:0;height:7px;cursor:ns-resize}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone[data-resize-edge=nw]{left:0;top:0;width:18px;height:18px;cursor:nwse-resize}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone[data-resize-edge=ne]{right:0;top:0;width:18px;height:18px;cursor:nesw-resize}
+:root[data-ui=ios] .taskbar-composer .taskbar-resize-zone[data-resize-edge=sw]{left:0;bottom:0;width:18px;height:18px;cursor:nesw-resize}
+:root[data-ui=ios] .taskbar-composer :is(.composer-options-panel,#reference-mentions){background:linear-gradient(145deg,#35373ff9,#25272efc);border-color:#ffffff25;box-shadow:0 10px 32px #00000050,inset 0 1px 0 #ffffff0a;backdrop-filter:blur(22px);animation:surface-reveal .17s ease-out}
+:root[data-ui=ios] .taskbar-composer .composer-controls select:hover{background-color:#ffffff14}
+:root[data-ui=ios] .taskbar-composer .composer-counter{background:#ffffff03;box-shadow:inset 0 1px 0 #ffffff04}
+:root[data-ui=ios] .taskbar-composer #generate,:root[data-ui=ios] .taskbar-composer #cancel{transition:background-color .14s ease,box-shadow .14s ease,transform .14s ease}
+:root[data-ui=ios] .taskbar-composer #generate:active:enabled,:root[data-ui=ios] .taskbar-composer #cancel:active:enabled{transform:scale(.94)}
+:root[data-ui=ios] .taskbar-composer .reference-card{transition:border-color .14s ease,box-shadow .14s ease}
+:root[data-ui=ios] .taskbar-composer .reference-card:hover,:root[data-ui=ios] .taskbar-composer .reference-card:focus-within{border-color:#8ebfff70;box-shadow:0 2px 7px #00000015}
+@media(max-height:240px){
+  :root[data-ui=ios] .taskbar-composer .composer-layout{padding-top:10px;padding-bottom:6px}
+  .composer-editor{min-height:34px;margin:4px 0}
+  :root[data-ui=ios] .taskbar-composer #prompt{min-height:34px}
+  :root[data-ui=ios] .taskbar-composer #reference-mentions{height:auto}
+  :root[data-ui=ios] .taskbar-composer #reference-mention-list{max-height:calc(100vh - 126px)}
+}
+/* Keep the same controls and reference strip usable in the compact host. */
+@media(max-height:190px){
+  :root[data-ui=ios] .taskbar-composer .composer-layout{padding-top:8px;padding-bottom:5px}
+  :root[data-ui=ios] .taskbar-composer .composer-editor{min-height:34px;margin:2px 0}
+  :root[data-ui=ios] .taskbar-composer .composer-controls{height:41px}
+  :root[data-ui=ios] .taskbar-composer .status-row{height:17px;padding-top:1px}
+  :root[data-ui=ios] .taskbar-composer .composer-editor:has(.composer-skill-chip:not([hidden])){flex-direction:row;align-items:stretch;gap:7px}
+  :root[data-ui=ios] .taskbar-composer .composer-skill-chip{align-self:center;margin:0;padding-top:1px;padding-bottom:1px;max-width:42%}
+  :root[data-ui=ios] .taskbar-composer .composer-skill-chip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  :root[data-ui=ios] .taskbar-composer .composer-editor #prompt{min-height:34px}
+}

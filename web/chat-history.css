@@ -1,0 +1,30 @@
+#chat-layout{position:relative;display:flex;flex:1;min-height:0;overflow:hidden}
+#chat-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
+#chat-sidebar{display:flex;flex-direction:column;flex:0 0 214px;width:214px;min-height:0;gap:10px;padding:16px 10px;background:var(--surface);border-right:1px solid var(--border)}
+.history-heading{font-size:12px;font-weight:600;padding:0 8px;color:var(--muted)}
+#history-search{width:100%;min-height:32px;padding:5px 9px;border:1px solid var(--border);border-radius:10px;background:var(--panel);color:var(--ink);font:12px 'Segoe UI','Microsoft YaHei',sans-serif}
+#conversation-list{overflow:auto;flex:1;min-height:0;scrollbar-width:thin}
+.conversation-item{display:block;width:100%;text-align:left;border-radius:11px;padding:9px 10px;margin:2px 0;border:1px solid transparent;transition:background .15s,border-color .15s}
+.conversation-item[aria-current=true]{background:var(--panel);border-color:var(--border);box-shadow:var(--shadow)}
+.conversation-title{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conversation-date{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+.history-hint,.history-empty{font-size:10px;line-height:1.6;color:var(--muted);margin:0;padding:5px 8px}
+#sidebar-toggle{font-size:21px;line-height:1;margin-right:6px;min-width:30px}
+#sidebar-scrim{position:absolute;inset:0;z-index:20;border-radius:0;background:#0005}
+@media(max-width:849px){#chat-sidebar{position:absolute;left:0;top:0;bottom:0;z-index:21;width:min(260px,75%);box-shadow:12px 0 30px #0003}#sidebar-scrim:not([hidden]){display:block}}
+@media(min-width:850px){#sidebar-scrim{display:none!important}}
+@media(prefers-reduced-motion:reduce){.conversation-item{transition:none}}
+.skills-actions{display:flex;align-items:center;gap:6px}
+.skills-heading{flex-shrink:0;gap:8px}
+#skills-manage{color:var(--accent)}
+#skills-manage-actions{display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;font-size:10px;color:var(--muted)}
+#skills-manage-actions>span{flex:1;min-width:100px}
+#skills-manage-actions button{font-size:10px;min-height:28px;white-space:nowrap}
+#skills-list .skill-row{display:flex;align-items:center;gap:3px;min-width:0}
+#skills-list .skill-option{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.skill-copy{min-width:0;flex:1}
+#skills-list .skill-remove{flex:0 0 28px;width:28px;height:28px;padding:0;font-size:18px;line-height:1;border-radius:8px;color:var(--muted)}
+#skills-list .skill-remove:hover{color:var(--ink);background:var(--surface)}
+#skills-list .skill-inclusion{display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;border-radius:7px;border:1px solid var(--border);font-size:15px;line-height:1;color:var(--muted)}
+#skills-list [aria-checked=true] .skill-inclusion{background:var(--accent);color:white;border-color:var(--accent)}
+.skills-empty{font-size:11px;line-height:1.6;padding:10px;color:var(--muted)}

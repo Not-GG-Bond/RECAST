@@ -1,0 +1,24 @@
+<!doctype html><html lang='zh-CN'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>RECAST 离线预览</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#494949;color:#f6f6f7;font:14px 'Microsoft YaHei UI',sans-serif;color-scheme:dark}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:#292a2c;padding:12px}strong{margin-right:auto}select{padding:5px;background:#38383a;border:1px solid #666;border-radius:6px}
+main{position:fixed;left:50%;bottom:14%;transform:translateX(-50%);width:min(540px,96vw);padding:16px 12px 10px;background:#232427;border:1px solid #59595b;border-radius:23px;box-shadow:0 10px 30px #0004;transition:width .2s,padding .2s}
+section,footer{display:flex;align-items:center;gap:6px}section{align-items:flex-start;position:relative;padding-left:60px;margin-bottom:10px}
+textarea{resize:none;background:none;color:inherit;outline:none;border:0;flex:1;min-width:0;height:52px;font:14px/23px 'Microsoft YaHei UI';transition:height .18s;caret-color:#80c4ff}.long textarea{height:min(190px,38vh)}
+button{cursor:pointer;background:none;color:inherit;border:0;font:inherit;min-width:32px;height:32px;border-radius:18px;padding:0 9px;white-space:nowrap}button:enabled:hover{background:#39393d}button:disabled{opacity:.45;cursor:default}
+#grip{position:absolute;top:0;left:50%;margin-left:-42px;width:84px;height:15px;touch-action:none;cursor:grab}#grip:after{content:'';display:block;width:34px;height:3px;background:#79797b;margin:auto;border-radius:5px}
+#refs{position:absolute;left:0;top:0;height:54px;width:56px;background:#232427;display:flex;gap:5px;align-items:center;z-index:1}
+#refs button{position:absolute;left:6px;width:41px;height:44px;background:#39393b;border:1px solid #626264;border-radius:7px;transform:rotate(-6deg);padding:0;font-size:20px}#refs button:nth-child(even){transform:rotate(6deg)}#refs button+button:last-child{left:34px;top:30px;width:21px;height:21px;min-width:21px;border-radius:50%;font-size:14px}
+#refs:is(:hover,:focus-within){width:max-content;max-width:90%;overflow:auto}#refs:is(:hover,:focus-within) button{position:static;flex:none;transform:none}img{width:100%;height:100%;object-fit:cover;border-radius:6px}
+#send{background:#80c4ff;color:#10283a;font-weight:bold;padding:0 18px}#send:hover{background:#a2d5ff}#copy,#height,#small{font-size:19px;color:#ddd}
+#summary,#state{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:left;flex:1}#summary{color:#ddd}#state{padding-left:9px}#count{margin-right:auto}
+.mini{width:min(420px,96vw);padding:12px 7px 6px;border-radius:28px}.mini section,.mini #small,.mini #count,main:not(.mini) #summary,.busy #summary,.busy #copy,.busy #small,.busy #count,[hidden]{display:none!important}
+.mini:not(.busy) #send{padding:0;width:34px;font-size:20px}.busy #send{background:#38393d;color:white}.error #state{color:#ffb09d}
+output{position:fixed;top:23%;left:50%;transform:translateX(-50%);background:#232427;padding:9px 18px;border-radius:20px}output:empty{display:none}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style><body><header><strong>RECAST · 离线预览</strong>
+<select id='doc' aria-label='文档'><option>山谷.psd</option><option>早餐.psd</option><option>无文档</option></select>
+<select id='tool' aria-label='工具'><option>普通工具</option><option>裁剪 · 向外扩展</option><option>裁剪 · 未扩展</option></select>
+<select id='outcome' aria-label='模拟结果'><option>正常完成</option><option>生成失败</option><option>请求超时</option><option>回填失败</option></select></header>
+<main id='bar'><button id='grip' title='拖动或切换胶囊'></button>
+<section><div id='refs'></div><input id='file' type='file' multiple accept='image/*' hidden><textarea id='prompt' aria-label='提示词'></textarea><button id='height' title='切换文本高度'>↗</button></section>
+<footer><button id='summary'></button><span id='state' role='status'></span><button id='count' title='模拟数量'>1 张</button><button id='small' title='收起'>⌄</button><button id='copy' title='模拟无损复制'>⧉</button><button id='send'></button></footer></main><output id='toast'></output><script src='flow.js'></script></body></html>

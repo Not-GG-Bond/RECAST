@@ -1,0 +1,178 @@
+/* Taskbar-only material. Chat keeps its existing appearance. */
+:root[data-ui=ios][data-theme] .fill-taskbar {
+  --tb-well: rgb(255 255 255 / 8%);
+  --tb-hover: rgb(255 255 255 / 15%);
+  --tb-edge: rgb(255 255 255 / 13%);
+  --tb-field: rgb(255 255 255 / 9%);
+  --tb-text: #fafafa;
+  --tb-muted: #d1d1d4;
+  --tb-bevel: inset 0 1px 0 rgb(255 255 255 / 9%);
+  --tb-ease: cubic-bezier(.2,.8,.2,1);
+  color: var(--tb-text);
+}
+:root[data-ui=ios][data-theme=light] .fill-taskbar {
+  --tb-well: rgb(0 0 0 / 4%);
+  --tb-hover: rgb(0 0 0 / 7%);
+  --tb-edge: rgb(0 0 0 / 12%);
+  --tb-field: rgb(0 0 0 / 5%);
+  --tb-text: #202023;
+  --tb-muted: #55555a;
+  --tb-bevel: inset 0 1px 0 rgb(255 255 255 / 32%);
+}
+:root[data-ui=ios][data-theme] .taskbar-composer .taskbar.composer-layout {
+  padding: 7px 13px 5px;
+  gap: 3px;
+  border-radius: 26px;
+  border: 1px solid var(--tb-edge);
+  background: rgb(53 53 55 / 76%);
+  box-shadow: var(--tb-bevel), 0 4px 12px #00000020;
+}
+:root[data-ui=ios][data-theme=light] .taskbar-composer .taskbar.composer-layout { background: rgb(246 246 248 / 78%); }
+:root[data-ui=ios][data-theme] .fill-taskbar.canvas-glass-active .glass-ready:is(.taskbar.composer-layout,#taskbar-rest-bar,#liquid-select-menu,#composer-skills-panel,#reference-mentions,.motion-exit) {
+  background: transparent !important;
+  border-color: var(--tb-edge);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%), 0 4px 12px #00000018;
+}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top { align-items: center; }
+:root[data-ui=ios][data-theme] .taskbar-composer #references-panel { align-items: center; }
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions {
+  gap: 1px;
+  padding: 3px;
+  border: 1px solid var(--tb-edge);
+  border-radius: 999px;
+  background: var(--tb-well);
+  box-shadow: var(--tb-bevel);
+}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions :is(.icon,.pin) {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  color: var(--tb-text);
+}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions #grip { width: 16px; }
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#reference-add,#reference-canvas) {
+  border: 1px solid var(--tb-edge);
+  border-radius: 50%;
+  background: var(--tb-well);
+  box-shadow: var(--tb-bevel);
+  color: var(--tb-text);
+}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-card {
+  border: 1px solid var(--tb-edge);
+  border-radius: 12px;
+  box-shadow: var(--tb-bevel), 0 2px 4px #00000016;
+}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode] .composer-editor,
+:root[data-ui=ios][data-theme] .fill-taskbar.canvas-glass-active :is(.composer-editor,.rest-prompt) {
+  background: var(--tb-field) !important;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+  outline: none;
+  padding-left: 10px;
+  transition: background-color 180ms;
+}
+/* Expanded multiline prompt only; retain the compact capsule and all materials. */
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode] .composer-editor {
+  border-radius: 14px;
+}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode] .composer-editor:focus-within {
+  outline: none;
+  background: color-mix(in srgb, var(--tb-field), var(--tb-text) 5%) !important;
+  box-shadow: none;
+}
+:root[data-ui=ios][data-theme] .taskbar-composer #prompt { padding-top: 6px; padding-bottom: 6px; color: var(--tb-text); font-size: 14px; }
+:root[data-ui=ios][data-theme] .taskbar-composer #prompt:empty::before { color: var(--tb-muted); }
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-send-tools { right: 4px; bottom: 5px; }
+:root[data-ui=ios][data-theme] .taskbar-composer :is(.composer-send-tools,.composer-utilities) .icon { border-radius: 50%; color: var(--tb-muted); }
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls { gap: 7px; height: 32px; min-height: 32px; }
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-model #model,
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#chat-open,#properties-open,#skills-open),
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter,
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row .generation-mode-switch {
+  height: 28px;
+  border: 1px solid var(--tb-edge);
+  border-radius: 999px;
+  background-color: var(--tb-well);
+  color: var(--tb-text);
+  box-shadow: var(--tb-bevel);
+}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#chat-open,#properties-open) { width: 28px; min-width: 28px; }
+:root[data-ui=ios][data-theme] .taskbar-composer #skills-open { padding: 0 9px; }
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter { padding: 0 2px; }
+:root[data-ui=ios][data-theme] .taskbar-composer .count-step { border-radius: 50%; }
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row .generation-mode-switch { height: 22px; }
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row { color: var(--tb-muted); }
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#status,#resolution-info) { color: var(--tb-muted); }
+:root[data-ui=ios][data-theme] .fill-taskbar :is(button,select) {
+  transition: background-color 160ms, color 160ms, box-shadow 160ms, transform 260ms var(--tb-ease);
+}
+:root[data-ui=ios][data-theme] .fill-taskbar button:hover:enabled:not([data-resize-edge]):not(#generate):not(#cancel) { background-color: var(--tb-hover); color: var(--tb-text); }
+:root[data-ui=ios][data-theme] .fill-taskbar button:active:enabled:not([data-resize-edge]) { transform: scale(.93); transition-duration: 70ms; }
+:root[data-ui=ios][data-theme] .fill-taskbar :is(#generate,#cancel) {
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: rgb(247 247 249 / 92%);
+  color: #242426;
+  box-shadow: 0 1px 3px #00000020;
+}
+:root[data-ui=ios][data-theme=light] .fill-taskbar :is(#generate,#cancel) { background: rgb(39 39 42 / 92%); color: #fff; box-shadow: 0 1px 3px #00000018; }
+:root[data-ui=ios][data-theme] .fill-taskbar :is(#generate,#cancel)::after { color: inherit !important; font-weight: 600; }
+:root[data-ui=ios][data-theme] .fill-taskbar #generate:hover:enabled { filter: brightness(1.05); }
+:root[data-ui=ios][data-theme] .fill-taskbar #cancel { background: #b9433c; border-color: transparent; color: #fff; box-shadow: 0 1px 3px #00000020; }
+:root[data-ui=ios][data-theme] .fill-taskbar :is(#liquid-select-menu,#composer-skills-panel,#reference-mentions) {
+  border: 1px solid var(--tb-edge);
+  border-radius: 18px;
+  background: rgb(55 55 58 / 78%);
+  color: var(--tb-text);
+  box-shadow: var(--tb-bevel), 0 7px 18px #00000020;
+  backdrop-filter: blur(16px) saturate(1.12);
+}
+:root[data-ui=ios][data-theme=light] .fill-taskbar :is(#liquid-select-menu,#composer-skills-panel,#reference-mentions) { background: rgb(249 249 251 / 82%); }
+:root[data-ui=ios][data-theme] .fill-taskbar .liquid-select-option { border-radius: 13px !important; transition: background-color 140ms, transform 200ms var(--tb-ease); }
+:root[data-ui=ios][data-theme] .fill-taskbar .liquid-select-option.is-active { background: var(--tb-hover) !important; border-color: transparent !important; }
+:root[data-ui=ios][data-theme] .fill-taskbar .liquid-select-check { color: var(--tb-text); }
+:root[data-ui=ios][data-theme] .fill-taskbar .liquid-select[aria-expanded=true] { border-color: var(--tb-edge) !important; box-shadow: inset 0 0 0 1px #ffffff40 !important; }
+:root[data-ui=ios][data-theme] .taskbar-resting #taskbar-rest-bar { border-radius: 999px; }
+:root[data-ui=ios][data-theme] .taskbar-resting #taskbar-rest-bar .rest-prompt {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-ui=ios][data-theme] .taskbar-resting #taskbar-rest-bar :is(#resting-chat,#resting-expand) { border-radius: 50%; color: var(--tb-text); }
+
+/* One surface, one restrained rim. The sampled canvas supplies the material;
+   the controls stay quiet so they do not create nested trays or bright rings. */
+:root[data-ui=ios][data-theme] .fill-taskbar.canvas-glass-active .glass-ready:is(.taskbar.composer-layout,#taskbar-rest-bar,#liquid-select-menu,#composer-skills-panel,#reference-mentions,.motion-exit) {
+  border-color: var(--tb-edge);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%), 0 4px 12px #00000018;
+}
+:root[data-ui=ios][data-theme=light] .fill-taskbar.canvas-glass-active .glass-ready:is(.taskbar.composer-layout,#taskbar-rest-bar,#liquid-select-menu,#composer-skills-panel,#reference-mentions,.motion-exit) {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 24%), 0 3px 9px #00000012;
+}
+:root[data-ui=ios][data-theme] .fill-taskbar.canvas-glass-active :is(.composer-editor,.rest-prompt) {
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+:root[data-ui=ios][data-theme=light] .fill-taskbar.canvas-glass-active :is(.composer-editor,.rest-prompt) {
+  background: transparent !important;
+}
+:root[data-ui=ios][data-theme] .fill-taskbar :is(#generate,#cancel) {
+  border-color: transparent;
+  box-shadow: 0 1px 3px #00000018;
+}
+:root[data-ui=ios][data-theme] .fill-taskbar #cancel { background: #b9433c; color: #fff; }
+:root[data-ui=ios][data-theme] .taskbar-resting #taskbar-rest-bar #cancel { background: #b9433c; color: #fff; }
+@media (max-height:190px) {
+  :root[data-ui=ios][data-theme] .taskbar-composer .taskbar.composer-layout { padding-top: 7px; padding-bottom: 5px; gap: 3px; }
+  :root[data-ui=ios][data-theme] .taskbar-composer #prompt { padding-top: 3px; padding-bottom: 3px; }
+}
+@media (max-width:680px) {
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-controls { gap: 5px; }
+  :root[data-ui=ios][data-theme] .taskbar-composer #skills-open { padding: 0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  :root[data-ui=ios] .fill-taskbar *, :root[data-ui=ios] .fill-taskbar *::before { transition: none !important; transform: none !important; }
+}

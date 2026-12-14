@@ -1,0 +1,42 @@
+/* Keep native UXP layout simple; the four result containers remain persistent. */
+*{box-sizing:border-box}
+html{height:100%;background:#535353}
+body{margin:0;padding:14px 12px;background:#535353;color:#e1e1e1;font-family:'Segoe UI','Microsoft YaHei UI',sans-serif;font-size:12px}
+[hidden]{display:none!important}
+#empty{padding:28px 12px;text-align:center}
+.empty-spark{font-size:27px;color:#8ac4ff;margin-bottom:13px}
+.empty-title{font-size:14px;font-weight:600}
+.panel-action{display:inline-block;padding:5px 11px;color:#8ac4ff;font-size:11px;cursor:pointer;border:1px solid transparent;border-radius:9px}
+.panel-action:hover,.panel-action:focus{background:#494949;border-color:#8ac4ff}
+#empty p{color:#c0c0c0;line-height:1.8;white-space:pre-wrap}
+.layer-heading{display:flex;align-items:center;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid #404040}
+.spark{font-size:19px;margin-right:9px;color:#8ac4ff}
+#layer-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;font-weight:600}
+.prompt-heading{font-size:11px;color:#c6c6c6;margin-bottom:7px}
+#instruction{min-height:60px;max-height:150px;overflow:auto;padding:10px;background:#494949;border:1px solid #6b6b6b;color:#ddd;font-size:12px;line-height:1.75;white-space:pre-wrap}
+.variation-heading{display:flex;justify-content:space-between;align-items:center;margin-top:22px;margin-bottom:12px;font-size:12px;font-weight:600}
+#count{font-size:11px;color:#c6dcf3}
+#variant-list{display:flex;flex-wrap:wrap;align-content:flex-start;margin-left:-4px;margin-right:-4px}
+.variant-card{flex:1 1 100px;min-width:90px;max-width:240px;height:132px;margin:0 4px 9px;padding:7px;border:2px solid transparent;background:#494949;border-radius:3px;display:flex;align-items:center;justify-content:center;position:relative;cursor:pointer}
+.variant-card img{width:100%;height:112px;object-fit:contain}
+.variant-card.selected{border-color:#2788ee;background:#444f5c}
+.variant-card:focus{border-color:#8cbcf6}
+.variant-card.disabled{opacity:.65;cursor:default}
+.variant-number{position:absolute;left:6px;top:6px;min-width:18px;height:18px;background:#333;color:#eee;padding:1px 4px;font-size:10px;border-radius:5px;text-align:center}
+.variant-selected-mark{position:absolute;right:6px;bottom:6px;width:19px;height:19px;background:#0a84ff;color:#fff;border-radius:10px;text-align:center;padding-top:1px;font-size:12px}
+.variant-label{position:absolute;left:0;right:0;bottom:0;padding:5px 3px;background:#25272e;color:#f0f4fa;font-size:10px;text-align:center}
+.pending-label{position:absolute;left:0;right:0;bottom:0;background:#333;color:#ccc;font-size:10px;text-align:center;padding:5px}
+#status{font-size:11px;color:#c6c6c6;line-height:1.75;margin-top:8px;min-height:20px}
+/* The same saved light/dark preference applies to every RECAST surface. */
+html.theme-light,body.theme-light{background:#f5f5f7;color:#1d1d1f}
+body.theme-light #empty p,body.theme-light .prompt-heading,body.theme-light #status{color:#7a7a86}
+body.theme-light .layer-heading{border-color:#dfdfe6}
+body.theme-light #instruction{background:#fff;color:#33343a;border-color:#dfdfe6}
+body.theme-light .variant-card{background:#eeeef2;border-color:#dfdfe6}
+body.theme-light .variant-card.selected{background:#e8f1ff;border-color:#007aff}
+body.theme-light .variant-card:focus{border-color:#007aff}
+body.theme-light .variant-number{background:#fff;color:#33343a}
+body.theme-light #count{color:#007aff}
+body.theme-light .pending-label{background:#e9edf5;color:#566584}
+body.theme-light .panel-action{color:#007aff}
+body.theme-light .panel-action:hover,body.theme-light .panel-action:focus{background:#e8f1ff;border-color:#007aff}

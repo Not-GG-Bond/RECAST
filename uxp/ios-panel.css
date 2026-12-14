@@ -1,0 +1,45 @@
+/* Match the taskbar/chat palette with UXP-supported, stable native surfaces.
+   No filters, transitions, CSS variables, or native button controls. */
+html.ios{height:100%;background:#27282c}
+body.ios{background:#27282c;color:#f2f2f7;padding:19px 16px;height:100%;font-family:'Segoe UI Variable Text','Segoe UI','Microsoft YaHei UI',sans-serif}
+body.ios #empty{padding:34px 14px}
+body.ios .empty-spark{width:49px;height:49px;margin:0 auto 17px;background:#2c2c2e;color:#64acff;border:1px solid #414146;border-radius:17px;padding-top:7px;font-size:26px}
+body.ios .empty-title{font-size:17px;font-weight:600;color:#f2f2f7}
+body.ios #empty p{font-size:12px;color:#9999a5;line-height:1.85;margin-top:10px}
+body.ios .panel-action{color:#99caff;border-radius:10px}
+body.ios .panel-action:hover,body.ios .panel-action:focus{background:#32353d;border-color:#75b8ff}
+body.ios .layer-heading{padding-bottom:16px;margin-bottom:18px;border-bottom:1px solid #414146}
+body.ios .spark{background:#0a84ff;color:#fff;width:28px;height:28px;text-align:center;border-radius:10px;padding-top:2px;margin-right:10px;font-size:18px}
+body.ios #layer-name{font-size:13px;font-weight:600}
+body.ios .prompt-heading{font-size:11px;color:#9999a5;margin-bottom:9px}
+body.ios #instruction{padding:12px 14px;background:#202125;border:1px solid #414146;border-radius:14px;line-height:1.85;color:#e2e2e9;min-height:68px}
+body.ios .variation-heading{margin-top:24px;margin-bottom:13px;font-size:12px;font-weight:600}
+body.ios #count{background:#253b55;border-radius:10px;padding:3px 8px;color:#99caff;font-size:10px}
+body.ios .variant-card{border-color:#414146;background:#202125;border-radius:14px}
+body.ios .variant-card img{border-radius:8px}
+body.ios .variant-card:hover{border-color:#6c7d95}
+body.ios .variant-card.selected{border-color:#0a84ff;background:#203951}
+body.ios .variant-card:focus{border-color:#75b8ff}
+body.ios .variant-number{background:#353538;color:#f2f2f7;border:1px solid #55565d;border-radius:6px}
+body.ios .variant-selected-mark{background:#0a84ff;color:#fff}
+body.ios .variant-label{background:#2c2c2e;color:#f2f2f7;border-radius:0 0 11px 11px}
+body.ios .pending-label{background:#32353d;color:#c4d9f1;border-radius:0 0 11px 11px}
+body.ios #status{color:#9999a5;font-size:11px;margin-top:10px;line-height:1.8}
+html.ios.theme-light,body.ios.theme-light{background:#f5f5f7;color:#1d1d1f}
+body.ios.theme-light .empty-spark{background:#fff;color:#007aff;border-color:#dfdfe6}
+body.ios.theme-light .empty-title{color:#1d1d1f}
+body.ios.theme-light #empty p,body.ios.theme-light .prompt-heading,body.ios.theme-light #status{color:#7a7a86}
+body.ios.theme-light .layer-heading{border-color:#dfdfe6}
+body.ios.theme-light .spark{background:#007aff}
+body.ios.theme-light #instruction{background:#fff;color:#33343a;border-color:#dfdfe6}
+body.ios.theme-light #count{background:#e8f1ff;color:#007aff}
+body.ios.theme-light .variant-card{background:#eeeef2;border-color:#dfdfe6}
+body.ios.theme-light .variant-card:hover{border-color:#b8c7d9}
+body.ios.theme-light .variant-card.selected{background:#e8f1ff;border-color:#007aff}
+body.ios.theme-light .variant-card:focus{border-color:#007aff}
+body.ios.theme-light .variant-number{background:#fff;color:#33343a;border-color:#dfdfe6}
+body.ios.theme-light .variant-selected-mark{background:#007aff;color:#fff}
+body.ios.theme-light .variant-label{background:#e9edf5;color:#30445d}
+body.ios.theme-light .pending-label{background:#e9edf5;color:#566584}
+body.ios.theme-light .panel-action{color:#007aff}
+body.ios.theme-light .panel-action:hover,body.ios.theme-light .panel-action:focus{background:#e8f1ff;border-color:#007aff}

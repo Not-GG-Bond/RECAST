@@ -1,0 +1,46 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+
+namespace PSAICanvas {
+// The dockable panel is registered by Adobe's installer, never by UXP Developer Tools.
+public static class PanelInstaller {
+    // The UXP component is versioned when its own files change. A host-only
+    // feature must not reinstall an unchanged panel while the user is working.
+    public const string PanelVersion="1.1.0";
+    public static string FindInstaller() {
+        foreach(string root in new[]{Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86)}) {
+            string path=Path.Combine(root,"Adobe","Adobe Desktop Common","RemoteComponents","UPI","UnifiedPluginInstallerAgent","UnifiedPluginInstallerAgent.exe");
+            if(File.Exists(path))return path;
+        }
+        return "";
+    }
+    public static bool Registered(string info,string version) {
+        try {
+            var plugins=Json.Array(Json.Object(File.ReadAllText(info)),"plugins");
+            return plugins.OfType<System.Collections.Generic.Dictionary<string,object>>().Any(p=>Json.Str(p,"pluginId")=="com.local.recast.properties" && Json.Str(p,"versionString")==version && Json.Str(p,"status")=="enabled");
+        }catch{return false;}
+    }
+    public static async Task<string> Ensure(string package,string dataFolder) {
+        string version=PanelVersion;
+        string info=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),"Adobe","UXP","PluginsInfo","v1","PS.json");
+        if(Registered(info,version))return "属性面板已注册 · 在 PS「增效工具 → RECAST 属性」打开";
+        if(!File.Exists(package))return "属性面板包缺失，请复制完整 RECAST 文件夹";
+        string installer=FindInstaller();
+        if(installer.Length==0)return "此电脑缺少 Adobe 插件安装服务；安装 Creative Cloud 后重新打开 RECAST";
+        using(var process=new Process {StartInfo=new ProcessStartInfo(installer,"/install \""+Path.GetFullPath(package)+"\"") {UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true}}) {
+            process.Start();
+            var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
+            var wait=Task.Run(()=>process.WaitForExit(60000));
+            if(!await wait)return "Adobe 仍在注册属性面板，稍后可重新检查";
+            await Task.WhenAll(output,error);
+            if(process.ExitCode==0 && Registered(info,version))return "属性面板已自动注册 · 若菜单未刷新，请保存作品后重启 PS";
+            return "属性面板未能自动注册（"+process.ExitCode+"），可从完整插件包运行 Install-Properties.cmd";
+        }
+    }
+}
+}
+

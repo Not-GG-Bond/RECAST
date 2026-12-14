@@ -1,0 +1,26 @@
+using System;
+using System.Diagnostics;
+
+namespace PSAICanvas {
+    // Centralizes the idle decision so the host and offscreen regression tests
+    // use the same timing and guard rules.
+    public sealed class TaskbarRestPolicy {
+        public const int PollIntervalMilliseconds = 50;
+        public const int IdleDelayMilliseconds = 500;
+
+        readonly Func<double> milliseconds;
+        double eligibleSince = -1;
+        public TaskbarRestPolicy() : this(() => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency) { }
+        public TaskbarRestPolicy(Func<double> milliseconds) {
+            if(milliseconds==null)throw new ArgumentNullException("milliseconds");
+            this.milliseconds=milliseconds;
+        }
+        public void Reset(){eligibleSince=-1;}
+        public bool Observe(bool protectedInteraction) {
+            if(protectedInteraction){Reset();return false;}
+            double now=milliseconds();
+            if(eligibleSince<0 || now<eligibleSince){eligibleSince=now;return false;}
+            return now-eligibleSince>=IdleDelayMilliseconds;
+        }
+    }
+}

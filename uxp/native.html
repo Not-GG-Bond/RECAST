@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN" class="ios theme-dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:;"><link rel="stylesheet" href="panel.css"><link rel="stylesheet" href="ios-panel.css"><link rel="stylesheet" href="design-panel.css"></head>
+<body class="ios theme-dark">
+  <div id="empty"><div class="empty-spark" aria-hidden="true"><img class="symbol-dark" src="icons/spark-dark.svg"><img class="symbol-light" src="icons/spark-light.svg"></div><div class="empty-title">生成方案</div><p id="empty-label">选择一个 RECAST 生成图层查看方案</p><div id="retry" class="panel-action" role="button" tabindex="0" hidden>重试</div></div>
+  <div id="properties" hidden>
+    <div class="layer-heading"><span class="spark" aria-hidden="true"><img class="symbol-dark" src="icons/spark-dark.svg"><img class="symbol-light" src="icons/spark-light.svg"></span><span id="layer-name">RECAST 生成图层</span></div>
+    <div role="button" tabindex="0" class="panel-action" id="outpaint-protect" hidden>原图保护</div>
+    <div role="button" tabindex="0" class="panel-action" id="group-toggle" aria-expanded="false">本组提示词 ⌄</div>
+    <div id="group-body" hidden><textarea id="instruction" readonly></textarea><div role="button" tabindex="0" class="panel-action" id="group-copy">复制</div></div>
+    <div id="preview-open" class="result-preview" role="button" tabindex="0" aria-label="放大查看完整预览" aria-haspopup="dialog"><img id="selected-image" alt="当前生成方案完整预览"><div class="preview-caption"><span id="selected-label"></span><span class="preview-hint">双击放大</span></div></div>
+    <div class="variation-heading"><span>生成方案</span><span id="count"></span></div>
+    <div id="variant-list">
+      <div id="variant-1" class="variant-card" role="button" tabindex="0" hidden><img id="variant-image-1" alt="方案 1"><span id="variant-number-1" class="variant-number">1</span><span id="variant-label-1" class="variant-label" hidden></span><span id="variant-mark-1" class="variant-selected-mark" hidden>✓</span><span id="variant-pending-1" class="pending-label" hidden>等待载入</span></div>
+      <div id="variant-2" class="variant-card" role="button" tabindex="0" hidden><img id="variant-image-2" alt="方案 2"><span id="variant-number-2" class="variant-number">2</span><span id="variant-label-2" class="variant-label" hidden></span><span id="variant-mark-2" class="variant-selected-mark" hidden>✓</span><span id="variant-pending-2" class="pending-label" hidden>等待载入</span></div>
+      <div id="variant-3" class="variant-card" role="button" tabindex="0" hidden><img id="variant-image-3" alt="方案 3"><span id="variant-number-3" class="variant-number">3</span><span id="variant-label-3" class="variant-label" hidden></span><span id="variant-mark-3" class="variant-selected-mark" hidden>✓</span><span id="variant-pending-3" class="pending-label" hidden>等待载入</span></div>
+      <div id="variant-4" class="variant-card" role="button" tabindex="0" hidden><img id="variant-image-4" alt="方案 4"><span id="variant-number-4" class="variant-number">4</span><span id="variant-label-4" class="variant-label" hidden></span><span id="variant-mark-4" class="variant-selected-mark" hidden>✓</span><span id="variant-pending-4" class="pending-label" hidden>等待载入</span></div>
+    </div>
+    <div id="variant-pages" class="variant-pages" hidden><div id="variants-previous" class="panel-action" role="button" tabindex="0" aria-label="上一页方案">上一页</div><span id="variants-page-label" role="status"></span><div id="variants-next" class="panel-action" role="button" tabindex="0" aria-label="下一页方案">下一页</div></div>
+    <div id="status" role="status"></div>
+  </div>
+  <div id="full-preview" role="dialog" aria-modal="true" aria-label="完整预览" hidden>
+    <div class="preview-toolbar"><span>完整预览</span><div id="preview-close" class="panel-action" role="button" tabindex="0" aria-label="关闭完整预览">关闭</div></div>
+    <div class="preview-stage"><img id="full-image" alt="生成方案完整画面" hidden><p id="preview-message" role="status"></p></div>
+    <div class="preview-footer"><span id="preview-dimensions"></span><span>适合窗口 · 预览图</span></div>
+  </div>
+  <script src="native-platform.js"></script><script src="controller.js"></script><script src="panel.js"></script>
+</body></html>

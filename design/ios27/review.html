@@ -1,0 +1,8 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Fill · 界面精修样板</title><link rel="stylesheet" href="review.css"></head><body>
+<header><div class="identity"><span class="brand">AI Fill</span><span class="edition">界面精修 · 第一轮</span></div><div class="review-actions"><button id="theme" aria-label="切换明暗">浅色</button></div></header>
+<main><section class="intro"><span class="eyebrow">保留熟悉的操作，再进一步</span><h1>安静一点，顺手一点。</h1><p>同一套界面，打磨留白、图标和每一次反馈。你可以直接操作下方样板。</p></section>
+<div class="review-nav" role="tablist"><button data-page="taskbar" aria-selected="true">任务栏</button><button data-page="chat" aria-selected="false">对话</button><button data-page="settings" aria-selected="false">设置与子页</button></div>
+<section class="stage" id="stage"><div class="stage-controls"><span id="scene-label">任务栏 · 真实控件，隔离演示</span><div id="task-controls"><button id="rest">收起</button><button id="busy">生成状态</button><button id="error">错误状态</button></div></div><div class="workbench" id="workbench"><div class="canvas-placeholder" aria-hidden="true"><div class="canvas-lines"></div><div class="canvas-object"></div></div><iframe id="surface" src="index.html" title="AI Fill 可操作样板"></iframe></div></section>
+<p class="footnote" id="footnote">样板不会生成图片、发送消息、修改 Photoshop 或写入剪贴板。模型与对话内容均为演示数据。</p>
+<section class="notes"><div><span>01</span><h2>位置不变</h2><p>常用入口和鼠标键盘习惯保留。输入、参考图与生图操作仍是原来的路径。</p></div><div><span>02</span><h2>一套细节</h2><p>更统一的线性图标、文字层级和控件状态，覆盖菜单、弹窗与设置子页。</p></div><div><span>03</span><h2>响应优先</h2><p>先执行操作，再给轻量反馈。保留可打断动效，遵循减少动态效果设置。</p></div></section>
+</main><script src="review.js"></script></body></html>

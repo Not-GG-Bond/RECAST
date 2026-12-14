@@ -1,0 +1,385 @@
+/* Shared appearance for the live taskbar and chat controls. */
+:root[data-ui][data-theme] {
+  --n-bg:#242426;--n-surface:#323234;--n-field:#3e3e40;--n-hover:#49494b;
+  --n-text:#f4f4f6;--n-secondary:#b8b8bf;--n-muted:#a0a0a8;--n-line:#ffffff14;
+  --n-action:#ececee;--n-on-action:#242426;--n-accent:#9ac4ff;--n-tint:#3b4b60;
+  --n-shadow:0 12px 32px #00000020;--n-ease:cubic-bezier(.2,.8,.2,1);
+  --st-bg:var(--n-bg);--st-rail:var(--n-bg);--st-surface:var(--n-surface);--st-field:var(--n-field);
+  --st-raised:var(--n-hover);--st-text:var(--n-text);--st-muted:var(--n-secondary);--st-line:var(--n-line);
+  --st-accent:var(--n-accent);--st-tint:var(--n-tint);--action:var(--n-action);--on-action:var(--n-on-action);
+  --glass:var(--n-surface);--glass-edge:none;--lift:var(--n-shadow);--blur:blur(12px);
+  color:var(--n-text);font-family:'Segoe UI Variable Text','Segoe UI','Microsoft YaHei UI',sans-serif;
+  font-synthesis:none;color-scheme:dark;
+}
+:root[data-ui][data-theme=light] {
+  --n-bg:#e9e9eb;--n-surface:#fafafa;--n-field:#ededee;--n-hover:#e4e4e7;
+  --n-text:#242426;--n-secondary:#68686e;--n-muted:#6d6d74;--n-line:#00000012;
+  --n-action:#252527;--n-on-action:#fff;--n-accent:#1262c8;--n-tint:#e9eff8;
+  --n-shadow:0 12px 32px #20302512;color-scheme:light;
+}
+:root[data-ui][data-theme] body {color:var(--n-text)}
+:root[data-ui][data-theme] body button {font-family:inherit;box-shadow:none;transition:background-color 110ms,color 110ms,opacity 110ms,transform 110ms var(--n-ease)}
+:root[data-ui][data-theme] body button:enabled:hover {background-color:var(--n-hover);color:var(--n-text)}
+:root[data-ui][data-theme] body button:enabled:active {transform:scale(.96);transition-duration:50ms}
+:root[data-ui][data-theme] body button:focus-visible {outline:2px solid var(--n-accent);outline-offset:2px}
+:root[data-ui][data-theme] body button:disabled {opacity:.38;transform:none;cursor:default}
+:root[data-ui][data-theme] body button.symbol-only {display:inline-flex;align-items:center;justify-content:center;gap:0;line-height:1;padding:0;font-size:0}
+:root[data-ui][data-theme] body button[data-symbol]::before {content:'';display:inline-block;width:var(--glyph-size,20px)!important;height:var(--glyph-size,20px)!important;flex:0 0 var(--glyph-size,20px)!important;margin:0;vertical-align:middle;transform:none;transition:opacity 90ms}
+:root[data-ui][data-theme] body button[data-symbol]>svg {display:none}
+:root[data-ui][data-theme] body button.symbol-label {display:inline-flex;align-items:center;justify-content:center;gap:7px}
+:root[data-ui][data-theme] body button[data-symbol]:is(:hover,:active,[aria-expanded=true],[aria-pressed=true])::before {transform:none}
+:root[data-ui][data-theme] body button:is([aria-expanded=true],[aria-pressed=true]) {background:var(--n-tint);color:var(--n-accent)}
+:root[data-ui][data-theme] body button:enabled:active {background:var(--n-hover);filter:brightness(.92)}
+:root[data-ui][data-theme] body input,:root[data-ui][data-theme] body textarea,:root[data-ui][data-theme] body select {font-family:inherit}
+:root[data-ui][data-theme] body :is(input,textarea,select):focus-visible {outline:2px solid var(--n-accent);outline-offset:1px}
+:root[data-ui][data-theme] body [hidden] {display:none!important}
+/* One surface, with the input receiving most of the height. */
+:root[data-ui][data-theme] body.fill-taskbar .taskbar.composer-layout {
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:36px minmax(54px,1fr) 38px 16px;gap:8px;
+  width:100%;height:100vh;padding:12px 14px 10px;border:1px solid var(--n-line);border-radius:24px;
+  background:var(--n-surface);background-image:none;box-shadow:none;overflow:visible;
+}
+:root[data-ui][data-theme] body.fill-taskbar .composer-top {min-height:0;height:36px;align-items:center;gap:14px}
+:root[data-ui][data-theme] body.fill-taskbar .taskbar.composer-layout>* {min-width:0}
+:root[data-ui][data-theme] body.fill-taskbar.settings-open .taskbar.composer-layout {display:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-top-actions {display:flex;align-items:center;gap:2px;padding:0;border:0;background:none;box-shadow:none;flex:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-top-actions button {position:static;display:inline-flex;width:28px;height:28px;border:0;border-radius:9px;background:transparent;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.fill-taskbar #grip {width:16px;color:var(--n-muted)}
+:root[data-ui][data-theme] body.fill-taskbar #grip::before {width:14px;flex-basis:14px}
+:root[data-ui][data-theme] body.fill-taskbar #references-panel {height:36px;gap:6px;padding:0;background:none;border:0;align-items:center;min-width:0}
+:root[data-ui][data-theme] body.fill-taskbar #reference-list {display:flex;gap:6px;flex:0 1 auto;min-width:0;max-width:calc(100% - 80px);height:36px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+:root[data-ui][data-theme] body.fill-taskbar .reference-card {width:48px;height:36px;min-width:48px;min-height:36px;flex:0 0 48px;border-radius:8px;border:0;background:var(--n-field);box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar .reference-card img {height:100%;width:100%;object-fit:cover;border-radius:8px}
+:root[data-ui][data-theme] body.fill-taskbar .reference-number {font-size:8px;line-height:12px;min-width:12px;height:12px;top:2px;left:2px;padding:0 2px;border-radius:4px;background:#f7f7f0e8;color:#272b27}
+:root[data-ui][data-theme] body.fill-taskbar .reference-card .reference-mention {position:absolute;top:auto;left:auto;width:16px;height:16px;min-height:0;font-size:10px;line-height:16px;padding:0;right:2px;bottom:2px;border-radius:5px}
+:root[data-ui][data-theme] body.fill-taskbar :is(#reference-add,#reference-canvas) {width:30px;height:32px;flex:0 0 30px;border:0;border-radius:10px;background:var(--n-field);color:var(--n-secondary);box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-editor {display:flex;align-items:stretch;gap:4px;min-height:0;margin:0;padding:8px 9px 8px 12px;border:0;border-radius:14px;background:var(--n-field);box-shadow:none;outline:0;transition:background-color 120ms}
+:root[data-ui][data-theme] body.fill-taskbar .composer-editor:focus-within {outline:1px solid var(--n-accent);outline-offset:-1px;box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar #prompt {flex:1;min-width:0;min-height:0;height:100%;padding:0;border:0;background:transparent;color:var(--n-text);font-size:14px;line-height:1.75;box-shadow:none;outline:0;overflow:auto;white-space:pre-wrap}
+:root[data-ui][data-theme] body.fill-taskbar #prompt::placeholder {color:var(--n-muted)}
+:root[data-ui][data-theme] body.fill-taskbar .composer-send-tools {position:static;display:flex;flex-direction:row;align-items:center;align-self:flex-end;gap:3px;flex:none;padding:0;background:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-send-tools button {width:25px;height:25px;border-radius:8px;background:none;color:var(--n-muted)}
+:root[data-ui][data-theme] body.fill-taskbar .composer-controls {display:flex;gap:5px;min-width:0;height:38px;padding:0;border:0;background:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-prompt-modes {display:flex;align-items:center;flex:none}
+:root[data-ui][data-theme] body.fill-taskbar #generation-mode-toggle {display:inline-flex;align-items:center;gap:4px;flex:none;width:54px;height:18px;min-height:0;border:0;border-radius:6px;padding:0 5px;background:transparent;color:var(--n-secondary);font-size:10px;box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar #generation-mode-toggle svg {display:block;position:static;width:15px;height:15px;margin:0;stroke:currentColor;fill:none;stroke-width:1.7}
+:root[data-ui][data-theme] body.fill-taskbar #generation-mode-toggle[data-mode=codex] {background:var(--n-tint);color:var(--n-accent)}
+:root[data-ui][data-theme] body.fill-taskbar .composer-model {flex:0 1 158px;min-width:88px}
+:root[data-ui][data-theme] body.fill-taskbar .composer-model::before {display:none}
+:root[data-ui][data-theme] body.fill-taskbar #model {height:32px;width:100%;min-width:0;background-color:transparent;border:0;border-radius:10px;font-size:12px;color:var(--n-text);padding-left:25px;padding-right:18px;text-overflow:ellipsis}
+:root[data-ui][data-theme] body.fill-taskbar .composer-counter {height:32px;gap:0;padding:0 2px;border:0;border-radius:10px;background:var(--n-field);box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-counter :is(button,select) {height:28px;min-height:0;border:0;background-color:transparent;color:var(--n-secondary);border-radius:8px;font-size:11px;padding:0}
+:root[data-ui][data-theme] body.fill-taskbar .composer-counter .count-step {width:20px;font-size:15px}
+:root[data-ui][data-theme] body.fill-taskbar #count {width:20px;appearance:none;text-align:center;background-image:none;padding:0;color:var(--n-text)}
+:root[data-ui][data-theme] body.fill-taskbar #resolution {width:46px;padding-left:4px;padding-right:13px;background-position:right 3px center}
+:root[data-ui][data-theme] body.fill-taskbar .composer-controls>button:not(#generate):not(#cancel):not(#generation-mode-toggle) {width:29px;height:32px;padding:0;border:0;border-radius:9px;background:transparent;color:var(--n-secondary);font-size:0;box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-controls>button[data-symbol]:enabled:hover {background:var(--n-hover);color:var(--n-text)}
+:root[data-ui][data-theme] body.fill-taskbar .composer-controls>button[data-symbol][aria-expanded=true] {background:var(--n-tint);color:var(--n-accent)}
+:root[data-ui][data-theme] body.fill-taskbar .composer-controls>button[data-symbol]::before {width:18px;height:18px;flex-basis:18px}
+:root[data-ui][data-theme] body.fill-taskbar :is(#generate,#cancel) {display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;min-height:0;padding:0;border:0;border-radius:50%;background:var(--n-action);color:var(--n-on-action);box-shadow:none;font-size:0}
+:root[data-ui][data-theme] body.fill-taskbar #cancel {background:var(--n-field);color:var(--n-text)}
+:root[data-ui][data-theme] body.fill-taskbar.taskbar-composer[data-generation-mode] :is(#generate,#cancel) {width:58px;min-width:58px;flex-basis:58px;height:32px;border-radius:999px}
+:root[data-ui][data-theme] body.fill-taskbar.taskbar-composer[data-generation-mode] :is(#generate,#cancel)::before {display:none!important;content:none!important}
+:root[data-ui][data-theme] body.fill-taskbar.taskbar-composer[data-generation-mode] :is(#generate,#cancel)::after {display:block!important;font:600 11px/1 'Segoe UI','Microsoft YaHei UI',sans-serif;color:inherit!important;letter-spacing:0}
+:root[data-ui][data-theme] body.fill-taskbar.taskbar-composer[data-generation-mode] #generate::after {content:'生成'}
+:root[data-ui][data-theme] body.fill-taskbar.taskbar-composer[data-generation-mode] #cancel::after {content:'停止'}
+:root[data-ui][data-theme] body.fill-taskbar #cancel::before {width:16px;height:16px;flex-basis:16px}
+:root[data-ui][data-theme] body.fill-taskbar .status-row {display:flex;align-items:center;gap:6px;height:16px;min-height:0;margin:0;padding:0;border:0;overflow:hidden;font-size:11px;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.fill-taskbar .status-row #status {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--n-secondary);font-size:11px;line-height:16px}
+:root[data-ui][data-theme] body.fill-taskbar .status-row :is(#resolution-info,#elapsed) {font-size:9px;color:var(--n-muted);opacity:.7;flex:none}
+:root[data-ui][data-theme] body.fill-taskbar .composer-utilities {padding:0;height:18px;display:flex;align-items:center}
+:root[data-ui][data-theme] body.fill-taskbar .composer-utilities #settings-open {width:22px;height:18px;padding:0;border:0;border-radius:6px;background:none;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.fill-taskbar .composer-utilities #settings-open::before {width:14px;height:14px;flex-basis:14px}
+:root[data-ui][data-theme] body.fill-taskbar .status-row :is(.shortcut,#outputs) {display:none}
+:root[data-ui][data-theme] body.fill-taskbar #indicator {width:4px;height:4px;background:var(--n-accent);box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar #progress {position:absolute;left:24px;right:24px;bottom:0;height:2px;border:0;background:transparent;border-radius:2px;overflow:hidden;box-shadow:none}
+:root[data-ui][data-theme] body.fill-taskbar #progress>span {background:var(--n-accent);box-shadow:none}
+/* Compact uses the same editor and actions, never a second input. */
+:root[data-ui][data-theme] body.taskbar-resting #taskbar-rest-bar {height:100vh;gap:6px;padding:4px 7px;border:1px solid var(--n-line);border-radius:999px;background:var(--n-surface);box-shadow:none}
+:root[data-ui][data-theme] body.taskbar-resting .rest-prompt {height:100%;padding:3px 7px;border:0;border-radius:999px;background:transparent;box-shadow:none}
+:root[data-ui][data-theme] body.taskbar-resting #prompt {font-size:12px;line-height:24px}
+:root[data-ui][data-theme] body.taskbar-resting :is(#resting-chat,#resting-expand) {height:28px;width:28px;border-radius:50%;background:transparent;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.taskbar-resting :is(#generate,#cancel) {height:30px;width:30px;flex-basis:30px;border-radius:50%}
+/* Menus and dialogs use regular material, never glass over glass. */
+:root[data-ui][data-theme] body :is(.liquid-select-menu,#composer-skills-panel,#reference-mentions,#skills-panel,#effort-panel,#conversation-menu) {background:var(--n-surface);border:1px solid var(--n-line);border-radius:16px;box-shadow:var(--n-shadow);backdrop-filter:none;color:var(--n-text);padding:6px}
+:root[data-ui][data-theme] body :is(.liquid-select-option,.skill-choice,.skill-option,#conversation-menu button) {min-height:36px;padding:8px 10px;border:0;border-radius:10px;background:transparent;color:var(--n-text);font-size:12px;box-shadow:none}
+:root[data-ui][data-theme] body :is(.liquid-select-option,.skill-option).is-active,:root[data-ui][data-theme] body .liquid-select-option[aria-selected=true] {background:var(--n-tint);color:var(--n-accent)}
+:root[data-ui][data-theme] body .liquid-select-check {color:var(--n-accent)}
+:root[data-ui][data-theme] body :is(#notice,#error,#navigation-error,#updates-error) {font-size:12px;line-height:1.7;border-radius:10px;padding:9px 12px;color:var(--n-text);background:var(--n-field);border:0}
+:root[data-ui][data-theme] body #conversation-dialog {backdrop-filter:blur(7px);background:#0005}
+:root[data-ui][data-theme] body #conversation-rename-form {background:var(--n-surface);border:1px solid var(--n-line);border-radius:22px;padding:26px;box-shadow:var(--n-shadow)}
+:root[data-ui][data-theme] body .path-dialog {
+  width:min(340px,calc(100% - 28px));max-height:calc(100% - 28px);padding:17px;
+  border:1px solid var(--n-line);border-radius:14px;background:var(--n-surface);color:var(--n-text);box-shadow:var(--n-shadow);
+}
+.path-dialog::backdrop {background:#17171754}
+.path-dialog h2 {margin:0 0 16px;font-size:15px;font-weight:640}
+.path-dialog label {display:block;margin-bottom:6px;color:var(--n-secondary);font-size:12px}
+.path-dialog-field,.path-dialog-actions {display:flex;align-items:center;gap:6px}
+.path-dialog-actions {justify-content:flex-end;margin-top:13px}
+:root[data-ui][data-theme] body .path-dialog input {flex:1;min-width:0;height:32px;padding:6px 8px;border:1px solid var(--n-line);border-radius:7px;background:var(--n-field);color:var(--n-text);font-size:12px}
+:root[data-ui][data-theme] body .path-dialog button {height:32px;min-height:0;padding:0 10px;border-radius:8px;white-space:nowrap;font-size:12px}
+.path-dialog [role=alert] {font-size:12px;color:var(--n-text);margin:8px 0 0}
+/* Settings: one navigable hierarchy, consistent field and group rhythm. */
+:root[data-ui][data-theme] body.fill-taskbar #settings {height:100vh;background:var(--n-bg);color:var(--n-text);border:0;border-radius:22px;padding:22px 24px;display:flex;flex-direction:column;overflow:hidden}
+:root[data-ui][data-theme] body .settings-heading {padding:0 0 20px;border:0;background:none}
+:root[data-ui][data-theme] body #settings .settings-heading h1 {font-size:23px;line-height:1.3;letter-spacing:-.6px;margin:0;font-weight:650}
+:root[data-ui][data-theme] body .settings-workspace {display:grid;grid-template-columns:140px minmax(0,1fr);gap:28px;flex:1;min-height:0;overflow:hidden}
+:root[data-ui][data-theme] body #settings #settings-form {display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
+:root[data-ui][data-theme] body #settings .settings-page:not([hidden]) {flex:1;min-height:0;overflow:auto;padding-bottom:4px;scroll-padding-bottom:16px}
+:root[data-ui][data-theme] body #settings .settings-nav {display:flex;flex-direction:column;gap:5px;background:none;border:0;padding:0;box-shadow:none;margin:0;width:140px}
+:root[data-ui][data-theme] body .settings-nav::before {display:none}
+:root[data-ui][data-theme] body #settings .settings-nav button {text-align:left;justify-content:flex-start;font-size:12px;padding:10px 12px;height:38px;border-radius:11px;background:none;border:0;color:var(--n-secondary)}
+:root[data-ui][data-theme] body .settings-nav button[aria-current=true] {background:var(--n-tint);color:var(--n-accent);font-weight:600}
+:root[data-ui][data-theme] body .settings-card {padding:20px;margin:0 0 16px;border-radius:16px;border:1px solid var(--n-line);background:var(--n-surface);box-shadow:none}
+:root[data-ui][data-theme] body .settings-card-heading {display:flex;gap:8px;justify-content:space-between;padding:0;margin:0 0 20px;border:0;font-size:13px;font-weight:600;color:var(--n-text)}
+:root[data-ui][data-theme] body .settings-card-heading small {font-weight:400;font-size:11px;color:var(--n-muted)}
+:root[data-ui][data-theme] body #settings :is(input:not([type=checkbox]),select) {min-height:36px;height:36px;border:1px solid var(--n-line);border-radius:10px;padding:7px 10px;background:var(--n-field);color:var(--n-text);font-size:12px;box-shadow:none}
+:root[data-ui][data-theme] body #settings label {font-size:12px;color:var(--n-secondary);line-height:1.8;margin-bottom:14px;gap:6px}
+:root[data-ui][data-theme] body #settings :is(.note,p) {font-size:11px;line-height:1.8;color:var(--n-muted)}
+:root[data-ui][data-theme] body #settings button {min-height:32px;border-radius:10px;padding:7px 11px;border:0;background:var(--n-field);color:var(--n-text);font-size:11px}
+:root[data-ui][data-theme] body #settings button.primary {background:var(--n-action);color:var(--n-on-action)}
+:root[data-ui][data-theme] body #settings .footer {background:var(--n-bg);background-image:none;backdrop-filter:none;filter:none;border:0;padding:12px 0;box-shadow:none}
+:root[data-ui][data-theme] body #settings .footer::before {display:none}
+:root[data-ui][data-theme] body #settings #settings-form>.footer {position:static;flex:none;min-height:56px}
+:root[data-ui][data-theme] body #settings .settings-pages {scroll-padding-bottom:20px;padding-bottom:20px}
+:root[data-ui][data-theme] body #settings .connection-readout {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-4px 0 16px;padding:0;background:none;border:0;box-shadow:none;font-size:12px}
+:root[data-ui][data-theme] body #settings .connection-summary {display:flex;align-items:center;gap:7px;flex:none;color:var(--n-text);font-weight:550}
+.connection-summary::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--n-muted)}
+.connection-summary[data-phase=ready]::before{background:var(--n-accent)}
+:root[data-ui][data-theme] body #settings .connection-detail {max-width:68%;font-size:11px;color:var(--n-secondary)}
+:root[data-ui][data-theme] body #settings :is(.connection-detail,.settings-help) {margin:0 0 12px;padding:0;border:0;background:none;box-shadow:none;border-radius:0}
+:root[data-ui][data-theme] body #settings .connection-detail {margin:0}
+:root[data-ui][data-theme] body #settings :is(.connection-detail,.settings-help)>summary {padding:0 18px 0 0;margin:0;min-height:26px;height:auto;line-height:26px;border:0;background:none;font-weight:400}
+:root[data-ui][data-theme] body #settings :is(.connection-detail,.settings-help)>summary::after {width:6px;height:6px;right:3px;top:8px;border-color:var(--n-muted)}
+:root[data-ui][data-theme] body #settings details summary {cursor:pointer;color:var(--n-secondary);font-size:11px;line-height:24px}
+:root[data-ui][data-theme] body #settings .connection-detail p {padding:6px 0 0;margin:0;background:none;border:0;white-space:normal}
+:root[data-ui][data-theme] body #settings .settings-help {margin:0 0 14px}
+:root[data-ui][data-theme] body #settings .settings-card-heading {margin-bottom:16px}
+:root[data-ui][data-theme] body #settings .settings-card-heading small {max-width:58%;text-align:right;line-height:1.6}
+:root[data-ui][data-theme] body #settings .settings-actions {display:flex;gap:4px}
+:root[data-ui][data-theme] body #settings .settings-actions button {width:32px;height:32px;min-height:32px;padding:0;border-radius:10px;background:transparent}
+:root[data-ui][data-theme] body #settings .settings-actions button:hover {background:var(--n-hover)}
+/* Channel detail pages reuse compact grouped rows, not nested large cards. */
+:root[data-ui][data-theme] body #settings .settings-provider-detail h2:focus {outline:none}
+:root[data-ui][data-theme] body #settings .settings-provider-detail .settings-card:has(.settings-row-group) {padding:0;border:0;background:none}
+:root[data-ui][data-theme] body #settings .settings-provider-detail .settings-card-heading {display:none}
+:root[data-ui][data-theme] body #settings .settings-channel-meta {padding:0 0 12px;border:0;background:none;display:block;margin:0}
+:root[data-ui][data-theme] body #settings .settings-channel-meta strong {display:none}
+:root[data-ui][data-theme] body #settings .settings-row-group {margin:0 0 18px;padding:0;background:var(--n-surface);border-radius:12px;overflow:hidden}
+:root[data-ui][data-theme] body #settings .settings-row-group h3 {margin:0;padding:9px 12px 6px;color:var(--n-secondary);font-size:11px;font-weight:500;line-height:16px;background:var(--n-bg)}
+:root[data-ui][data-theme] body #settings .settings-detail-row {display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:9px 12px;margin:0;border:0}
+:root[data-ui][data-theme] body #settings .settings-detail-row+.settings-detail-row {border-top:1px solid var(--n-line)}
+:root[data-ui][data-theme] body #settings .settings-detail-row :is(label,.settings-row-copy) {display:block;min-width:0;flex:1;margin:0;color:var(--n-text);font-size:12px;line-height:18px}
+:root[data-ui][data-theme] body #settings .settings-detail-row strong {display:block;font-size:12px;font-weight:600;line-height:18px}
+:root[data-ui][data-theme] body #settings .settings-detail-row :is(small,p) {display:block;margin:2px 0 0;color:var(--n-muted);font-size:10px;line-height:15px}
+:root[data-ui][data-theme] body #settings .settings-detail-row :is(select,button) {flex:none;width:auto;max-width:52%;min-height:28px;height:28px;font-size:11px;padding:4px 8px;border:0;border-radius:7px}
+:root[data-ui][data-theme] body #settings .settings-color-preset-row {display:flex;align-items:center;justify-content:space-between;min-height:34px;padding:0;margin:8px 0 0;gap:12px;border:0}
+:root[data-ui][data-theme] body #settings .settings-color-preset-row>label {display:block;flex:1 1 auto;min-width:0;margin:0;padding:0;border:0;white-space:nowrap;color:var(--n-secondary);font-size:11px;line-height:18px}
+:root[data-ui][data-theme] body #settings .settings-color-preset-row>#color-preset {display:block;flex:0 1 200px;width:200px;min-width:145px;max-width:58%;min-height:34px;height:34px;margin:0;padding:6px 28px 6px 10px;border-radius:9px;font-size:11px}
+:root[data-ui][data-theme] body #settings .settings-detail-row button {color:var(--n-accent);background:transparent}
+:root[data-ui][data-theme] body #settings .settings-detail-row button:hover {background:var(--n-hover)}
+:root[data-ui][data-theme] body #settings .settings-detail-row .connection-readout {display:block;margin:3px 0 0}
+:root[data-ui][data-theme] body #settings .settings-detail-row .connection-detail {max-width:100%;margin-top:3px}
+:root[data-ui][data-theme] body #settings .settings-detail-row label.check {display:flex;align-items:center;gap:8px}
+:root[data-ui][data-theme] body #settings .settings-row-group :is(#flowith-jobs,#des-job-list):not(:empty) {padding:8px 12px;border-top:1px solid var(--n-line);font-size:11px}
+:root[data-ui][data-theme] body #settings .settings-row-group :is(#flowith-jobs,#des-job-list) p {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 6px}
+/* Modal and skill surfaces use the same scale as the approved subpages. */
+:root[data-ui][data-theme] body.chat-studio :is(#conversation-dialog,#conversation-delete-dialog) {position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:#0003;backdrop-filter:blur(8px)}
+:root[data-ui][data-theme] body.chat-studio:has(#conversation-dialog:not([hidden]),#conversation-delete-dialog:not([hidden])) #chat-layout {filter:blur(3px)}
+:root[data-ui][data-theme] body.chat-studio :is(#conversation-rename-form,#conversation-delete-form) {width:min(320px,100%);padding:20px;background:var(--n-surface);border:1px solid var(--n-line);border-radius:15px;box-shadow:var(--n-shadow)}
+:root[data-ui][data-theme] body.chat-studio :is(#conversation-dialog,#conversation-delete-dialog) h2 {font-size:15px;line-height:21px;font-weight:650;letter-spacing:-.2px;margin:0 0 16px}
+:root[data-ui][data-theme] body.chat-studio #conversation-delete-dialog p {font-size:12px;line-height:1.6;color:var(--n-secondary);overflow-wrap:anywhere}
+:root[data-ui][data-theme] body.chat-studio .dialog-actions {gap:6px;margin-top:16px}
+:root[data-ui][data-theme] body.chat-studio .dialog-actions button {min-height:29px;padding:5px 10px;border-radius:8px;font-size:11px}
+:root[data-ui][data-theme] body.chat-studio #conversation-rename-save {background:var(--n-action);color:var(--n-on-action)}
+:root[data-ui][data-theme] body.chat-studio #conversation-delete-confirm {background:#cb414a;color:white}
+:root[data-ui][data-theme] body.chat-studio .removed-conversation .conversation-item {padding-right:92px}
+:root[data-ui][data-theme] body.chat-studio .removed-conversation .conversation-restore {right:43px;width:38px}
+:root[data-ui][data-theme] body.chat-studio .conversation-delete {position:absolute;right:3px;top:50%;transform:translateY(-50%);width:38px;min-height:29px;padding:3px;font-size:11px;color:#dd6870;background:transparent;border:0;border-radius:7px}
+:root[data-ui][data-theme] body.chat-studio #skills-panel {width:min(320px,calc(100vw - 28px));max-height:min(420px,55vh);padding:10px;border-radius:13px}
+:root[data-ui][data-theme] body.chat-studio #skills-panel .skills-heading {font-size:12px;gap:8px}
+:root[data-ui][data-theme] body.chat-studio #skills-panel .skill-option {min-height:42px;padding:8px;border-radius:7px}
+:root[data-ui][data-theme] body.chat-studio #skills-panel .skill-name {font-size:12px}
+/* Conversation: clear navigation rail, quieter content, a distinct composer. */
+:root[data-ui][data-theme] body.chat-studio {background:var(--n-bg)}
+:root[data-ui][data-theme] body.chat-studio #chat-layout {grid-template-columns:248px minmax(0,1fr);transition:none}
+:root[data-ui][data-theme] body.chat-studio[data-sidebar-open=false] #chat-layout {grid-template-columns:0 minmax(0,1fr)}
+:root[data-ui][data-theme] body.chat-studio #chat-sidebar {width:248px;padding:22px 12px 0;background:var(--n-bg);border:0;transition:none}
+:root[data-ui][data-theme] body.chat-studio .library-brand {height:32px;margin:0 6px 18px;padding:0;display:flex;justify-content:space-between;align-items:center}
+:root[data-ui][data-theme] body.chat-studio .library-brand strong {font-size:16px;font-weight:650;letter-spacing:-.4px}
+:root[data-ui][data-theme] body.chat-studio .library-brand .library-actions {display:flex;flex:0;flex-direction:row}
+:root[data-ui][data-theme] body.chat-studio .library-brand .library-actions {flex:0 0 auto;min-width:0;width:auto;max-width:72px;gap:3px;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+:root[data-ui][data-theme] body.chat-studio .library-brand .library-actions #new {background:transparent;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.chat-studio #new {width:30px;height:30px;flex:none;margin:0;border:0;border-radius:9px;background:transparent;color:var(--n-secondary);font-size:0;gap:0}
+:root[data-ui][data-theme] body.chat-studio .library-search {height:34px;margin:0 0 22px;padding:0 10px;border:0;border-radius:10px;background:var(--n-field);box-shadow:none}
+:root[data-ui][data-theme] body.chat-studio #history-search {font-size:12px;color:var(--n-text);background:none;border:0;outline:0;height:34px}
+:root[data-ui][data-theme] body.chat-studio .library-search kbd {display:none}
+:root[data-ui][data-theme] body.chat-studio .conversation-group {margin:0 0 22px}
+:root[data-ui][data-theme] body.chat-studio .conversation-group h2 {font-size:10px;font-weight:500;color:var(--n-muted);margin:0 10px 9px}
+:root[data-ui][data-theme] body.chat-studio .conversation-row {margin:4px 0;border-radius:12px}
+:root[data-ui][data-theme] body.chat-studio .conversation-row[data-active=true] {background:var(--n-field);box-shadow:none;filter:none;border:0}
+:root[data-ui][data-theme] body.chat-studio .conversation-row[data-active=true] .conversation-item {box-shadow:none;filter:none}
+:root[data-ui][data-theme] body.chat-studio .conversation-row::before {display:none}
+:root[data-ui][data-theme] body.chat-studio .conversation-item {gap:5px;padding:12px 32px 12px 12px;border-radius:12px;background:transparent;min-height:60px}
+:root[data-ui][data-theme] body.chat-studio .conversation-title {font-size:12px;font-weight:550;color:var(--n-text);line-height:18px}
+:root[data-ui][data-theme] body.chat-studio .conversation-preview {font-size:11px;line-height:16px;color:var(--n-muted)}
+:root[data-ui][data-theme] body.chat-studio #chat-content {background:var(--n-surface);border-left:1px solid var(--n-line)}
+:root[data-ui][data-theme] body.chat-studio header {height:66px;min-height:66px;max-height:66px;padding:14px 24px;background:transparent;border:0;gap:10px}
+:root[data-ui][data-theme] body.chat-studio header strong {font-size:13px;color:var(--n-text)}
+:root[data-ui][data-theme] body.chat-studio .chat-window-actions {background:none;border:0;border-radius:0;box-shadow:none;gap:4px}
+:root[data-ui][data-theme] body.chat-studio header button {width:30px;height:30px;border:0;border-radius:9px;background:none;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.chat-studio #designflow-toggle {width:auto;min-width:64px;gap:6px;padding:0 9px;font-size:11px;background:var(--n-field)}
+:root[data-ui][data-theme] body.chat-studio #messages {padding:25px clamp(24px,6vw,78px) 24px;background:transparent;scroll-behavior:auto}
+:root[data-ui][data-theme] body.chat-studio .message {margin-bottom:28px;max-width:740px}
+:root[data-ui][data-theme] body.chat-studio .message.user {padding:12px 16px;border-radius:17px;background:var(--n-field);max-width:82%;box-shadow:none}
+:root[data-ui][data-theme] body.chat-studio .message .text {font-size:14px;line-height:1.9;color:var(--n-text);letter-spacing:0}
+:root[data-ui][data-theme] body.chat-studio .message .role {font-size:11px;color:var(--n-muted);margin-bottom:10px}
+:root[data-ui][data-theme] body.chat-studio .message .text h3 {font-size:14px;font-weight:600;line-height:1.6;margin:20px 0 8px}
+:root[data-ui][data-theme] body.chat-studio .message .tools {gap:6px;margin-top:14px}
+:root[data-ui][data-theme] body.chat-studio .message .tools button {min-height:28px;padding:4px 10px;border:0;border-radius:8px;background:transparent;color:var(--n-secondary);font-size:11px}
+:root[data-ui][data-theme] body.chat-studio .message .tools .chat-generate {background:var(--n-tint);color:var(--n-accent)}
+:root[data-ui][data-theme] body.chat-studio footer {padding:10px clamp(18px,4vw,44px) 18px;background:none}
+:root[data-ui][data-theme] body.chat-studio #composer {padding:14px;border:1px solid var(--n-line);border-radius:18px;background:var(--n-field);box-shadow:none}
+:root[data-ui][data-theme] body.chat-studio #composer:focus-within {border-color:var(--n-accent);box-shadow:none}
+:root[data-ui][data-theme] body.chat-studio #input {font-size:14px;line-height:1.8;color:var(--n-text);padding:0 2px;min-height:62px;max-height:180px;background:none;border:0;outline:0;box-shadow:none}
+:root[data-ui][data-theme] body.chat-studio .controls {gap:5px;padding-top:8px}
+:root[data-ui][data-theme] body.chat-studio .controls button {height:30px;border:0;border-radius:9px;background:none;color:var(--n-secondary)}
+:root[data-ui][data-theme] body.chat-studio :is(#send,#stop) {height:32px;width:32px;border-radius:50%;background:var(--n-action);color:var(--n-on-action)}
+:root[data-ui][data-theme] body.chat-studio #composer .controls :is(#send,#stop)>svg {display:none}
+:root[data-ui][data-theme] body.chat-studio #effort-toggle {font-size:11px;padding:0 9px;background:var(--n-surface)}
+:root[data-ui][data-theme] body.chat-studio .composer-hint {font-size:10px;color:var(--n-muted);padding-left:3px}
+:root[data-ui][data-theme] body.chat-studio .library-footer {border:0;color:var(--n-muted);min-height:48px;font-size:10px}
+:root[data-ui][data-theme] body.chat-studio #empty h1 {font-size:30px;font-weight:600;letter-spacing:-1px}
+:root[data-ui][data-theme] body.chat-studio #state {padding:0 28px;min-height:18px;font-size:10px;color:var(--n-muted)}
+:root[data-ui][data-theme] body.chat-studio :is(#connection,.activity-content) {background:var(--n-field);border:0;border-radius:12px;padding:14px;font-size:12px;line-height:1.8}
+@media(max-width:580px) {
+  :root[data-ui][data-theme] body.fill-taskbar .taskbar.composer-layout {padding:10px 10px 8px;gap:6px;grid-template-rows:32px minmax(42px,1fr) 34px 14px;border-radius:20px}
+  :root[data-ui][data-theme] body.fill-taskbar .composer-controls {gap:2px}
+  :root[data-ui][data-theme] body.fill-taskbar #generation-mode-toggle {width:29px;padding:0;justify-content:center}
+  :root[data-ui][data-theme] body.fill-taskbar #generation-mode-toggle span {display:none}
+  :root[data-ui][data-theme] body.fill-taskbar .composer-model {flex-basis:126px}
+  :root[data-ui][data-theme] body.fill-taskbar .composer-controls>button:not(#generate):not(#cancel):not(#generation-mode-toggle) {width:26px}
+  :root[data-ui][data-theme] body .settings-workspace {grid-template-columns:1fr;gap:16px}
+  :root[data-ui][data-theme] body #settings .settings-nav {position:relative;flex-direction:row;flex-wrap:wrap;width:100%}
+}
+@media(prefers-reduced-motion:reduce) {
+  :root[data-ui][data-theme] body *, :root[data-ui][data-theme] body *::before {transition:none!important;animation:none!important;scroll-behavior:auto!important}
+}
+
+/* Icon-bearing text actions retain their labels; compact remove controls use a
+   smaller optical symbol inside the existing hit target. */
+:root[data-ui][data-theme] body button.symbol-label {display:inline-flex;align-items:center;justify-content:center;gap:6px}
+:root[data-ui][data-theme] body button.symbol-label::before {margin:0;--glyph-size:16px}
+:root[data-ui][data-theme] body :is(.reference-remove,.skill-remove,.attachment>button)[data-symbol]::before {--glyph-size:12px}
+:root[data-ui][data-theme] body .conversation-more[data-symbol]::before {--glyph-size:18px}
+:root[data-ui][data-theme] body button[data-symbol]:focus-visible {outline:2px solid var(--n-accent);outline-offset:2px}
+
+/* The skill picker is a compact contextual list, not a full-width sheet. */
+:root[data-ui][data-theme] body.chat-studio #skills-panel {right:auto;width:min(320px,calc(100% - 16px));max-height:min(420px,55vh);padding:10px;gap:8px;border-radius:13px}
+:root[data-ui][data-theme] body.chat-studio .skill-option {padding:9px 10px;border:0;border-radius:9px}
+:root[data-ui][data-theme] body.chat-studio .skill-option strong {font-size:12px;line-height:18px}
+:root[data-ui][data-theme] body.chat-studio .skill-option span {font-size:11px;line-height:16px}
+
+/* Final settings hierarchy overrides.  This file is loaded after studio.css. */
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card,
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card.settings-card{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;margin:0}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card>summary{display:none}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card>.settings-subpage[hidden]{display:none}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card>.settings-subpage>.settings-row-group{margin:0 0 12px;padding:12px 14px;border:1px solid var(--n-line);border-radius:12px;background:var(--n-surface);overflow:visible}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card>.settings-subpage>.settings-row-group h3{margin:0 0 7px;padding:0;background:none;color:var(--n-text);font-size:12px;font-weight:650;line-height:17px}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row:has(> #gemini-options[hidden]),:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row:has(> #openai-options[hidden]){display:none}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row{display:block;min-height:0;padding:0;margin:8px 0;border:0}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row .two-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row label{display:grid;gap:5px;margin:0;color:var(--n-secondary);font-size:11px;line-height:16px}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row label input{width:100%;min-width:0}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row .checkboxes{display:flex;gap:12px;flex-wrap:wrap;margin:0}
+:root[data-ui=ios][data-theme] body #settings .settings-advanced-card .settings-detail-row label.check{display:flex;align-items:center;justify-content:space-between;min-height:32px;margin:0;gap:10px}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-heading{padding:2px 0 12px}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-heading h2{margin:0;font-size:18px;line-height:24px;font-weight:650;letter-spacing:-.3px}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-heading p{margin:4px 0 0;color:var(--n-muted);font-size:10px;line-height:15px}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-links{display:grid;gap:8px;margin-top:8px}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-link{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:10px 12px;border:1px solid var(--n-line);border-radius:12px;background:var(--n-surface);color:var(--n-text);text-align:left}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-link>span{display:grid;gap:2px;min-width:0}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-link strong{font-size:12px;font-weight:650}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-link small{color:var(--n-muted);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-ui=ios][data-theme] body #settings .settings-subpage-back{display:block;margin:0 0 9px;padding:2px 0;color:var(--n-accent);font-size:11px;background:transparent;border:0}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates{padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates>.settings-card-heading{display:none}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .settings-update-group{margin:0 0 12px;padding:12px 14px;border:1px solid var(--n-line);border-radius:12px;background:var(--n-surface);overflow:visible}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .settings-update-group h3{margin:0 0 7px;padding:0;background:none;color:var(--n-text);font-size:12px;font-weight:650;line-height:17px}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-inline-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-inline-actions button{min-height:30px;padding:6px 10px;border-radius:8px}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-checks{display:grid;gap:0;margin:0}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-checks label{display:flex;align-items:center;justify-content:space-between;min-height:34px;margin:0;border-bottom:1px solid var(--n-line)}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-checks label:last-child{border-bottom:0}
+
+/* 0.3.118: task controls share the production draft and reference nodes. */
+:root[data-ui=ios][data-theme] #generation-mode-menu{position:fixed;z-index:100;box-sizing:border-box;overflow:auto;width:252px;padding:8px;border:1px solid var(--n-line);border-radius:14px;background:var(--n-surface);color:var(--n-text);box-shadow:0 8px 24px #0003}
+:root[data-ui=ios][data-theme] #generation-mode-menu[hidden]{display:none}
+:root[data-ui=ios][data-theme] #generation-mode-menu .popover-title{padding:3px 7px 6px;font-size:12px;font-weight:600}
+:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode]{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 8px;text-align:left;border:0;border-radius:8px;background:transparent;color:var(--n-text)}
+:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode] strong{display:block;font-size:12px;font-weight:550}
+:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode] small{display:block;font-size:10px;color:var(--n-muted);line-height:1.5}
+:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode][aria-checked=true]{background:var(--n-tint);color:var(--n-accent)}
+:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode][aria-checked=true]::after{content:'✓';margin-left:auto}
+:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode]:hover{background:var(--n-raised)}
+:root[data-ui=ios][data-theme] body #generation-mode-menu [data-mode].symbol-label{justify-content:flex-start;gap:10px}
+:root[data-ui=ios][data-theme] body #generation-mode-menu [data-mode].symbol-label::before{--glyph-size:21px}
+:root[data-ui=ios][data-theme] .mode-menu-field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0 0;padding:6px 8px 1px;border-top:1px solid var(--n-line);font-size:11px}
+:root[data-ui=ios][data-theme] #generation-method-menu{width:124px;min-height:28px}
+:root[data-ui=ios][data-theme] body #reference-manager{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(342px,calc(100vw - 16px));max-width:none;max-height:calc(100vh - 16px);padding:10px;border:1px solid var(--n-line);border-radius:14px;background:var(--n-surface);color:var(--n-text);box-shadow:0 10px 34px #0003}
+:root[data-ui=ios][data-theme] body #reference-manager[open]{display:flex;flex-direction:column;gap:8px}
+:root[data-ui=ios][data-theme] body #reference-manager::backdrop{background:#0003;backdrop-filter:blur(3px)}
+:root[data-ui=ios][data-theme] body #reference-manager header{display:flex;align-items:center;justify-content:space-between;flex:none}
+:root[data-ui=ios][data-theme] body #reference-manager h2{margin:0;font-size:13px;line-height:24px;font-weight:600}
+:root[data-ui=ios][data-theme] body #reference-manager button{border:0;border-radius:8px;background:var(--n-raised);color:var(--n-text);min-height:28px;padding:4px 10px;font-size:11px}
+:root[data-ui=ios][data-theme] body #reference-manager .manager-close{width:26px;height:26px;min-height:0;padding:0;background:transparent;font-size:19px}
+:root[data-ui=ios][data-theme] body #reference-manager button:disabled{opacity:.4}
+:root[data-ui=ios][data-theme] body #reference-manager button:hover:enabled{background:var(--n-tint)}
+:root[data-ui=ios][data-theme] body #reference-manager :is(button,[tabindex]):focus-visible,#generation-mode-menu :is(button,select):focus-visible{outline:2px solid var(--n-accent);outline-offset:-2px}
+:root[data-ui=ios][data-theme] body #reference-manager .manager-list-slot{min-height:0;overflow:hidden;flex:1}
+:root[data-ui=ios][data-theme] body #reference-manager :is(#reference-list,#attachments){display:flex;flex-direction:column;gap:4px;width:100%;max-width:none;max-height:min(280px,calc(100vh - 106px));overflow:auto;padding:2px;box-sizing:border-box}
+:root[data-ui=ios][data-theme] body #reference-manager :is(.reference-card,.attachment){display:flex;align-items:center;position:relative;gap:9px;flex:0 0 48px;width:100%;height:48px;max-width:none;padding:4px 7px;border:0;border-radius:8px;box-sizing:border-box;background:transparent;overflow:hidden}
+:root[data-ui=ios][data-theme] body #reference-manager :is(.reference-card,.attachment):hover{background:var(--n-raised)}
+:root[data-ui=ios][data-theme] body #reference-manager :is(.reference-card,.attachment) img{width:44px;height:40px;flex:none;object-fit:contain;border:0;border-radius:5px;background:var(--n-field)}
+:root[data-ui=ios][data-theme] body #reference-manager :is(.reference-number,.attachment-number){position:static;min-width:24px;height:auto;padding:0;background:transparent;color:var(--n-text);font-size:11px;max-width:none;line-height:1.4}
+:root[data-ui=ios][data-theme] body #reference-manager .attachment-name{flex:1;min-width:0;max-width:none;color:var(--n-muted);font-size:11px}
+:root[data-ui=ios][data-theme] body #reference-manager :is(.reference-remove,.reference-mention,.attachment button){position:static;flex:none;opacity:1;width:26px;height:26px;min-height:0;padding:0;font-size:14px;line-height:24px;background:transparent;color:var(--n-muted);border:0;border-radius:7px}
+:root[data-ui=ios][data-theme] body #reference-manager .reference-remove{margin-left:auto;order:4}
+:root[data-ui=ios][data-theme] body #reference-manager .reference-mention{order:3}
+:root[data-ui=ios][data-theme] body #reference-manager .reference-mention::before{content:none;display:none;box-shadow:none}
+:root[data-ui=ios][data-theme] body #reference-manager .reorder-before{box-shadow:inset 0 2px var(--n-accent)}
+:root[data-ui=ios][data-theme] body #reference-manager .reorder-after{box-shadow:inset 0 -2px var(--n-accent)}
+:root[data-ui=ios][data-theme] body #reference-manager footer{display:flex;gap:6px;flex:none}
+:root[data-ui=ios][data-theme] body #reference-manager footer button{flex:1}
+:root[data-ui=ios][data-theme] body #reference-manager .manager-empty{margin:8px 0;text-align:center;color:var(--n-muted);font-size:12px}
+@media(max-height:190px){:root[data-ui=ios][data-theme] #generation-mode-menu .popover-title{display:none}:root[data-ui=ios][data-theme] #generation-mode-menu [data-mode]{min-height:39px;padding:3px 8px}:root[data-ui=ios][data-theme] #generation-mode-menu .mode-menu-field{margin-top:3px;padding-top:4px}}
+
+/* Scope overrides to management: the inline strip keeps its compact geometry. */
+:root[data-ui=ios][data-theme] body #reference-manager :is(#reference-list,#attachments){height:auto;min-height:48px;max-width:none;overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+:root[data-ui=ios][data-theme] body #reference-manager header,:root[data-ui=ios][data-theme] body #reference-manager footer{height:auto;min-height:0;padding:0;margin:0;border:0;background:transparent}
+:root[data-ui=ios][data-theme] body #reference-manager :is(.reference-card,.attachment){height:48px;min-height:48px;flex:0 0 48px;width:100%;border:0}
+:root[data-ui=ios][data-theme] body #reference-manager .manager-empty[hidden]{display:none}
+
+:root[data-ui=ios][data-theme] body #reference-manager .reference-number::before{content:'图'}
+:root[data-ui=ios][data-theme] body #reference-manager .reference-number{font-size:11px;line-height:1.4;min-width:24px;height:auto;padding:0;background:transparent;color:var(--n-text)}
+:root[data-ui=ios][data-theme] #generation-mode-menu #generation-method-menu{box-sizing:border-box;padding:3px 23px 3px 8px;text-align:left;font-size:11px}
+
+/* RECAST graphite — shared solid surfaces, including dialog and chat portals. */
+:root[data-ui=ios][data-theme=dark]{
+  --n-bg:#1c1d20;--n-surface:#242529;--n-field:#303136;--n-hover:#3b3d43;
+  --n-text:#f4f5f7;--n-secondary:#c4c7cf;--n-muted:#a3a7b0;--n-line:#ffffff19;
+  --n-action:#80c5ff;--n-on-action:#102940;--n-accent:#87caff;--n-tint:#283f54;
+}
+:root[data-ui=ios][data-theme=light]{--n-action:#126aca;--n-on-action:white;--n-accent:#105eb7;--n-tint:#dfeeff}
+:root[data-ui=ios][data-theme]{--blur:none;--n-raised:var(--n-field);--n-ease:cubic-bezier(.22,.78,.26,1)}
+:root[data-ui=ios][data-theme] body :is(dialog,#reference-manager)::backdrop{backdrop-filter:none;background:#0005}
+:root[data-ui=ios][data-theme] body :is(#settings,#reference-manager,#composer,#creation-scene,#chat-sidebar,.channel-model-menu,.liquid-select-menu,#reference-mentions,#composer-skills-panel){backdrop-filter:none!important;background:var(--n-surface)!important;color:var(--n-text)}
+:root[data-ui=ios][data-theme] body #settings .settings-card{border:0;border-radius:15px;padding:14px;background:var(--n-field);box-shadow:none}
+:root[data-ui=ios][data-theme] body #settings :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select){border-radius:9px;background-color:var(--n-bg);color:var(--n-text);border-color:var(--n-line)}
+:root[data-ui=ios][data-theme] body.chat-studio :is(#creation-scene,#composer){border:1px solid var(--n-line);border-radius:18px;box-shadow:none}
+:root[data-ui=ios][data-theme] body.chat-studio #composer:focus-within{border-color:var(--n-accent)}
+:root[data-ui=ios][data-theme] body.chat-studio #send:enabled,:root[data-ui=ios][data-theme] body #settings .primary:enabled{color:var(--n-on-action);background:var(--n-action)}
+:root[data-ui=ios][data-theme] body.chat-studio .creation-version[data-selected=true]{border-color:var(--n-accent);background:var(--n-tint)}
+@media(prefers-reduced-motion:reduce){:root[data-ui=ios] body *,:root[data-ui=ios] body *::before,:root[data-ui=ios] body *::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}

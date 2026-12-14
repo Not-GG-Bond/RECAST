@@ -1,0 +1,26 @@
+'use strict';
+(async()=>{try{
+ const send=(command,extra={})=>chrome.webview.postMessage({command,...extra});
+ const check=(ok,text)=>{if(!ok)throw Error(text);send('test-pass',{text});};
+ const until=async predicate=>{const end=performance.now()+5000;while(!predicate()){if(performance.now()>end)throw Error('UI condition timed out');await new Promise(r=>setTimeout(r,20));}};
+ await until(()=>window.aiFillChannelBridge?.settings().imageModel==='image-test');
+ const bridge=window.aiFillChannelBridge,original=bridge.request,calls=[];
+ let value={warnings:['损坏记录保留'],batches:[{requestId:'original-request',created:'2026-12-12T01:00:00Z',received:1,count:2,saved:0,recoverable:1}]},failure=null,release;
+ bridge.request=async(command,data)=>{if(!['api-responses','api-response-recover'].includes(command))return original(command,data);calls.push({command,data});if(release)await new Promise(r=>release.resolve=r);if(failure)throw Error(failure);return value;};
+ const list=document.getElementById('api-responses-list'),refresh=document.getElementById('api-responses-refresh');
+ check(!!refresh&&!!list,'real packaged settings page includes API recovery controls');
+ refresh.click();await until(()=>list.querySelector('button'));
+ check(list.textContent.includes('损坏记录保留')&&list.textContent.includes('已返回 1/2'),'real DOM shows warning and original returned subset');
+ const first=list.querySelector('button');release={};first.click();await until(()=>release.resolve);
+ check(first.disabled&&calls.at(-1).data.requestId==='original-request','real recovery click retains original ID and disables while waiting');
+ failure='局部合成失败';release.resolve();release=null;await until(()=>!first.disabled);
+ check(list.textContent.includes('局部合成失败'),'real recovery rejection retains visible error and explicit retry');
+ failure=null;value={message:'原请求已保存 1/2 张；未返回方案仍未完成；未重新生图。',saved:1,count:2,recoverable:0};first.click();await until(()=>first.textContent==='已返回图片均已保存');
+ check(first.disabled&&list.textContent.includes('1/2')&&list.textContent.includes('未完成'),'real recovery distinguishes locally saved subset from complete generation');
+ value={warnings:[],batches:[{requestId:'complete',created:'2026-12-12',received:2,count:2,saved:2,recoverable:0}]};refresh.click();await until(()=>list.textContent==='暂无待恢复的本地结果。');
+ check(!list.querySelector('button'),'usable completed batch leaves no active recovery button');
+ check(calls.every(c=>['api-responses','api-response-recover'].includes(c.command)),'recovery UI makes no generation request');
+ bridge.request=original;
+ send('test-save-json',{name:'api-response-ui.json',value:{checks:7,calls,boundary:'Production page and real WebView DOM; provider bridge responses substituted; script clicks are not trusted user pointer or PS tests.'}});
+ send('test-complete');
+}catch(e){chrome.webview.postMessage({command:'test-error',error:e.stack||String(e)});}})();

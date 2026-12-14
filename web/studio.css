@@ -1,0 +1,329 @@
+/* RECAST Studio: layout, type and control hierarchy shared across the product. */
+:root{--st-bg:#303030;--st-rail:#2c2c2c;--st-surface:#303030;--st-raised:#414141;--st-field:#383838;--st-text:#f5f5f5;--st-muted:#aaa;--st-line:#ffffff20;--st-accent:#4d9bff;--st-tint:#388cff20;--st-shadow:0 18px 50px #0005;--st-ease:cubic-bezier(.2,.8,.2,1)}
+:root[data-theme=light]{--st-bg:#fff;--st-rail:#fff;--st-surface:#fff;--st-raised:#f2f2f2;--st-field:#fff;--st-text:#202020;--st-muted:#777;--st-line:#00000020;--st-accent:#0876eb;--st-tint:#0a7aff10;--st-shadow:0 18px 50px #00000014}
+:root[data-ui=ios][data-theme]{--bg:var(--st-bg);--panel:var(--st-surface);--surface:var(--st-raised);--hover:var(--st-raised);--border:var(--st-line);--ink:var(--st-text);--muted:var(--st-muted);--accent:var(--st-accent);--ds-bg:var(--st-bg);--ds-panel:var(--st-surface);--ds-raised:var(--st-raised);--ds-field:var(--st-field);--ds-glass:var(--st-surface);--ds-glass-edge:var(--st-line);--ds-glass-shine:transparent;--ds-text:var(--st-text);--ds-muted:var(--st-muted);--ds-line:var(--st-line);--ds-accent:var(--st-accent);--ds-tint:var(--st-tint);font-family:'Segoe UI Variable Text','Segoe UI','Microsoft YaHei UI',sans-serif}
+:root[data-ui=ios][data-theme] button{font-weight:500;transition:background-color 140ms,color 140ms,box-shadow 180ms,transform 160ms var(--st-ease)}
+:root[data-ui=ios][data-theme] button:active:not(:disabled):not([data-resize-edge]){transform:scale(.975)}
+:root[data-ui=ios][data-theme] :is(input,textarea,[contenteditable=true]){caret-color:var(--st-accent)}
+/* The sidebar owns navigation; the conversation owns reading and composition. */
+:root[data-ui=ios][data-theme] .chat-studio{background:var(--st-rail);color:var(--st-text);padding:0}
+:root[data-ui=ios][data-theme] .chat-studio #chat-layout{display:grid;grid-template-columns:264px minmax(0,1fr);gap:0;transition:grid-template-columns 240ms var(--st-ease);overflow:hidden;min-height:0}
+:root[data-ui=ios][data-theme] .chat-studio[data-sidebar-open=false] #chat-layout{grid-template-columns:0 minmax(0,1fr)}
+:root[data-ui=ios][data-theme] .chat-studio #chat-sidebar{position:relative;inset:auto;display:flex!important;flex-direction:column;width:264px;min-width:0;max-width:none;gap:0;padding:24px 14px 0;background:var(--st-rail);border:0;box-shadow:none;overflow:hidden;opacity:1;transform:none;visibility:visible;transition:opacity 160ms,transform 240ms var(--st-ease),visibility 0ms}
+:root[data-ui=ios][data-theme] .chat-studio #chat-sidebar[hidden]{opacity:0;transform:translateX(-18px);visibility:hidden;pointer-events:none;transition:opacity 130ms,transform 240ms var(--st-ease),visibility 0ms 240ms}
+.library-brand{display:flex;align-items:center;gap:10px;padding:0 8px;margin-bottom:24px;min-height:36px}
+.library-symbol{display:grid;place-items:center;width:34px;height:34px;border-radius:12px;color:var(--st-accent);background:var(--st-tint);font-size:26px;line-height:1}
+.library-brand>div{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}.library-brand strong{font-size:17px;letter-spacing:-.5px}.library-brand div>span{font-size:10px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] #sidebar-close{width:28px;height:28px;border-radius:9px;padding:0;font-size:24px;line-height:1;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] #new.library-new{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:42px;border-radius:14px;background:var(--st-text);color:var(--st-bg);font-size:13px;box-shadow:0 2px 5px #00000008;margin-bottom:14px}
+#new.library-new>span{font-size:22px;line-height:1;font-weight:300}#new.library-new::before{display:none}
+.library-search{display:flex;align-items:center;gap:7px;flex-shrink:0;height:36px;border-radius:11px;padding:0 9px;margin:0 0 20px;background:var(--st-field);border:1px solid var(--st-line);color:var(--st-muted)}
+.library-search svg{width:15px;height:15px;flex:none}.library-search kbd{font:9px/1.3 inherit;white-space:nowrap;opacity:.6}
+:root[data-ui=ios][data-theme] #history-search{background:transparent;border:0;border-radius:0;padding:0;min-width:0;width:100%;flex:1;color:var(--st-text);min-height:0;height:32px;font-size:11px;box-shadow:none;outline:none}
+.library-search:focus-within{border-color:var(--st-accent);box-shadow:0 0 0 3px var(--st-tint)}
+:root[data-ui=ios][data-theme] #conversation-list{padding:0 0 18px;overflow-x:hidden;overflow-y:auto;scrollbar-gutter:stable;min-width:0}
+.conversation-group{padding:0;margin:0 0 18px}.conversation-group h2{font-size:10px;letter-spacing:.04em;font-weight:500;margin:0 10px 8px;color:var(--st-muted)}
+.conversation-row{position:relative;min-width:0;width:100%;border-radius:12px;isolation:isolate;margin:3px 0;transition:background 150ms}
+.conversation-row:hover{background:var(--st-raised)}.conversation-row[data-active=true]{background:var(--st-tint)}
+.conversation-row[data-active=true]::before{content:'';position:absolute;top:16px;left:0;width:3px;height:16px;border-radius:3px;background:var(--st-accent)}
+:root[data-ui=ios][data-theme] .chat-studio .conversation-item{display:flex;align-items:flex-start;flex-direction:column;gap:5px;width:100%;min-width:0;max-width:100%;text-align:left;white-space:normal;padding:11px 34px 11px 12px;border:0;border-radius:12px;background:transparent;box-shadow:none;margin:0;color:var(--st-text);transform:none}
+:root[data-ui=ios][data-theme] .chat-studio .conversation-item[aria-current=true]{background:transparent;border:0;box-shadow:none}
+:root[data-ui=ios][data-theme] .conversation-title{display:block;max-width:100%;min-width:0;font-size:12px;font-weight:500;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conversation-preview{display:block;max-width:100%;font-size:10px;line-height:16px;color:var(--st-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.conversation-row[data-active=true] .conversation-title{color:var(--st-accent)}
+:root[data-ui=ios][data-theme] .conversation-more{position:absolute;right:5px;top:10px;width:26px;height:26px;padding:0;border-radius:8px;font-size:19px;line-height:1;color:var(--st-muted);opacity:0;transform:none!important}
+.conversation-row:hover .conversation-more,.conversation-row:focus-within .conversation-more,.conversation-row[data-active=true] .conversation-more{opacity:1}
+.library-footer{display:flex;align-items:center;gap:7px;min-height:54px;flex-shrink:0;border-top:1px solid var(--st-line);padding:0 8px;color:var(--st-muted);font-size:10px}
+#history-trash{display:flex;align-items:center;justify-content:space-between;flex:none;padding:12px 10px;font-size:10px;color:var(--st-muted);border-radius:10px;margin-bottom:8px}#history-trash:hover,#history-trash[aria-pressed=true]{color:var(--st-text);background:var(--st-raised)}#trash-count{font-size:10px;opacity:.6}.conversation-row .conversation-restore{width:38px;opacity:1;font-size:10px;color:var(--st-accent)}.conversation-row:has(.conversation-restore) .conversation-item{padding-right:48px}#navigation-error{font-size:10px;color:#e9ad71;line-height:1.7;padding:8px}
+.connection-dot{height:6px;width:6px;border-radius:50%;background:#8290a4;flex:none}.library-footer[data-connected=true] .connection-dot{background:#43b987;box-shadow:0 0 0 3px #43b98713}#history-total{margin-left:auto;font-size:9px;opacity:.7}
+.history-empty{display:flex;flex-direction:column;gap:8px;padding:35px 14px;text-align:center;color:var(--st-muted)}.history-empty strong{font-size:12px;font-weight:500}.history-empty span{font-size:10px;line-height:1.8}
+:root[data-ui=ios][data-theme] .chat-studio #chat-content{border-left:1px solid var(--st-line);background:var(--st-bg);min-width:0;min-height:0;overflow:hidden}
+:root[data-ui=ios][data-theme] .chat-studio header{min-height:74px;max-height:74px;gap:7px;background:var(--st-bg);border:0;padding:14px 22px;align-items:center}
+:root[data-ui=ios][data-theme] .chat-studio header .conversation-heading{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;flex:1}
+:root[data-ui=ios][data-theme] .chat-studio header .conversation-heading>span{font-size:9px;letter-spacing:.11em;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .chat-studio header strong{display:block;max-width:100%;font-size:13px;line-height:20px;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;letter-spacing:0}
+:root[data-ui=ios][data-theme] .chat-studio header strong::before{display:none}
+#active-conversation-title::before{display:none!important}
+:root[data-ui=ios][data-theme] .chat-studio header button{display:grid;place-items:center;flex:none;padding:0;width:30px;height:30px;border-radius:10px;background:transparent;color:var(--st-muted);font-size:0}
+:root[data-ui=ios][data-theme] .chat-studio header #new-inline{font-size:21px}
+.chat-studio[data-sidebar-open=true] #new-inline{display:none!important}
+:root[data-ui=ios][data-theme] .chat-studio #messages{padding:28px clamp(20px,5vw,60px) 20px;background:transparent}
+:root[data-ui=ios][data-theme] .chat-studio .message{max-width:760px;margin-bottom:32px}
+:root[data-ui=ios][data-theme] .chat-studio .message.user{width:fit-content;max-width:90%;margin-left:auto;padding:13px 18px;border-radius:20px 20px 5px 20px;background:var(--st-raised);box-shadow:none}
+:root[data-ui=ios][data-theme] .chat-studio .message .text{font-size:13px;line-height:1.95;letter-spacing:.01em}
+:root[data-ui=ios][data-theme] .chat-studio .message .role{font-size:11px;font-weight:600;letter-spacing:0;margin-bottom:12px;color:var(--st-text)}
+:root[data-ui=ios][data-theme] .chat-studio .message .tools button{font-size:10px;min-height:27px;padding:4px 9px}
+:root[data-ui=ios][data-theme] .chat-studio .message .tools .chat-generate{padding:5px 12px;background:var(--st-tint);color:var(--st-accent)}
+:root[data-ui=ios][data-theme] .chat-studio #empty{margin:clamp(20px,10vh,100px) auto 20px;text-align:left;max-width:430px}
+:root[data-ui=ios][data-theme] .chat-studio #empty .empty-logo{margin:0 0 25px;border:0;background:var(--st-tint);color:var(--st-accent);box-shadow:none;border-radius:18px;width:50px;height:50px}
+:root[data-ui=ios][data-theme] .chat-studio #empty h1{font-size:30px;letter-spacing:-1.2px;line-height:1.3;font-weight:650;margin:0 0 16px}
+:root[data-ui=ios][data-theme] .chat-studio #empty p{font-size:12px;line-height:1.9;max-width:320px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .chat-studio #state{padding:3px 28px;min-height:20px;font-size:10px}
+:root[data-ui=ios][data-theme] .chat-studio footer{padding:8px 22px 14px;background:transparent}
+:root[data-ui=ios][data-theme] .chat-studio #composer{padding:13px 14px 11px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:22px;box-shadow:0 3px 16px #00000008;transition:border-color 150ms,box-shadow 180ms}
+:root[data-ui=ios][data-theme] .chat-studio #composer{background:var(--st-field);border-color:color-mix(in srgb,var(--st-line),var(--st-text) 6%)}
+:root[data-ui=ios][data-theme=light] .chat-studio #composer{background:#f7f7f8}
+:root[data-ui=ios][data-theme] .chat-studio #composer:focus-within{border-color:var(--st-muted);box-shadow:0 3px 16px #00000008}
+:root[data-ui=ios][data-theme] .chat-studio #input{font-size:13px;line-height:1.8;min-height:54px;max-height:min(160px,24vh)}
+:root[data-ui=ios][data-theme] .chat-studio .composer-hint{font-size:9px;opacity:.65;margin-top:8px}
+:root[data-ui=ios][data-theme] .chat-studio #composer .controls{column-gap:5px}
+:root[data-ui=ios][data-theme] .chat-studio #composer .controls #effort-toggle{max-width:150px;height:29px;border-radius:10px;background:var(--st-field);font-size:10px;padding:3px 9px}
+#conversation-menu{position:fixed;z-index:45;width:190px;padding:6px;border:1px solid var(--st-line);border-radius:13px;background:var(--st-surface);box-shadow:var(--st-shadow)}
+#conversation-menu button{display:block;width:100%;text-align:left;border-radius:8px;padding:9px 10px;font-size:11px;transform:none}#conversation-remove{color:#e66b73}
+#conversation-dialog{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:30px;background:#0005;backdrop-filter:blur(8px)}
+#conversation-rename-form{width:min(340px,100%);padding:28px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:24px;box-shadow:var(--st-shadow)}
+.dialog-eyebrow{font-size:10px;color:var(--st-muted)}#conversation-dialog h2{font-size:21px;letter-spacing:-.5px;margin:8px 0 24px}#conversation-dialog label{display:block;font-size:11px;margin-bottom:8px;color:var(--st-muted)}
+#conversation-name{width:100%;height:40px;background:var(--st-field);border:1px solid var(--st-line);border-radius:10px;color:var(--st-text);padding:0 11px;font:13px inherit}
+.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}.dialog-actions button{font-size:11px;padding:8px 13px;border-radius:10px}#conversation-rename-save{background:var(--st-accent);color:white}
+#conversation-undo{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:16px;max-width:calc(100% - 32px);white-space:nowrap;padding:10px 12px 10px 18px;background:var(--st-text);color:var(--st-bg);border-radius:14px;box-shadow:var(--st-shadow);font-size:11px}#conversation-undo-button{color:var(--st-accent);font-size:11px}#conversation-undo-close{font-size:17px;color:inherit;padding:0 5px}
+@media(max-width:849px){
+  :root[data-ui=ios][data-theme] .chat-studio #chat-layout{grid-template-columns:minmax(0,1fr)!important}
+  :root[data-ui=ios][data-theme] .chat-studio #chat-sidebar{position:absolute;left:10px;top:10px;bottom:10px;z-index:21;width:min(280px,80vw);border:1px solid var(--st-line);border-radius:22px;box-shadow:var(--st-shadow);padding-top:20px}
+  :root[data-ui=ios][data-theme] #sidebar-scrim{background:#00000048;backdrop-filter:blur(5px)}
+  :root[data-ui=ios][data-theme] .chat-studio header{min-height:64px;max-height:64px;padding:10px 14px;gap:5px}
+  :root[data-ui=ios][data-theme] .chat-studio #messages{padding:22px 22px 14px}
+  :root[data-ui=ios][data-theme] .chat-studio footer{padding:6px 14px 10px}
+}
+@media(prefers-reduced-motion:reduce){:root[data-ui=ios][data-theme] .chat-studio #chat-layout,:root[data-ui=ios][data-theme] .chat-studio #chat-sidebar{transition:none}}
+
+/* A compact creative bar: mode, references, editor, then clearly named settings. */
+:root[data-ui=ios][data-theme] .taskbar-composer .taskbar.composer-layout{background:var(--st-surface);border:1px solid var(--st-line);border-radius:24px;box-shadow:0 12px 35px #0003;padding:13px 17px 10px;gap:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top{gap:12px;align-items:center;min-height:34px;flex-shrink:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-prompt-modes{order:0;flex:none;margin:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-references{order:1;flex:1;min-width:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities{order:2;gap:1px;padding:3px;border-radius:12px;background:var(--st-field)}
+:root[data-ui=ios][data-theme] .taskbar-composer .studio-source{display:none!important}
+.generation-mode-switch{display:none}
+:root[data-ui=ios][data-theme] .generation-mode-switch{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:58px;height:28px;padding:0 7px;border:1px solid var(--st-line);border-radius:9px;white-space:nowrap;background:var(--st-field);color:var(--st-text);font-size:11px;line-height:16px}
+:root[data-ui=ios][data-theme] .generation-mode-switch:hover:enabled{background:var(--st-raised)}
+.generation-mode-switch svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.generation-mode-switch[aria-pressed=true] svg{color:var(--st-accent)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities .icon{width:25px;height:25px;border-radius:8px;color:var(--st-muted);background:transparent;padding:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities .icon:hover{background:var(--st-raised);color:var(--st-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities #pin[aria-pressed=true]{color:var(--st-accent);background:var(--st-tint)}
+:root[data-ui=ios][data-theme] .taskbar-composer #references-panel{gap:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer #reference-list{gap:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer #reference-canvas,:root[data-ui=ios][data-theme] .taskbar-composer #reference-add{background:transparent;color:var(--st-muted);border:1px dashed var(--st-line);border-radius:10px;width:34px;height:34px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-card{border-radius:10px;box-shadow:none}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-editor{padding:4px 2px;min-height:25px}
+:root[data-ui=ios][data-theme] .taskbar-composer #prompt{color:var(--st-text);font-size:13px;line-height:1.75}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls{gap:6px;border-top:1px solid var(--st-line);padding-top:9px;min-height:45px;align-items:center}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-model #model{height:30px;min-height:30px;max-width:145px;border-radius:10px;background-color:var(--st-field);font-size:11px;color:var(--st-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options{font-size:11px;height:30px;min-height:30px;min-width:82px;padding:0 12px;border-radius:10px;background:var(--st-field);border:1px solid transparent;color:var(--st-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options::after{display:none}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options[aria-expanded=true]{border-color:var(--st-accent);color:var(--st-accent);background:var(--st-tint)}
+:root[data-ui=ios][data-theme] .taskbar-composer #chat-open{width:30px;height:30px;min-width:30px;border-radius:10px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer #skills-open{font-size:11px;height:30px;border-radius:10px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter{border:0;background:var(--st-field);border-radius:11px;height:32px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#generate,#cancel){width:66px;height:34px;min-width:66px;border-radius:999px;box-shadow:0 3px 10px #0876eb22;background:var(--st-accent);border:0;font-size:0;display:flex;align-items:center;justify-content:center;gap:5px}
+:root[data-ui=ios][data-theme] .taskbar-composer #generate::before{width:15px;height:15px;flex-basis:15px}
+:root[data-ui=ios][data-theme] .taskbar-composer #generate::after{content:'生成';display:block!important;font-size:11px;color:white;letter-spacing:1px}
+:root[data-ui=ios][data-theme] .taskbar-composer #cancel::after{content:'停止';display:block!important;font-size:11px;color:white}
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row{font-size:9px;opacity:.8}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel{display:flex;flex-direction:column;align-items:stretch;gap:8px;right:18px;left:auto;bottom:69px;min-width:300px;max-width:min(380px,calc(100% - 36px));max-height:calc(100vh - 82px);overflow-y:auto;padding:12px 16px;background:var(--st-surface);color:var(--st-text);border:1px solid var(--st-line);border-radius:18px;box-shadow:var(--st-shadow);backdrop-filter:blur(24px)}
+.generation-settings-heading{display:flex;flex-direction:column;gap:4px;margin-bottom:3px}.generation-settings-heading strong{font-size:16px;letter-spacing:-.3px}.generation-settings-heading>span{font-size:10px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel{flex-wrap:nowrap}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel .composer-quality{flex-direction:row;align-items:center;flex-shrink:0;margin:0}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel .generation-settings-heading{flex:none}
+:root[data-ui=ios][data-theme] .taskbar-composer #outputs{flex:none;align-self:stretch;width:100%}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel .composer-quality select{margin:0}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel .composer-scope{order:1}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel .composer-size{order:2}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel .composer-quality:not(.composer-scope):not(.composer-size){order:3}
+:root[data-ui=ios][data-theme] .taskbar-composer #composer-options-panel #outputs{order:4}
+:root[data-ui=ios][data-theme] .taskbar-composer .taskbar.composer-layout{box-shadow:inset 0 1px 0 #ffffff07}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-quality{display:flex;justify-content:space-between;min-height:30px;font-size:11px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-segments{margin:0;border-radius:10px;background:var(--st-field);padding:3px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-segments button{font-size:10px;min-width:43px;height:25px;border-radius:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-scope{order:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-quality select{max-width:190px;width:auto;min-width:145px;height:32px;border:1px solid var(--st-line);border-radius:9px;padding:0 9px;background:var(--st-field);color:var(--st-text);font-size:11px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-source-controls{display:none}
+:root[data-ui=ios][data-theme] .taskbar-composer #outputs{padding:6px 0 0;border-top:1px solid var(--st-line);font-size:11px;color:var(--st-accent);text-align:left}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls #resolution{width:78px;min-width:0;height:30px;min-height:30px;padding:0 21px 0 9px;border:0;border-radius:10px;background-color:var(--st-field);color:var(--st-text);font-size:11px}
+:root[data-ui=ios][data-theme] .taskbar-composer #settings #outputs{flex:0 0 auto;width:auto;min-width:max-content;align-self:center;border:0;padding:7px 9px;white-space:nowrap;font-size:11px}
+/* A full-width request surface and output controls grouped on the right make
+   intelligent mode distinct without taking space away from typing. */
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] .composer-editor{padding:0 10px;border-radius:13px;background:var(--st-field);box-shadow:inset 0 0 0 1px var(--st-line)}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] .composer-controls #chat-open{order:0}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] .composer-controls #skills-open{order:1}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] .composer-spacer{order:2}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] .composer-model{order:3}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] #resolution{order:4}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] .composer-counter{order:5}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] :is(#generate,#cancel){order:6}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] #generate::after{content:'理解并生成'}
+@media(min-width:681px){:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] #generate{width:96px;min-width:96px}}
+@media(max-width:620px){:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls #resolution{width:70px;font-size:10px;padding-left:7px}}
+/* Settings use a fixed outline and section cards, rather than a long wall of fields. */
+:root[data-ui=ios][data-theme] .taskbar-composer #settings{padding:26px 28px;background:var(--st-bg);border-radius:24px}
+:root[data-ui=ios][data-theme] #settings .settings-heading{margin-bottom:24px}
+:root[data-ui=ios][data-theme] #settings .settings-heading{position:sticky;top:-26px;z-index:6;background:var(--st-bg);padding:8px 0}
+:root[data-ui=ios][data-theme] #settings .settings-heading h1{font-size:30px;letter-spacing:-1px;margin:6px 0 8px}
+:root[data-ui=ios][data-theme] #settings .settings-eyebrow{font-size:10px;letter-spacing:.12em;color:var(--st-accent)}
+:root[data-ui=ios][data-theme] #settings .settings-heading p{font-size:12px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] #settings .settings-nav{padding:5px;margin-bottom:24px;border:1px solid var(--st-line);border-radius:13px;gap:3px;background:var(--st-field)}
+:root[data-ui=ios][data-theme] #settings .settings-nav button{flex:1;text-align:center;font-size:11px;border-radius:9px;padding:8px 6px}
+.settings-workspace{display:flex;align-items:flex-start;gap:24px;min-width:0}.settings-workspace form{flex:1;min-width:0}.settings-page{min-width:0}
+:root[data-ui=ios][data-theme] #settings .settings-nav{position:sticky;top:0;flex:none;flex-direction:column;width:132px;padding:8px;background:transparent;border:0;margin:0;gap:5px}
+:root[data-ui=ios][data-theme] #settings .settings-nav button{flex:none;text-align:left;padding:12px 10px;font-size:11px;color:var(--st-muted);background:transparent;white-space:nowrap}
+:root[data-ui=ios][data-theme] #settings .settings-nav button[aria-selected=true]{color:var(--st-accent);background:var(--st-tint);box-shadow:none}
+:root[data-ui=ios][data-theme] #settings .settings-nav::before{display:none}
+:root[data-ui=ios][data-theme] #settings .settings-card{border:1px solid var(--st-line);border-radius:20px;background:var(--st-surface);padding:22px;box-shadow:0 2px 8px #00000003;margin-bottom:14px}
+:root[data-ui=ios][data-theme] #settings .settings-card-heading{margin-bottom:18px}
+:root[data-ui=ios][data-theme] #settings .settings-card-heading>span{font-size:14px;font-weight:600}
+:root[data-ui=ios][data-theme] #settings .settings-card-heading>small{font-size:10px;max-width:60%;text-align:right}
+:root[data-ui=ios][data-theme] #settings .settings-provider-overview{display:flex;flex-direction:column;gap:2px;padding:6px 16px}
+:root[data-ui=ios][data-theme] #settings .settings-provider-row{display:grid;grid-template-columns:minmax(90px,.7fr) minmax(0,1fr) 8px;align-items:center;gap:14px;width:100%;min-height:56px;padding:9px 2px;text-align:left;color:var(--ds-text);background:transparent;border:0;border-bottom:1px solid var(--ds-line);border-radius:0}
+:root[data-ui=ios][data-theme] #settings .settings-provider-row:last-child{border-bottom:0}
+:root[data-ui=ios][data-theme] #settings .settings-provider-row strong{font-size:13px;font-weight:600}
+:root[data-ui=ios][data-theme] #settings .settings-provider-row span{min-width:0;color:var(--ds-muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-ui=ios][data-theme] #settings .settings-provider-row:hover{background:var(--ds-hover)}
+:root[data-ui=ios][data-theme] #settings .settings-provider-detail{display:flex;flex-direction:column;gap:10px}
+:root[data-ui=ios][data-theme] #settings .settings-provider-detail h2{margin:0 0 6px;font-size:20px;letter-spacing:-.3px}
+:root[data-ui=ios][data-theme] #settings .settings-channel-meta{display:flex;align-items:baseline;gap:10px;margin:0 2px 2px;padding:9px 12px;border:1px solid var(--ds-line);border-radius:12px;background:var(--ds-field);color:var(--ds-muted);font-size:11px;line-height:1.45}
+:root[data-ui=ios][data-theme] #settings .settings-channel-meta strong{color:var(--ds-text);font-size:12px;font-weight:650;white-space:nowrap}
+:root[data-ui=ios][data-theme] #settings .settings-channel-meta span{min-width:0;overflow-wrap:anywhere}
+:root[data-ui=ios][data-theme] #settings .settings-provider-back{align-self:flex-start;display:flex;align-items:center;gap:8px;min-height:30px;padding:3px 4px;color:var(--ds-accent);background:transparent;border:0;font-size:11px}
+:root[data-ui=ios][data-theme] #settings .settings-provider-back::before{content:"";transform:rotate(135deg);width:7px;height:7px;flex-basis:7px;border-left:1.5px solid currentColor;border-bottom:1.5px solid currentColor}
+:root[data-ui=ios][data-theme] #settings .settings-provider-detail .settings-card{margin:0}
+:root[data-ui=ios][data-theme] #settings .settings-provider-detail .settings-card-heading{margin-bottom:12px}
+:root[data-ui=ios][data-theme] #settings .settings-provider-detail .settings-card-heading>small{max-width:48%;font-size:10px}
+:root[data-ui=ios][data-theme] #settings label{font-size:11px;color:var(--st-muted);gap:7px}
+:root[data-ui=ios][data-theme] #settings :is(input:not([type=checkbox]),select){font-size:12px;border-radius:10px;min-height:40px;border-color:var(--st-line);background:var(--st-field);padding:9px 12px}
+:root[data-ui=ios][data-theme] #settings .footer{background:color-mix(in srgb,var(--st-bg),transparent 8%);backdrop-filter:blur(18px);padding:13px 0;border-top:1px solid var(--st-line)}
+:root[data-ui=ios][data-theme] #settings .footer .primary{border-radius:12px;padding:10px 20px;background:var(--st-accent);border:0}
+@media(max-width:620px){
+  .settings-workspace{flex-direction:column;gap:0;width:100%}.settings-workspace form{width:100%}
+  :root[data-ui=ios][data-theme] #settings .settings-nav{position:relative;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;width:100%;padding:4px;margin-bottom:18px;background:var(--st-field);gap:2px}
+  :root[data-ui=ios][data-theme] #settings .settings-nav button{flex:1;text-align:center;padding:9px 6px;font-size:10px}
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-top{gap:6px}
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities .icon{width:23px;height:23px}
+  :root[data-ui=ios][data-theme] .taskbar-composer :is(#generate,#cancel){width:35px;min-width:35px;height:35px;border-radius:999px}
+  :root[data-ui=ios][data-theme] .taskbar-composer :is(#generate,#cancel)::after{display:none!important}
+  :root[data-ui=ios][data-theme] .taskbar-composer #composer-options{min-width:67px;font-size:10px;padding:0 7px}
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-model #model{max-width:110px;font-size:10px}
+}
+@media(max-height:210px){
+  :root[data-ui=ios][data-theme] .taskbar-composer .taskbar.composer-layout{padding-top:9px;padding-bottom:7px;gap:4px}
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-top{min-height:34px;height:34px}
+  :root[data-ui=ios][data-theme] .taskbar-composer #references-panel{height:34px;min-height:34px;padding:0}
+  :root[data-ui=ios][data-theme] .taskbar-composer .reference-card,:root[data-ui=ios][data-theme] .taskbar-composer .reference-card>img{width:32px;height:32px;min-height:32px}
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-editor{min-height:34px;padding:0 2px}
+  :root[data-ui=ios][data-theme] .taskbar-composer #prompt{min-height:34px;height:100%}
+  :root[data-ui=ios][data-theme] .taskbar-composer .composer-controls{padding-top:6px;min-height:42px}
+  :root[data-ui=ios][data-theme] .taskbar-composer .status-row{min-height:14px;height:14px;line-height:14px}
+}
+/* Keep the saved window size; give the editor the space saved by both rails. */
+:root[data-ui=ios][data-theme] .taskbar-composer .taskbar.composer-layout{padding:8px 12px 6px;gap:3px;border-radius:20px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top{gap:8px;min-height:30px;height:30px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities{gap:2px;padding:0;background:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities .icon,
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities .pin{width:22px;height:24px;line-height:24px;border-radius:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities #grip{width:14px;height:24px;line-height:24px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities [data-symbol]::before{width:13px;height:13px;flex-basis:13px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities button>svg{width:13px;height:13px}
+:root[data-ui=ios][data-theme] .taskbar-composer #references-panel{height:30px;min-height:30px;gap:4px}
+:root[data-ui=ios][data-theme] .taskbar-composer #reference-list{gap:4px;height:30px;max-width:calc(100% - 56px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-card{width:30px;height:30px;min-height:30px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-card>img{width:100%;height:100%;min-height:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-card{flex-basis:30px;border-radius:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#reference-canvas,#reference-add){flex:0 0 24px;width:24px;height:24px;min-height:24px;border-radius:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#reference-canvas,#reference-add)::before{width:15px;height:15px;flex-basis:15px}
+:root[data-ui=ios][data-theme] .taskbar-composer #reference-canvas>svg{width:15px;height:15px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-number{left:1px;top:1px;min-width:12px;height:12px;padding:0 2px;border-radius:4px;font-size:9px;line-height:12px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-mention{right:0;bottom:0;width:16px;height:14px;border:0;border-radius:4px;background:transparent;box-shadow:none;font-size:0;line-height:1}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-mention::before{content:'@';display:grid;place-items:center;box-sizing:border-box;position:absolute;right:1px;bottom:1px;width:12px;height:12px;border:1px solid #ffffff35;border-radius:4px;background:#242424e8;color:#f5f5f5;font:9px/1 'Segoe UI',sans-serif;pointer-events:none}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-mention:hover:enabled::before{background:var(--st-accent);border-color:var(--st-accent)}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-remove{right:0;top:0;width:14px;height:14px;font-size:12px;line-height:12px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-editor{min-height:34px;margin:2px 0;padding:0 2px}
+:root[data-ui=ios][data-theme] .taskbar-composer #prompt{min-height:34px;height:100%;line-height:1.7}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls{gap:6px;min-height:30px;height:30px;padding-top:0;border-top:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-model{flex:0 1 110px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-model #model{height:24px;min-height:24px;min-width:96px;max-width:110px;border-radius:7px;font-size:10px;background-color:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-model #model[data-model-brand]{background-size:14px 14px,10px 10px!important;background-position:left 6px center,right 6px center!important;padding-left:25px!important;padding-right:18px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls #resolution{width:50px;height:24px;min-height:24px;border-radius:7px;padding-left:6px;padding-right:15px;font-size:10px;background-color:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer #chat-open{width:24px;min-width:24px;height:24px;border-radius:7px}
+:root[data-ui=ios][data-theme] .taskbar-composer #chat-open::before{width:15px;height:15px;flex-basis:15px}
+:root[data-ui=ios][data-theme] .taskbar-composer #skills-open{height:24px;padding:0 5px;border-radius:7px;font-size:10px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter{height:24px;padding:0;border-radius:7px;background:transparent;box-shadow:none}
+:root[data-ui=ios][data-theme] .taskbar-composer .count-step{width:20px;height:24px;line-height:22px;font-size:15px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter #count{width:22px;height:24px;font-size:10px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter #resolution{width:20px;min-width:20px;padding:0!important;font-size:0;color:transparent;background-position:center!important;border-radius:6px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#generate,#cancel){height:30px;border-radius:999px}
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row{height:24px;min-height:24px;line-height:12px;padding-top:0;padding-right:14px;gap:3px}
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row .composer-prompt-modes{order:-1;margin-right:3px}
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row .generation-mode-switch{width:54px;height:22px;padding:0 5px;gap:4px;font-size:10px;border:0;background:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer .status-row .composer-utilities{order:10;margin-left:4px;flex-shrink:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top>#grip{flex:0 0 14px;width:14px;height:24px;line-height:24px;padding:0;background:transparent;color:var(--st-muted);align-self:center}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top>#grip::before{width:12px;height:14px;flex-basis:12px}
+:root[data-ui=ios][data-theme] :is(#generate,#send)[data-symbol=send]::before{width:18px;height:18px;flex-basis:18px}
+:root[data-ui=ios][data-theme] :is(#generate,#send)[data-symbol=send]:hover:enabled::before{transform:translateY(-1px)}
+:root[data-ui=ios][data-theme] :is(#generate,#send)[data-symbol=send]:active:enabled::before{transform:translateY(0) scale(.92)}
+@media(prefers-reduced-motion:reduce){:root[data-ui=ios][data-theme] :is(#generate,#send)[data-symbol=send]::before{transition:none;transform:none!important}}
+
+/* The action has one visual language: a readable label, without a duplicate arrow. */
+:root[data-ui=ios][data-theme] .taskbar-composer #generate::before{display:none!important;content:none!important}
+:root[data-ui=ios][data-theme] .taskbar-composer #generate::after{display:block!important;content:'生成';font-size:11px;line-height:1;color:#fff;letter-spacing:.5px}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] #generate::after{content:'理解并生成'}
+@media(max-width:620px){
+  :root[data-ui=ios][data-theme] .taskbar-composer #generate::after{display:block!important;content:'生成';font-size:10px}
+  :root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] #generate::after{content:'生成'}
+}
+@media(max-width:680px){
+  :root[data-ui=ios][data-theme] .taskbar-composer #skills-open{width:24px;min-width:24px;padding:0;font-size:0}
+  :root[data-ui=ios][data-theme] .taskbar-composer #skills-open::before{margin:0;width:15px;height:15px;flex-basis:15px}
+}
+/* Corner tools keep the reference row and the saved window dimensions intact. */
+.composer-external-close{display:none}
+:root[data-ui=ios][data-theme] .taskbar-composer #properties-open{display:inline-flex;align-items:center;justify-content:center;width:24px;min-width:24px;height:24px;padding:0;border-radius:7px;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer #properties-open:hover:enabled{background:var(--st-raised);color:var(--st-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode=codex] #properties-open{order:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions{display:flex;align-items:center;flex:0 0 auto;order:2;gap:2px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions :is(.icon,.pin){display:inline-flex;align-items:center;justify-content:center;width:22px;height:24px;line-height:24px;padding:0;border:0;border-radius:7px;color:var(--st-muted);background:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions :is(.icon,.pin):hover{color:var(--st-text);background:var(--st-raised)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions #pin[aria-pressed=true]{color:var(--st-accent);background:var(--st-tint)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions .pin{position:static;font-size:0}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions [data-symbol]::before{width:13px;height:13px;flex-basis:13px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions button>svg{width:13px;height:13px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions #grip{display:flex;align-items:center;justify-content:center;flex:0 0 14px;width:14px;height:24px;padding:0;background:transparent;color:var(--st-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top-actions #grip::before{width:12px;height:14px;flex-basis:12px}
+/* Secondary editor actions sit just above Send, inside a reserved text gutter. */
+:root[data-ui=ios][data-theme] .taskbar-composer[data-generation-mode] .composer-editor{position:relative;padding-right:54px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-send-tools{position:absolute;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:4px;width:50px;height:24px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-send-tools .icon{display:inline-flex;align-items:center;justify-content:center;width:22px;height:24px;padding:0;border-radius:7px;color:var(--st-muted);background:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-send-tools .icon:hover:enabled{background:var(--st-raised);color:var(--st-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-send-tools [data-symbol]::before{width:13px;height:13px;flex-basis:13px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-send-tools svg{width:13px;height:13px}
+:root[data-ui=ios][data-theme] .taskbar-composer #resolution-info{font-size:8px;font-weight:400;opacity:.55;color:var(--st-muted);transition:opacity .15s ease}
+:root[data-ui=ios][data-theme] .taskbar-composer #resolution-info:hover{opacity:1}
+
+/* Keep the stop action readable while a request is running. */
+:root[data-ui=ios][data-theme] .taskbar-composer #cancel[data-symbol=stop].symbol-only{width:58px;min-width:58px;height:30px;padding:0 8px;font-size:0!important;white-space:nowrap;flex:none}
+:root[data-ui=ios][data-theme] .taskbar-composer #cancel[data-symbol=stop].symbol-only::before{display:none!important}
+:root[data-ui=ios][data-theme] .taskbar-composer #cancel[data-symbol=stop].symbol-only::after{content:'停止';display:block!important;font:11px/1 'Microsoft YaHei UI',sans-serif;white-space:nowrap}
+
+/* Larger reference targets, neutral lighter surfaces, unchanged saved window. */
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top{--reference-size:46px;min-height:var(--reference-size);height:var(--reference-size)}
+:root[data-ui=ios][data-theme] .taskbar-composer #references-panel{height:var(--reference-size);min-height:var(--reference-size);gap:6px}
+:root[data-ui=ios][data-theme] .taskbar-composer #reference-list{height:var(--reference-size);gap:6px;max-width:calc(100% - 76px)}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-card{width:var(--reference-size);height:var(--reference-size);min-height:var(--reference-size);flex:0 0 var(--reference-size);border-radius:10px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#reference-canvas,#reference-add){flex:0 0 32px;width:32px;height:32px;min-height:32px;border-radius:10px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-number{left:2px;top:2px;min-width:14px;height:14px;font-size:10px;line-height:14px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-mention{width:22px;height:22px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-mention::before{right:2px;bottom:2px;width:14px;height:14px;font-size:10px}
+:root[data-ui=ios][data-theme] .taskbar-composer .reference-remove{width:20px;height:20px;line-height:18px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(.taskbar-resize,.taskbar-resize-corner)::after{display:none;content:none}
+@media(max-height:210px){:root[data-ui=ios][data-theme] .taskbar-composer .composer-top{--reference-size:40px}}
+
+/* Icon-only controls have exactly one visual item. Zero-size legacy text
+   still participates in flex gaps and grid rows, so reset both explicitly. */
+:root[data-ui=ios][data-theme] :is(.taskbar-composer,.chat-studio) button[data-symbol].symbol-only{
+  display:inline-flex;align-items:center;justify-content:center;gap:0;line-height:1;text-align:center
+}
+:root[data-ui=ios][data-theme] :is(.taskbar-composer,.chat-studio) button[data-symbol].symbol-only>svg{margin:0;vertical-align:middle}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#generate,#cancel){gap:0}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(.count-step,.reference-remove),
+:root[data-ui=ios][data-theme] .chat-studio :is(#sidebar-close,.conversation-more,#conversation-dialog-close,#conversation-undo-close,#skill-clear){
+  display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;text-align:center
+}
+:root[data-ui=ios][data-theme] .taskbar-composer #skills-open.symbol-label{display:inline-flex;align-items:center;justify-content:center;line-height:1}

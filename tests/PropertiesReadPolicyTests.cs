@@ -1,0 +1,27 @@
+using System;
+using PSAICanvas;
+class PropertiesReadPolicyTests {
+    static void Check(bool ok,string text){if(!ok)throw new Exception(text);Console.WriteLine("PASS: "+text);}
+    static void Main(){
+        Check(PropertiesReadPolicy.Defer(true,0),"Unknown/recent input never starts unsolicited PS read");
+        Check(PropertiesReadPolicy.Defer(true,349),"Continuous input yields passive context reads");
+        Check(!PropertiesReadPolicy.Defer(true,350),"Idle boundary permits bounded context discovery");
+        Check(!PropertiesReadPolicy.Defer(true,uint.MaxValue),"Long idle remains eligible");
+        Check(!PropertiesReadPolicy.Defer(false,0),"Explicit selection validation never uses idle deferral");
+        Check(PropertiesReadPolicy.Defer(true,60000,PropertiesInteraction.Editing),"Slow native editing stays protected across long pauses");
+        Check(PropertiesReadPolicy.Defer(true,60000,PropertiesInteraction.Unknown),"Unknown native editing state defers unsolicited COM");
+        Check(!PropertiesReadPolicy.Defer(false,0,PropertiesInteraction.Editing),"Explicit target validation is not replaced by a stale cache");
+        Check(!PropertiesReadPolicy.Defer(false,60000,PropertiesInteraction.Unknown),"Unknown passive state cannot suppress explicit target validation");
+        Check(PhotoshopEditingState.Classify(true,true,"Edit",true,false,false)==PropertiesInteraction.Editing,"Selected numeric field remains editing while caret blink is off");
+        Check(PhotoshopEditingState.Classify(true,true,"RICHEDIT50W",true,false,false)==PropertiesInteraction.Editing,"Rich text editing is protected");
+        Check(PhotoshopEditingState.Classify(true,true,"PSViewC",true,true,false)==PropertiesInteraction.Editing,"Photoshop custom caret also counts as active editing");
+        Check(PhotoshopEditingState.Classify(true,true,"PSViewC",true,false,true)==PropertiesInteraction.Editing,"Menu or held brush input yields unsolicited reads");
+        Check(PhotoshopEditingState.Classify(true,true,"PSViewC",true,false,false)==PropertiesInteraction.Idle,"Canvas focus after edit permits refresh again");
+        Check(PhotoshopEditingState.Classify(true,true,"",false,false,false)==PropertiesInteraction.Unknown,"Missing native focus is not assumed safe");
+        Check(PhotoshopEditingState.Classify(false,true,"Edit",true,false,false)==PropertiesInteraction.Unknown,"Failed native state lookup never guesses idle");
+        Check(PhotoshopEditingState.Classify(true,false,"Edit",true,true,false)==PropertiesInteraction.Idle,"Foreign application editor is not misclassified as Photoshop editing");
+        Check(PropertiesReadPolicy.PassiveContext(false,false),"Cached legacy timer context is treated as passive");
+        Check(PropertiesReadPolicy.PassiveContext(true,true),"Native timer remains passive");
+        Check(!PropertiesReadPolicy.PassiveContext(true,false),"Explicit native selection still forces current target validation");
+    }
+}

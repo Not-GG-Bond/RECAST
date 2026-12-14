@@ -1,0 +1,42 @@
+#settings #plugin-updates {
+  --updates-ink: #e8edf5;
+  --updates-muted: #929aa8;
+  --updates-border: #ffffff18;
+  --updates-surface: #ffffff06;
+  --updates-accent: #76b9ff;
+  padding-bottom: 16px;
+  min-width: 0;
+  color: var(--updates-ink);
+}
+#plugin-updates .settings-card-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+#plugin-updates .settings-card-heading > small { color: var(--updates-muted); font-size: 10px; }
+#plugin-updates .updates-versions { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; margin: -2px 0 14px; font-size: 11px; color: var(--updates-muted); }
+#plugin-updates .updates-versions strong { color: var(--updates-ink); font-weight: 600; }
+#plugin-updates #updates-latest { padding: 2px 8px; border: 1px solid var(--updates-border); border-radius: 7px; color: var(--updates-accent); overflow-wrap: anywhere; }
+#plugin-updates .updates-source { margin-bottom: 12px; }
+#plugin-updates #updates-repository { display: block; width: 100%; min-width: 0; margin-top: 6px; font-family: 'Segoe UI', sans-serif; }
+#plugin-updates .updates-checks { display: flex; gap: 4px 20px; flex-wrap: wrap; }
+#plugin-updates .updates-checks .check { margin: 0 0 8px; min-height: 27px; }
+#plugin-updates .updates-actions { display: flex; gap: 7px; flex-wrap: wrap; margin: 10px 0; }
+#settings #plugin-updates .updates-actions button { min-height: 32px; max-width: 100%; padding: 6px 11px; border: 1px solid var(--updates-border); border-radius: 10px; background: var(--updates-surface); color: var(--updates-ink); font-size: 11px; line-height: 18px; white-space: normal; }
+#settings #plugin-updates .updates-actions button:hover:enabled { background: #0a84ff13; border-color: #65b5ff66; }
+#settings #plugin-updates .updates-actions .updates-install { color: var(--updates-accent); border-color: #54a7ff45; background: #0a84ff0c; }
+#plugin-updates #updates-status { margin: 8px 0; color: var(--updates-accent); font-size: 11px; line-height: 1.7; overflow-wrap: anywhere; }
+#plugin-updates .updates-progress-row { display: flex; align-items: center; gap: 9px; margin: 12px 0; }
+#plugin-updates .updates-progress { flex: 1; height: 5px; min-width: 0; overflow: hidden; border-radius: 5px; background: #7a9bbe20; }
+#plugin-updates #updates-progress-fill { display: block; height: 100%; width: 0; background: #0a84ff; border-radius: inherit; transition: width .15s ease; }
+#plugin-updates #updates-percent { min-width: 42px; text-align: right; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--updates-muted); }
+#settings #plugin-updates .updates-note { margin: 8px 0 0; padding: 0; font-size: 10px; line-height: 1.8; color: var(--updates-muted); }
+#plugin-updates #updates-error { padding: 8px 10px; margin: 9px 0; border: 1px solid #f0888840; background: #ff51510b; border-radius: 10px; font-size: 11px; line-height: 1.7; color: #ffa7a7; overflow-wrap: anywhere; }
+#settings #plugin-updates .updates-release { padding: 0; margin: 12px 0 0; border: 0; background: none; }
+#settings #plugin-updates .updates-release summary { padding: 7px 20px 7px 0; font-size: 11px; color: var(--updates-muted); }
+#settings #plugin-updates .updates-release summary::after { top: 12px; }
+#plugin-updates #updates-notes { max-height: 180px; overflow: auto; margin: 5px 0 0; padding: 9px 11px; border-radius: 10px; background: var(--updates-surface); color: var(--updates-muted); font: 11px/1.8 'Segoe UI', 'Microsoft YaHei UI', sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+:root[data-theme=light] #settings #plugin-updates { --updates-ink: #29384e; --updates-muted: #737e90; --updates-border: #ccd5e2; --updates-surface: #ffffff88; --updates-accent: #006ccd; }
+:root[data-theme=light] #plugin-updates #updates-error { color: #b44040; border-color: #d35b5b35; }
+@media (prefers-reduced-motion: reduce) { #plugin-updates #updates-progress-fill { transition: none; } }
+:root[data-ui=ios][data-theme] #settings #plugin-updates .updates-versions,:root[data-ui=ios][data-theme] #settings #plugin-updates .updates-checks{padding:9px 0;margin:0;border-bottom:1px solid var(--ds-line)}
+:root[data-ui=ios][data-theme] #settings #plugin-updates .updates-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px 0;margin:0;border-bottom:1px solid var(--ds-line)}
+:root[data-ui=ios][data-theme] #settings #plugin-updates .updates-actions button{min-height:30px;margin:0}
+:root[data-ui=ios][data-theme] #settings #plugin-updates .updates-note{margin:8px 0 0;font-size:10px;line-height:1.55}
+:root[data-ui=ios][data-theme] #settings #plugin-updates .updates-release{margin-top:8px}

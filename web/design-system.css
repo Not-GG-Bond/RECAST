@@ -1,0 +1,237 @@
+/* RECAST — one visual and interaction system for every WebView surface.
+   Layout and saved window geometry belong to the existing layout controllers. */
+:root[data-ui=ios]{
+  --ds-bg:#161617;--ds-panel:#232325;--ds-raised:#303033;--ds-field:#1c1c1e;
+  --ds-hover:#ffffff0d;--ds-line:#ffffff14;--ds-text:#f5f5f7;--ds-muted:#a1a1a6;
+  --ds-accent:#0a84ff;--ds-tint:#0a84ff19;--ds-shadow:0 12px 40px #0005,0 2px 8px #0002;
+  --ds-ease:cubic-bezier(.22,1,.36,1);--ds-press:cubic-bezier(.2,.8,.2,1);
+  --ds-fast:130ms;--ds-move:240ms;
+  --ds-glass:#28282cef;--ds-glass-edge:#ffffff24;--ds-glass-shine:#ffffff12;
+  --ds-lens:linear-gradient(160deg,#ffffff16,#ffffff06 62%,#ffffff0a);
+  --bg:var(--ds-bg);--panel:var(--ds-panel);--surface:var(--ds-raised);--hover:var(--ds-hover);
+  --border:var(--ds-line);--ink:var(--ds-text);--muted:var(--ds-muted);--accent:var(--ds-accent);
+  --user:var(--ds-raised);--shadow:var(--ds-shadow);--ui-accent:var(--ds-accent);--ui-focus:var(--ds-accent);
+  font-family:'Segoe UI Variable Text','Segoe UI','Microsoft YaHei UI',sans-serif;
+  font-feature-settings:'ss01';text-rendering:optimizeLegibility;
+}
+:root[data-ui=ios][data-theme=light]{
+  --ds-bg:#f5f5f7;--ds-panel:#fff;--ds-raised:#efeff2;--ds-field:#fff;
+  --ds-hover:#00000006;--ds-line:#00000010;--ds-text:#1d1d1f;--ds-muted:#6e6e73;
+  --ds-accent:#0071e3;--ds-tint:#0071e310;--ds-shadow:0 12px 40px #00000010,0 2px 8px #00000006;
+  --ds-glass:#fffffff0;--ds-glass-edge:#ffffffcc;--ds-glass-shine:#ffffffee;
+  --ds-lens:linear-gradient(160deg,#fff,#ffffffe6 62%,#ffffffbb);
+}
+:root[data-ui=ios][data-theme]:has(#composer){
+  --bg:var(--ds-bg);--panel:var(--ds-panel);--surface:var(--ds-raised);--hover:var(--ds-hover);
+  --border:var(--ds-line);--ink:var(--ds-text);--muted:var(--ds-muted);--accent:var(--ds-accent);
+  --user:var(--ds-raised);--shadow:var(--ds-shadow);background:var(--ds-bg);color:var(--ds-text);
+}
+:root[data-ui=ios] :is(button,select,input,textarea,.reference-prompt){-webkit-tap-highlight-color:transparent}
+:root[data-ui=ios] button{
+  touch-action:manipulation;
+  transition:background-color var(--ds-fast) ease,color var(--ds-fast) ease,border-color var(--ds-fast) ease,transform var(--ds-move) var(--ds-ease),box-shadow var(--ds-fast) ease;
+}
+:root[data-ui=ios] button:active:not(:disabled):not([data-resize-edge]){filter:none;transform:scale(.96);transition-duration:65ms}
+:root[data-ui=ios] button:disabled{cursor:default}
+:root[data-ui=ios] :is(button,select,input,textarea):focus-visible{outline:2px solid var(--ds-accent);outline-offset:3px}
+:root[data-ui=ios] :is(button,select):not(:disabled){cursor:pointer}
+:root[data-ui=ios] select{transition:background-color var(--ds-fast),border-color var(--ds-fast),box-shadow var(--ds-fast)}
+:root[data-ui=ios] ::-webkit-scrollbar{width:5px;height:4px}
+:root[data-ui=ios] ::-webkit-scrollbar-thumb{background:#86868b66;border-radius:8px}
+:root[data-ui=ios] ::-webkit-scrollbar-thumb:hover{background:#86868b99}
+
+/* Symbols are vectors with a common optical size; no font/emoji-dependent art. */
+[data-symbol]::before{content:'';display:inline-block;width:18px;height:18px;flex:0 0 18px;vertical-align:middle;background:currentColor!important;-webkit-mask:var(--symbol) center/contain no-repeat;mask:var(--symbol) center/contain no-repeat;transition:transform var(--ds-move) var(--ds-ease),opacity var(--ds-fast)}
+[data-symbol].symbol-only{font-size:0!important;letter-spacing:0!important;display:inline-flex;align-items:center;justify-content:center;gap:0;line-height:1}
+[data-symbol].symbol-only:has(>svg)::before{display:none}
+[data-symbol].symbol-only>svg{display:block;flex:none}
+[data-symbol].symbol-label::before{width:15px;height:15px;flex-basis:15px;margin-right:5px}
+[data-symbol].symbol-only::after{display:none!important}
+[data-symbol][aria-expanded=true]::before{transform:rotate(-6deg)}
+[data-symbol="pin"][aria-pressed=true]::before{transform:rotate(-35deg)}
+[data-symbol="expand"][aria-expanded=true]::before{transform:rotate(180deg)}
+[data-symbol="settings"]:hover::before{transform:rotate(25deg)}
+[data-symbol="new"]:hover::before{transform:rotate(90deg)}
+.symbol-check{width:16px;height:16px;display:inline-block;background:currentColor;-webkit-mask:var(--symbol) center/contain no-repeat;mask:var(--symbol) center/contain no-repeat}
+
+/* Composer: keep the user's window size, with quieter surfaces and clearer tools. */
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-layout{
+  background:linear-gradient(150deg,var(--ds-glass-shine),transparent 42%),var(--ds-panel);border-color:var(--ds-glass-edge);box-shadow:inset 0 1px 0 #ffffff16,inset 0 -1px 0 #00000008;color:var(--ds-text);
+}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities :is(.icon,.grip,.pin){color:var(--ds-muted);border-radius:50%}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities button:hover:enabled{background:var(--ds-hover);color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities .pin::before{filter:none;width:16px;height:16px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities [data-symbol]::before{width:16px;height:16px;flex-basis:16px}
+:root[data-ui=ios][data-theme] .taskbar-composer #prompt{color:var(--ds-text);caret-color:var(--ds-accent)}
+:root[data-ui=ios][data-theme] .taskbar-composer #prompt::placeholder,
+:root[data-ui=ios][data-theme] .reference-prompt[data-empty=true]::before{color:var(--ds-muted);opacity:.85}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#reference-add,#reference-canvas){background:var(--ds-hover);color:var(--ds-muted);border-radius:12px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#reference-add,#reference-canvas):hover:enabled{background:var(--ds-raised);color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(.reference-card,.attachment){background:var(--ds-field);border-color:var(--ds-line);box-shadow:0 1px 3px #0001}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(.reference-card,.attachment):hover{border-color:#86868b80;box-shadow:0 3px 10px #0002}
+:root[data-ui=ios][data-theme] .taskbar-composer #promptMode{background-color:var(--ds-hover);color:var(--ds-muted);border-color:var(--ds-line);border-radius:14px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-controls :is(select,#composer-options){background-color:var(--ds-hover);color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#chat-open,#skills-open,.count-step){color:var(--ds-muted);border-radius:16px}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#chat-open,#skills-open,.count-step):hover:enabled{background:var(--ds-hover);color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .taskbar-composer #chat-open::before{filter:none}
+:root[data-ui=ios][data-theme] .taskbar-composer #skills-open.has-skill,
+:root[data-ui=ios][data-theme] .taskbar-composer #chat-open[aria-pressed=true],
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities :is(.pin,#editor-expand)[aria-pressed=true]{background:var(--ds-tint);color:var(--ds-accent)}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter{border-color:var(--ds-line);background:transparent;box-shadow:none}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-counter #count{color:var(--ds-text);background-color:transparent}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(#generate,#send){background:var(--ds-accent);border-color:transparent;box-shadow:0 2px 5px #0001}
+:root[data-ui=ios][data-theme] .taskbar-composer #generate:hover:enabled{background:var(--ds-accent);box-shadow:0 2px 12px #0071e340}
+:root[data-ui=ios][data-theme] .taskbar-composer :is(.status-row,#status,#resolution-info){color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] .taskbar-composer .progress{background:var(--ds-line)}
+:root[data-ui=ios][data-theme] .taskbar-composer .progress span{background:var(--ds-accent);transition:width 280ms var(--ds-ease)}
+:root[data-ui=ios][data-theme] .taskbar-composer .progress.waiting span{background:#30d158}
+:root[data-ui=ios][data-theme] :is(.prompt-reference,.composer-skill-chip){background:var(--ds-hover);border-color:var(--ds-line);color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .composer-skill-chip{border-radius:12px}
+
+/* All popovers share the same material. Animate only opacity and transform. */
+:root[data-ui=ios][data-theme] :is(.composer-options-panel,.composer-skills-panel,#reference-mentions,.liquid-select-menu,#skills-panel,#effort-panel){
+  background:linear-gradient(155deg,var(--ds-glass-shine),transparent 38%),var(--ds-glass);color:var(--ds-text);border:1px solid var(--ds-glass-edge);
+  border-radius:18px;box-shadow:inset 0 1px 0 #ffffff18,inset 0 -1px 0 #00000008,var(--ds-shadow);backdrop-filter:blur(18px) saturate(1.15);animation:none;
+}
+:root[data-ui=ios][data-theme] :is(.composer-quality,.composer-menu-label,.skill-choice>span,.mention-heading small,.reference-option small){color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] .liquid-select-option{border-radius:11px!important;font-weight:400}
+:root[data-ui=ios][data-theme] .liquid-select-option.is-active{background:var(--ds-hover)!important;border-color:transparent!important}
+:root[data-ui=ios][data-theme] .liquid-select-check{color:var(--ds-accent)}
+:root[data-ui=ios][data-theme] .liquid-select[aria-expanded=true]{box-shadow:0 0 0 3px var(--ds-tint)!important;border-color:var(--ds-accent)!important}
+:root[data-ui=ios][data-theme] .reference-option strong{color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .reference-option.active{background:var(--ds-tint);border-color:transparent}
+:root[data-ui=ios][data-theme] .composer-segments{background:var(--ds-hover);border-color:transparent}
+:root[data-ui=ios][data-theme] .composer-segments button{color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] .composer-segments button[aria-pressed=true]{background:var(--ds-raised);border-color:transparent;color:var(--ds-text);box-shadow:0 1px 4px #0001}
+:root[data-ui=ios][data-theme=light] .composer-segments button[aria-pressed=true]{background:#fff}
+/* One sliding selection surface follows the real controls; it never owns input. */
+:root[data-ui=ios][data-theme] .sliding-selection{position:relative;isolation:isolate}
+:root[data-ui=ios][data-theme] .settings-nav.sliding-selection{position:sticky}
+:root[data-ui=ios][data-theme] .sliding-selection::before{content:'';position:absolute;pointer-events:none;z-index:-1;left:0;top:0;width:var(--lens-width,0);height:var(--lens-height,0);transform:translate3d(var(--lens-x,0),var(--lens-y,0),0);border:1px solid var(--ds-glass-edge);border-radius:18px;background:var(--ds-lens);box-shadow:inset 0 1px 0 var(--ds-glass-shine),0 2px 5px #00000010;transition:transform 260ms var(--ds-ease),width 260ms var(--ds-ease),height 260ms var(--ds-ease)}
+:root[data-ui=ios][data-theme] .sliding-selection button:is([aria-pressed=true],[aria-current=true]){background:transparent;box-shadow:none}
+:root[data-ui=ios][data-theme] #effort::-webkit-slider-thumb{border-color:#ffffff80;box-shadow:inset 0 1px 1px #fff,0 2px 7px #0003;transition:transform 160ms var(--ds-ease),box-shadow 160ms}
+:root[data-ui=ios][data-theme] #effort:active::-webkit-slider-thumb{transform:scale(1.12);box-shadow:inset 0 1px 1px #fff,0 3px 9px #0003}
+.motion-exit{position:fixed!important;pointer-events:none!important;user-select:none!important;z-index:10001!important;margin:0!important;min-height:0!important;max-height:none!important;overflow:hidden!important}
+
+/* Conversation: a calm reading surface with one persistent editor. */
+:root[data-ui=ios][data-theme] header{background:var(--ds-panel);border-color:var(--ds-line);padding:12px 16px;gap:4px}
+:root[data-ui=ios][data-theme] header strong{font-size:17px;letter-spacing:-.35px}
+:root[data-ui=ios][data-theme] header button{border-radius:18px;height:32px;padding:5px 11px;font-size:11px;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] header button:hover{color:var(--ds-text);background:var(--ds-hover)}
+:root[data-ui=ios][data-theme] header .symbol-only{width:32px;padding:0}
+:root[data-ui=ios][data-theme] header #new{background:var(--ds-hover);color:var(--ds-text)}
+:root[data-ui=ios][data-theme] #chat-sidebar{background:var(--ds-panel);border-color:var(--ds-line);padding:18px 10px;gap:12px}
+:root[data-ui=ios][data-theme] .history-heading{letter-spacing:.08em;font-size:10px;text-transform:uppercase}
+:root[data-ui=ios][data-theme] #history-search{background:var(--ds-hover);border-color:transparent;border-radius:12px;padding:7px 10px;min-height:34px}
+:root[data-ui=ios][data-theme] .conversation-item{padding:10px 12px;border:0;border-radius:12px;box-shadow:none;color:var(--ds-text)}
+:root[data-ui=ios][data-theme] .conversation-item[aria-current=true]{background:var(--ds-raised);box-shadow:none;border:0}
+:root[data-ui=ios][data-theme] .conversation-date{font-size:10px;margin-top:4px;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] .history-hint{font-size:10px;opacity:.75}
+:root[data-ui=ios][data-theme] #messages{padding:30px 28px 12px;overflow-anchor:auto}
+:root[data-ui=ios][data-theme] .message{animation:none;margin-bottom:28px}
+:root[data-ui=ios][data-theme] .message.user{border-radius:20px;background:var(--ds-raised);border:0;box-shadow:none}
+:root[data-ui=ios][data-theme] .message .text{line-height:1.9;font-size:14px}
+:root[data-ui=ios][data-theme] .message .role{font-size:11px;font-weight:600;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] .message .tools{gap:5px;margin-top:12px;flex-wrap:wrap}
+:root[data-ui=ios][data-theme] .message .tools button{border-radius:14px;padding:4px 9px;font-size:10px}
+:root[data-ui=ios][data-theme] .message .tools .chat-generate{color:var(--ds-accent);background:var(--ds-tint)}
+:root[data-ui=ios][data-theme] .message pre{border-radius:16px;background:var(--ds-panel);border-color:var(--ds-line)}
+:root[data-ui=ios][data-theme] .message th{background:var(--ds-hover)}
+:root[data-ui=ios][data-theme] #empty{margin:12vh auto 7vh}
+:root[data-ui=ios][data-theme] #empty .empty-logo{width:54px;height:54px;display:grid;place-items:center;margin:0 auto 22px;border-radius:18px;background:var(--ds-panel);color:var(--ds-text);border:1px solid var(--ds-line);box-shadow:0 3px 12px #00000006}
+:root[data-ui=ios][data-theme] #empty h1{font-size:25px;letter-spacing:-.7px;font-weight:600}
+:root[data-ui=ios][data-theme] #empty p{font-size:12px;color:var(--ds-muted);line-height:1.8}
+:root[data-ui=ios][data-theme] footer{background:var(--ds-bg);padding:8px 18px 10px}
+:root[data-ui=ios][data-theme] #composer{background:var(--ds-panel);border:1px solid var(--ds-line);border-radius:22px;box-shadow:0 4px 18px #00000008;padding:13px 14px 11px;transition:border-color 160ms,box-shadow 160ms}
+:root[data-ui=ios][data-theme] #composer:focus-within{border-color:#86868b55;box-shadow:0 4px 20px #00000010}
+:root[data-ui=ios][data-theme] #input{color:var(--ds-text);caret-color:var(--ds-accent);font-size:14px;line-height:1.8}
+:root[data-ui=ios][data-theme] #input[data-empty=true]::before{color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] #composer .controls button{border-radius:16px;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] #composer .controls button:hover:enabled{color:var(--ds-text);background:var(--ds-hover)}
+:root[data-ui=ios][data-theme] #composer .controls #send{color:#fff;background:var(--ds-accent);border-color:transparent}
+:root[data-ui=ios][data-theme] #composer .controls #effort-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:160px;padding:4px 11px;font-size:11px;background:var(--ds-hover);border:1px solid var(--ds-line);color:var(--ds-text)}
+#effort-toggle .effort-model-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#effort-toggle .effort-strength-name{flex:none;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] #composer #effort-panel{border-radius:18px;box-shadow:var(--ds-shadow)}
+:root[data-ui=ios][data-theme] :is(#selected-skill,.attachment){background:var(--ds-hover);border-color:var(--ds-line);color:var(--ds-text);border-radius:12px}
+:root[data-ui=ios][data-theme] .skill-option{border-radius:12px}
+:root[data-ui=ios][data-theme] .skill-option[aria-pressed=true]{background:var(--ds-tint);color:var(--ds-accent)}
+:root[data-ui=ios][data-theme] :is(#state,.composer-hint){color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] .composer-hint{font-size:10px;opacity:.75;margin-top:7px}
+.chat-jump{position:absolute;z-index:12;right:24px;bottom:14px;width:32px;height:32px;border-radius:50%;background:var(--ds-panel);border:1px solid var(--ds-line);box-shadow:var(--ds-shadow);color:var(--ds-text)}
+#chat-content{position:relative}
+
+/* Settings: the same surface hierarchy, with direct section navigation. */
+:root[data-ui=ios][data-theme] .taskbar-composer #settings{background:var(--ds-bg);color:var(--ds-text);border-color:var(--ds-line)}
+:root[data-ui=ios][data-theme] #settings{padding:24px 28px}
+:root[data-ui=ios][data-theme] .settings-heading h1{font-size:25px;letter-spacing:-.65px;font-weight:650}
+:root[data-ui=ios][data-theme] .settings-eyebrow{color:var(--ds-muted);font-size:10px;letter-spacing:.12em}
+:root[data-ui=ios][data-theme] .settings-heading p{color:var(--ds-muted);font-size:12px}
+:root[data-ui=ios][data-theme] .settings-actions .icon{background:var(--ds-panel);border-color:var(--ds-line);color:var(--ds-muted);border-radius:50%}
+.settings-nav{display:flex;gap:4px;position:sticky;top:-24px;z-index:3;padding:8px 0 12px;background:var(--ds-bg);margin-bottom:8px;flex-wrap:wrap}
+.settings-nav button{font-size:11px;padding:7px 14px;border-radius:18px;color:var(--ds-muted)}
+.settings-nav button:hover{background:var(--ds-hover);color:var(--ds-text)}
+.settings-nav button[aria-current=true]{background:var(--ds-panel);color:var(--ds-text);box-shadow:0 1px 5px #00000008}
+:root[data-ui=ios][data-theme] .settings-card{border-color:var(--ds-line);background:var(--ds-panel);box-shadow:none;border-radius:18px;scroll-margin-top:58px}
+:root[data-ui=ios][data-theme] .settings-card-heading>span{color:var(--ds-text);font-size:13px}
+:root[data-ui=ios][data-theme] :is(.settings-card-heading>small,.note,#settings summary>span){color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] #settings label{color:var(--ds-text);font-size:11px}
+:root[data-ui=ios][data-theme] #settings :is(input:not([type=checkbox]),select){border-color:var(--ds-line);background-color:var(--ds-field);color:var(--ds-text);border-radius:11px;min-height:36px;font-size:12px}
+:root[data-ui=ios][data-theme] #settings :is(input:not([type=checkbox]),select):hover{background-color:var(--ds-field);border-color:#86868b66}
+:root[data-ui=ios][data-theme] #settings input::placeholder{color:var(--ds-muted);opacity:.7}
+:root[data-ui=ios][data-theme] #settings summary{color:var(--ds-text)}
+:root[data-ui=ios][data-theme] #settings .footer{background:var(--ds-bg);border-top:1px solid var(--ds-line)}
+:root[data-ui=ios][data-theme] .primary{background:var(--ds-accent);border-color:transparent;color:white}
+:root[data-ui=ios][data-theme] #settings .primary{border-radius:20px;padding:9px 22px}
+:root[data-ui=ios][data-theme] #settings button:not(.primary):not(.icon):not(.settings-nav button){border-radius:12px}
+:root[data-ui=ios][data-theme] #settings .check input:checked{background:var(--ds-accent);border-color:var(--ds-accent)}
+:root[data-ui=ios][data-theme] #settings .check input{transition:background-color 180ms,border-color 180ms}
+:root[data-ui=ios][data-theme] #settings .check input::after{transition:transform 220ms var(--ds-ease)}
+@media(max-width:560px){:root[data-ui=ios][data-theme] #messages{padding:22px 17px 8px}:root[data-ui=ios][data-theme] footer{padding:6px 10px 8px}:root[data-ui=ios][data-theme] #settings{padding:18px}.settings-nav{top:-18px}.settings-nav button{padding:7px 10px}}
+@media(min-width:620px){:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities :is(.icon,.grip,.pin){width:28px;height:28px}}
+@media(prefers-reduced-motion:reduce){:root[data-ui=ios] *, :root[data-ui=ios] *::before{transition:none!important;animation:none!important}.motion-exit{display:none!important}}
+
+/* Settings subpages use compact rows instead of nested cards. */
+:root[data-ui=ios][data-theme] #settings .settings-compact-card,:root[data-ui=ios][data-theme] #settings .settings-advanced-card,:root[data-ui=ios][data-theme] #settings #plugin-updates{padding:0 16px 10px;border-radius:14px;background:var(--ds-panel);border:1px solid var(--ds-line);box-shadow:none}
+:root[data-ui=ios][data-theme] #settings .settings-compact-card .settings-card-heading,:root[data-ui=ios][data-theme] #settings #plugin-updates .settings-card-heading{padding:13px 0 9px;margin:0;border-bottom:1px solid var(--ds-line)}
+:root[data-ui=ios][data-theme] #settings .settings-compact-card label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--ds-line)}
+:root[data-ui=ios][data-theme] #settings .settings-compact-card .output-directory-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;padding:9px 0 3px}
+:root[data-ui=ios][data-theme] #settings .settings-compact-card .note{margin:5px 0 0;font-size:10px;line-height:1.55}
+:root[data-ui=ios][data-theme] #settings .settings-advanced-card{padding-bottom:12px}
+:root[data-ui=ios][data-theme] #settings .settings-advanced-card>summary{padding:13px 0 10px;border-bottom:1px solid var(--ds-line);font-size:13px}
+:root[data-ui=ios][data-theme] #settings .settings-advanced-card>.note{margin:9px 0;color:var(--ds-muted);font-size:10px}
+:root[data-ui=ios][data-theme] #settings .settings-advanced-card>summary{display:none}
+:root[data-ui=ios][data-theme] #settings .settings-advanced-card{display:block;min-height:0;background:transparent;border:0;box-shadow:none;padding:0}
+:root[data-ui=ios][data-theme] #settings .settings-row-group,
+:root[data-ui=ios][data-theme] #settings .settings-update-group{margin:0 0 12px;padding:12px 14px;border:1px solid var(--ds-line);border-radius:12px;background:var(--ds-panel)}
+:root[data-ui=ios][data-theme] #settings .settings-row-group h3,
+:root[data-ui=ios][data-theme] #settings .settings-update-group h3{margin:0 0 3px;font-size:12px;font-weight:650;color:var(--ds-ink)}
+:root[data-ui=ios][data-theme] #settings .settings-group-note{margin:0 0 8px;color:var(--ds-muted);font-size:10px;line-height:1.45}
+:root[data-ui=ios][data-theme] #settings .settings-detail-row{margin-top:8px}
+:root[data-ui=ios][data-theme] #settings label.check{display:flex;align-items:center;gap:8px;min-height:34px}
+:root[data-ui=ios][data-theme] #settings label.check input{order:2;margin-left:auto;flex:0 0 auto}
+:root[data-ui=ios][data-theme] #settings label.check .settings-check-copy{display:flex;align-items:baseline;gap:6px;min-width:0;line-height:1.45}
+:root[data-ui=ios][data-theme] #settings .settings-update-group .updates-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+:root[data-ui=ios][data-theme] #settings .settings-update-group .updates-actions button{min-width:0}
+:root[data-ui=ios][data-theme] #settings .settings-row-group{margin:0;border-bottom:1px solid var(--ds-line);padding:10px 0}
+:root[data-ui=ios][data-theme] #settings .settings-row-group:last-child{border-bottom:0}
+:root[data-ui=ios][data-theme] #settings .settings-row-group h3{margin:0 0 7px;font-size:11px;font-weight:650;color:var(--ds-text)}
+:root[data-ui=ios][data-theme] #settings .settings-detail-row{min-width:0}
+:root[data-ui=ios][data-theme] #settings .settings-detail-row .two-columns{margin:0;gap:8px}
+:root[data-ui=ios][data-theme] #settings .settings-detail-row .checkboxes{display:flex;gap:12px;flex-wrap:wrap}
+:root[data-ui=ios][data-theme] #settings .settings-detail-row label{font-size:10px}
+:root[data-ui=ios][data-theme] #settings .settings-subpage{min-width:0}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-heading{padding:2px 0 12px}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-heading h2{margin:0;font-size:16px;font-weight:650;letter-spacing:-.2px;color:var(--ds-text)}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-heading p{margin:4px 0 0;font-size:10px;line-height:1.5;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-links{display:grid;gap:8px;margin-top:10px}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:12px 13px;text-align:left;border:1px solid var(--ds-line);border-radius:12px;background:var(--ds-panel);color:var(--ds-text);transition:background-color 140ms,border-color 140ms,transform 140ms}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link:hover{background:var(--ds-hover);border-color:#86868b55}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link:active{transform:scale(.99)}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link>span{display:grid;gap:3px;min-width:0}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link strong{font-size:12px;font-weight:650}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link small{font-size:10px;color:var(--ds-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-link>i{font-style:normal;font-size:22px;line-height:1;color:var(--ds-muted)}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-back{margin:0 0 11px;padding:3px 0;color:var(--ds-muted);font-size:11px;border:0;background:transparent}
+:root[data-ui=ios][data-theme] #settings .settings-subpage-back:hover{color:var(--ds-text);background:transparent}
+:root[data-ui=ios][data-theme] #settings .settings-nested-page .settings-row-group{margin-top:8px}

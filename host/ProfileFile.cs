@@ -1,0 +1,141 @@
+﻿using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace PSAICanvas {
+// A single current-user encrypted checkpoint per file. Only the primary write
+// is a commit: a failed checkpoint must never roll back a committed credential.
+internal sealed class ProfileFile<T> where T:class {
+    readonly string path,backup;
+    readonly Func<string,T> parse;
+    readonly Action<string,string> write;
+    readonly Action<string> report;
+    readonly byte[] purpose;
+    readonly Predicate<T> empty;
+    bool writable;
+    public bool Recovered {get;private set;}
+    public bool Blocked {get{return !writable;}}
+    public ProfileFile(string path,Func<string,T> parse,Action<string,string> write,Action<string> report,Predicate<T> empty=null){
+        this.empty=empty;
+        this.path=path;this.parse=parse;this.write=write;this.report=report;
+        backup=path+".bak";purpose=Encoding.UTF8.GetBytes("RECAST/1/"+Path.GetFileName(path));
+    }
+    void Log(string operation,Exception error){
+        // Logging must not change the result of a committed save.
+        try{report(Path.GetFileName(path)+" "+operation+(error==null?"":" "+SafeLog.Error(error)));}catch(Exception){}
+    }
+    void Checkpoint(string text){
+        try{
+            byte[] encrypted=ProtectedData.Protect(Encoding.UTF8.GetBytes(text),purpose,DataProtectionScope.CurrentUser);
+            FillBar.AtomicCommit(backup,temp=>File.WriteAllBytes(temp,encrypted));
+        }catch(Exception error){Log("backup-failed",error);}
+    }
+    public T Load(T fallback,Action<T> onRecovery){
+        writable=false;Recovered=false;
+        string text=null;
+        try{text=File.ReadAllText(path,new UTF8Encoding(false,true));}
+        catch(FileNotFoundException){}
+        catch(DecoderFallbackException){text="";}
+        catch(Exception error){Log("read-blocked",error);return fallback;}
+        bool blank=false;
+        if(text!=null){
+            T value=null;
+            try{value=parse(text);}
+            catch(OutOfMemoryException){throw;}
+            catch(Exception error){Log("invalid-primary",error);}
+            blank=value!=null && empty!=null && empty(value);
+            if(value!=null && !blank){
+                writable=true;
+                if(!File.Exists(backup))Checkpoint(text);
+                return value;
+            }
+        }
+        byte[] encoded;
+        try{encoded=File.ReadAllBytes(backup);}
+        catch(FileNotFoundException){writable=text==null || blank;if(!writable)Log("no-backup",null);return fallback;}
+        catch(Exception error){Log("backup-read-failed",error);return fallback;}
+        try{
+            var bytes=ProtectedData.Unprotect(encoded,purpose,DataProtectionScope.CurrentUser);
+            T restored=parse(Encoding.UTF8.GetString(bytes));
+            if(restored==null || (empty!=null && empty(restored)))throw new InvalidDataException();
+            onRecovery(restored);
+            // Keep the unreadable primary until a repaired copy can be committed.
+            if(text!=null)File.Copy(path,path+".damaged-"+Guid.NewGuid().ToString("N"));
+            string repaired=Json.Encode(restored);
+            write(path,repaired);writable=true;Recovered=true;
+            Checkpoint(repaired);Log("restored",null);return restored;
+        }catch(Exception error){Log("restore-failed",error);return fallback;}
+    }
+    public void RequireWritable(){
+        if(!writable)throw new IOException(Path.GetFileName(path)+" 无法读取，已保留原文件。请检查文件权限或恢复备份后重启插件。");
+    }
+    public void Save(T value){
+        RequireWritable();
+        if(value==null || (empty!=null && empty(value)))throw new InvalidDataException();
+        Commit(Json.Encode(value));
+    }
+    public void SaveChecked(string text){
+        RequireWritable();
+        T value=parse(text);
+        if(value==null || (empty!=null && empty(value)))throw new InvalidDataException();
+        Commit(text);
+    }
+    void Commit(string text){
+        try{write(path,text);}catch(Exception error){Log("write-failed",error);throw;}
+        Checkpoint(text);
+    }
+}
+internal static class ProfileData {
+    internal static Dictionary<string,object> Settings(string text){
+        var data=Json.Object(text);
+        if(data==null || data.ContainsKey("apiKey") || string.IsNullOrWhiteSpace(Json.Str(data,"imageModel")) || string.IsNullOrWhiteSpace(Json.Str(data,"baseUrl")))throw new InvalidDataException();
+        foreach(var key in new[]{"imageModel","baseUrl","generationChannel","imageProtocol"})if(data.ContainsKey(key) && !(data[key] is string))throw new InvalidDataException();
+        string channel=Json.Str(data,"generationChannel","api");
+        if(channel!="api" && channel!="flowith" && channel!="designflow")throw new InvalidDataException();
+        Json.Bool(data,"remember");
+        ApiClient.ValidateSettings(data);
+        return data;
+    }
+    internal static void RecoverSettings(Dictionary<string,object> data){data["remember"]=false;}
+    internal static List<FillResult> History(string text){
+        var items=Json.Serializer().Deserialize<List<FillResult>>(text);
+        if(items==null)throw new InvalidDataException();
+        var ids=new HashSet<string>();
+        foreach(var item in items){
+            if(item==null || item.Meta==null || string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id))throw new InvalidDataException();
+            ResultStorage.PathFor("outputs",item);
+            int docId;
+            if(item.Pending && !int.TryParse(Json.Str(item.Meta,"docId"),out docId))throw new InvalidDataException();
+        }
+        return items;
+    }
+    internal static void RecoverHistory(List<FillResult> items){
+        // A stale checkpoint cannot prove that PS has not yet placed a patch.
+        foreach(var item in items)if(item.Pending){
+            item.Pending=false;item.Selected=false;item.Meta["placementState"]=PendingPlacement.Closed;
+        }
+    }
+}
+internal static class SafeLog {
+    internal static string Error(Exception error){return error.GetType().Name+" 0x"+error.HResult.ToString("X8");}
+    internal static string Normalization(string id,string phase,object detail){
+        Guid operation;
+        if(!Guid.TryParseExact(id,"N",out operation))id="-";
+        switch(phase){
+            case "send":case "timeout":case "complete":case "ack":case "received":case "image-loaded":case "patch-composed":case "post-normalized":case "error":
+            case "processor-cleanup-failed":case "processor-ready":case "late-result-discarded":case "processor-unavailable":case "processor-stop-failed":case "cancel-notification-failed":break;
+            default:phase="unknown";break;
+        }
+        var fields=detail as Dictionary<string,object> ?? Json.Object(Json.Encode(detail));
+        var safe=new Dictionary<string,object>();
+        foreach(string key in new[]{"time","milliseconds","elapsedMs","imageCount","maskLength","referenceLength","width","height","effectiveWidth","effectiveHeight","pngLength","payloadLength","thread","visible","autoExpand","fullImage"}){
+            object v;if(fields.TryGetValue(key,out v) && (v is int || v is long || v is double || v is decimal || v is bool))safe[key]=v;
+        }
+        if(fields.ContainsKey("error"))safe["failed"]=Json.Str(fields,"error").Length>0;
+        string kind=Json.Str(fields,"operation");if(kind=="prepare" || kind=="compose")safe["operation"]=kind;
+        return id+" "+phase+" "+Json.Encode(safe);
+    }
+}
+}

@@ -1,0 +1,17 @@
+.deps/
+build/
+dist/
+test-results/
+*.user
+
+__pycache__/
+*.pyc
+*.exe
+*.dll
+*.zip
+*.pfx
+.env*
+*.pem
+*.psd
+*.psb
+AGENTS.md

@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace PSAICanvas {
+// This window owns presentation, not a second result store or Photoshop writer.
+public sealed class NativePropertiesWindow : Form {
+    const string Page=NativePropertiesTransport.Page;
+    readonly WebView2 web=new WebView2();
+    readonly string assets,data;
+    readonly NativePropertiesTransport transport;
+    readonly HashSet<ulong> blockedNavigations=new HashSet<ulong>();
+    bool dead;
+    public bool Ready {get{return transport.Ready;}}
+    public event Action<Exception> InitializationFailed;
+    public NativePropertiesWindow(string assetFolder,string dataFolder,Func<string,Dictionary<string,object>,Task<object>> dispatcher,Func<Task<object>> healthReader) {
+        if(dispatcher==null || healthReader==null)throw new ArgumentNullException("dispatcher/healthReader");
+        assets=Path.GetFullPath(assetFolder);data=Path.GetFullPath(dataFolder);
+        transport=new NativePropertiesTransport(dispatcher,healthReader,Post);
+        Text="RECAST · 生成方案";ClientSize=new Size(360,720);MinimumSize=new Size(280,400);
+        ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=Color.FromArgb(48,49,50);
+        web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
+        Load+=async delegate{await Initialize();};
+        VisibleChanged+=delegate{transport.SetVisible(Visible);};
+        FormClosed+=delegate{dead=true;transport.Dispose();web.Dispose();};
+    }
+    sealed class WindowOwner:IWin32Window {
+        readonly IntPtr handle;
+        public WindowOwner(IntPtr value){handle=value;}
+        public IntPtr Handle {get{return handle;}}
+    }
+    public void Open(IntPtr owner) {
+        if(dead || IsDisposed)throw new ObjectDisposedException("NativePropertiesWindow");
+        if(Visible){if(WindowState==FormWindowState.Minimized)WindowState=FormWindowState.Normal;Activate();return;}
+        if(owner==IntPtr.Zero)Show();else Show(new WindowOwner(owner));
+    }
+    public bool OwnsForeground(IntPtr foreground){return !dead && Visible && IsHandleCreated && foreground==Handle;}
+    protected override void Dispose(bool disposing) {
+        if(disposing){dead=true;if(transport!=null)transport.Dispose();}
+        base.Dispose(disposing);
+    }
+    async Task Initialize() {
+        try {
+            if(!File.Exists(Path.Combine(assets,"native.html")))throw new FileNotFoundException("属性窗页面缺失");
+            var environment=await WebViewRuntime.Create(data);
+            if(dead || IsDisposed)return;
+            await web.EnsureCoreWebView2Async(environment);
+            if(dead || IsDisposed)return;
+            var core=web.CoreWebView2;
+            core.SetVirtualHostNameToFolderMapping("recast-properties.local",assets,CoreWebView2HostResourceAccessKind.DenyCors);
+            core.Settings.AreDevToolsEnabled=false;core.Settings.AreDefaultContextMenusEnabled=false;
+            core.Settings.IsStatusBarEnabled=false;
+            core.NewWindowRequested+=delegate(object s,CoreWebView2NewWindowRequestedEventArgs e){e.Handled=true;};
+            core.PermissionRequested+=delegate(object s,CoreWebView2PermissionRequestedEventArgs e){e.State=CoreWebView2PermissionState.Deny;};
+            core.NavigationStarting+=delegate(object s,CoreWebView2NavigationStartingEventArgs e){
+                if(e.Uri!=Page){blockedNavigations.Add(e.NavigationId);e.Cancel=true;return;}
+                // Invalidate replies before the replacement page can reuse ids.
+                transport.Navigate();
+            };
+            core.NavigationCompleted+=delegate(object s,CoreWebView2NavigationCompletedEventArgs e){
+                // Rejecting an external URL leaves the existing local page
+                // alive. Its expected cancellation is not a page-load failure.
+                if(blockedNavigations.Remove(e.NavigationId))return;
+                if(!e.IsSuccess && !dead && !IsDisposed){var report=InitializationFailed;if(report!=null)report(new Exception("页面加载失败："+e.WebErrorStatus));}
+            };
+            core.WebMessageReceived+=Message;web.Source=new Uri(Page);
+        }catch(Exception ex){if(!dead && !IsDisposed){var report=InitializationFailed;if(report!=null)report(ex);}}
+    }
+    void Post(object value) {
+        if(dead || IsDisposed || web.IsDisposed || web.CoreWebView2==null)return;
+        try{web.CoreWebView2.PostWebMessageAsJson(Json.Encode(value));}catch(InvalidOperationException){}
+    }
+    async void Message(object sender,CoreWebView2WebMessageReceivedEventArgs e) {
+        if(!dead)await transport.Receive(e.WebMessageAsJson,e.Source);
+    }
+    // Isolated verification reads the real window; production callers do not
+    // receive a WebView/DevTools object and cannot bypass host selection checks.
+    internal WebView2 CandidateWebView {get{return web;}}
+}
+}
