@@ -33,6 +33,11 @@ internal static class PhotoshopEditingState {
         return focusClass.Equals("Edit",StringComparison.OrdinalIgnoreCase) || focusClass.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)
             ? PropertiesInteraction.Editing : PropertiesInteraction.Idle;
     }
+    // When the host is a native child, its WebView can own keyboard focus
+    // while Photoshop remains the foreground window. Only trust our own child.
+    internal static bool AllowsCrop(PropertiesInteraction state,bool taskbarFocus){
+        return state==PropertiesInteraction.Idle || (state==PropertiesInteraction.Unknown && taskbarFocus);
+    }
     internal static PropertiesInteraction Inspect(uint photoshopPid){
         if(photoshopPid==0)return PropertiesInteraction.Unknown;
         IntPtr foreground=GetForegroundWindow();uint pid;uint thread=GetWindowThreadProcessId(foreground,out pid);

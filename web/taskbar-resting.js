@@ -9,7 +9,6 @@
   summary.onclick=()=>restore(true);slot.append(summary);
   let started=0,timer=0,notice='',failed=false,composing=false,activity='生成中';
   let currentJob=null,confirmStop=false,stopTimer=0,pending=false,placed=false;
-  const info=document.createElement('span');info.className='rest-info';
   const resume=document.createElement('button');resume.type='button';resume.id='rest-continue';resume.textContent='继续';resume.hidden=true;
   const done=document.createElement('button');done.type='button';done.id='rest-done';done.textContent='展开';done.hidden=true;done.onclick=()=>restore(false);
   function resetStop(){confirmStop=false;clearTimeout(stopTimer);updateSummary();}
@@ -31,10 +30,7 @@
     const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
     const caution=window.recastSafety?.blocked();
     const label=caution&&!started?$('task-fix')?.parentElement?.querySelector('.inline-notice')?.textContent:confirmStop?'已提交的请求仍可能计费':started?`${activity}  ${clock}`:pending?'图片已保存，等待回填':placed?'已回填至新图层':notice||draft||'展开输入提示词';
-    const price=$('composer-cost')?.textContent||'';
     strip.dataset.caution=String(!!caution&&!started);
-    const text=caution?'':pending&&!started?'不扣积分':started||placed||failed||price.includes('未知')?'':price;
-    if(info.textContent!==text)info.textContent=text;info.hidden=!text;
     strip.dataset.confirm=String(confirmStop);resume.hidden=!confirmStop;done.hidden=!placed;
     if(resting)$('cancel').setAttribute('aria-label',confirmStop?'确认停止，已提交的请求仍可能计费':$('cancel').title);
     summary.style.textAlign=draft&&label===draft?'left':'center';if(summary.textContent!==label)summary.textContent=label;
@@ -76,7 +72,7 @@
   const retry=document.createElement('button');retry.type='button';retry.id='rest-retry';retry.textContent='重新回填';retry.hidden=true;
   retry.title='重新载入已生成的结果，不发起新生成';retry.onclick=()=>$('place').click();
   actions.append(retry,done);
-  strip.append(slot,info,resume,expand,actions,progress);document.body.append(strip);
+  strip.append(slot,resume,expand,actions,progress);document.body.append(strip);
   // Reuse the existing lossless capture action; the compact shortcut must
   // not expand the bar or create a separate clipboard implementation.
   expand.title='复制当前图像 · 原尺寸 · 无损 PNG';expand.setAttribute('aria-label',expand.title);expand.removeAttribute('aria-expanded');
@@ -139,7 +135,6 @@
   document.addEventListener('dragenter',event=>{if(resting && Array.from(event.dataTransfer?.types||[]).includes('Files'))restore();});
   $('promptMode').addEventListener('change',sync);$('count').addEventListener('change',sync);
   new MutationObserver(sync).observe($('reference-list'),{childList:true});
-  if($('composer-cost'))new MutationObserver(updateSummary).observe($('composer-cost'),{childList:true,characterData:true,subtree:true});
   new MutationObserver(sync).observe($('place'),{attributes:true,attributeFilter:['hidden','disabled']});
   new MutationObserver(sync).observe($('cancel'),{attributes:true,attributeFilter:['hidden']});
   new MutationObserver(sync).observe($('promptMode'),{attributes:true,attributeFilter:['disabled']});

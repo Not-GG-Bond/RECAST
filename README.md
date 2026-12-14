@@ -1,4 +1,4 @@
-# RECAST 1.1.0 · Windows x64
+# RECAST 1.1.1 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -8,7 +8,7 @@
 
 ```powershell
 python -B scripts/build.py --deps D:/RECAST-sdk --destination D:/RECAST-build-cache/new-build
-python -B tests/check_recast_package.py D:/RECAST-build-cache/new-build/RECAST-1.1.0-Windows-x64.zip
+python -B tests/check_recast_package.py D:/RECAST-build-cache/new-build/RECAST-1.1.1-Windows-x64.zip
 ```
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用完整包分发。在线更新源未配置；不能沿用旧产品的更新仓库。历史脚本和测试保留作参考，不应用于部署。

@@ -104,7 +104,17 @@ function listenerCount() { return [...nodes.values()].reduce((sum, node) => sum 
   assert.equal(nodes.get('group-body').hidden,true);
   nodes.get('group-toggle').onclick();
   assert.equal(nodes.get('group-body').hidden,false);
-  assert.equal(nodes.get('instruction').value,'test');
+  assert.equal(nodes.get('instruction').textContent,'test');
+  assert.equal(nodes.get('group-copy').hidden,false);
+  render({...view,requestedModel:'Banana 3',requestedResolution:'2K'});
+  assert.equal(nodes.get('result-meta').textContent,'Banana 3  ·  2K');
+  assert.equal(nodes.get('group-body').hidden,false);
+  render({...view,batchId:'next',instruction:''});
+  assert.equal(nodes.get('group-body').hidden,true);
+  assert.equal(nodes.get('result-meta').hidden,true);
+  nodes.get('group-toggle').onclick();
+  assert.equal(nodes.get('instruction').textContent,'未记录');
+  assert.equal(nodes.get('group-copy').hidden,true);
   nodes.get('group-toggle').onclick();
   assert.equal(nodes.get('selected-image').getAttribute('src'), view.items[0].thumbnail);
   render(makeView({ items: view.items.map(item => ({ ...item, selected: item.number === 3 })) }));

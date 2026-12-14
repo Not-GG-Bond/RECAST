@@ -20,6 +20,9 @@ class PropertiesReadPolicyTests {
         Check(PhotoshopEditingState.Classify(true,true,"",false,false,false)==PropertiesInteraction.Unknown,"Missing native focus is not assumed safe");
         Check(PhotoshopEditingState.Classify(false,true,"Edit",true,false,false)==PropertiesInteraction.Unknown,"Failed native state lookup never guesses idle");
         Check(PhotoshopEditingState.Classify(true,false,"Edit",true,true,false)==PropertiesInteraction.Idle,"Foreign application editor is not misclassified as Photoshop editing");
+        Check(!PhotoshopEditingState.AllowsCrop(PropertiesInteraction.Editing,true),"Even a focused taskbar cannot override a held stroke or menu");
+        Check(!PhotoshopEditingState.AllowsCrop(PropertiesInteraction.Unknown,false),"Unknown focus blocks confirmation");
+        Check(PhotoshopEditingState.AllowsCrop(PropertiesInteraction.Unknown,true),"Embedded WebView can request its own crop");
         Check(PropertiesReadPolicy.PassiveContext(false,false),"Cached legacy timer context is treated as passive");
         Check(PropertiesReadPolicy.PassiveContext(true,true),"Native timer remains passive");
         Check(!PropertiesReadPolicy.PassiveContext(true,false),"Explicit native selection still forces current target validation");

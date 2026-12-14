@@ -5,6 +5,10 @@ class TaskbarRestTimingTests {
     static int passed;
     static void Check(bool value,string name){if(!value)throw new Exception(name);passed++;Console.WriteLine("PASS "+name);}
     static void Main(){
+        Check(TaskbarRestPolicy.StartCompact(true,false,false),"auto-rest starts directly in capsule");
+        Check(!TaskbarRestPolicy.StartCompact(false,false,false),"manual opt-out stays expanded");
+        Check(!TaskbarRestPolicy.StartCompact(true,true,false),"pinned composer stays expanded");
+        Check(!TaskbarRestPolicy.StartCompact(true,false,true),"restored settings stay visible");
         double clock=0;var policy=new TaskbarRestPolicy(()=>clock);
         Check(!policy.Observe(false),"leaving starts a fresh idle dwell");
         clock=499;Check(!policy.Observe(false),"idle delay does not begin early");

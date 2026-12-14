@@ -13,6 +13,12 @@ class CaptureWaiterTests {
         attempts=0;int commits=0;
         result=await CaptureWaiter.Capture(()=>{if(++attempts<4)throw new PhotoshopBusyException(null);return "new crop canvas";},()=>CaptureAccess.Ready,text=>{},CancellationToken.None,1,()=>{commits++;return true;});
         Check(result=="new crop canvas" && commits==1 && attempts==4,"successful crop confirmation is dispatched once; capture waits for committed geometry");
+        attempts=0;commits=0;int frames=0;
+        result=await CaptureWaiter.Capture(()=>{attempts++;Check(frames>=4,"read only after native preview exits");return "new";},()=>CaptureAccess.Ready,text=>frames++,CancellationToken.None,1,()=>{commits++;return true;},()=>frames<4);
+        Check(commits==1 && attempts==1,"preflight commits once before any capture, even on slow previews");
+        attempts=commits=frames=0;
+        result=await CaptureWaiter.Capture(()=>{attempts++;return "new";},()=>frames<2?CaptureAccess.InputHeld:CaptureAccess.Ready,text=>frames++,CancellationToken.None,1,()=>{Check(frames>=2,"never dispatch while dragging");commits++;return true;},()=>frames<3);
+        Check(attempts==1 && commits==1,"resume on release");
         attempts=0;commits=0;CaptureAccess afterBusy=CaptureAccess.Ready;
         result=await CaptureWaiter.Capture(()=>{if(++attempts==1){afterBusy=CaptureAccess.Dialog;throw new PhotoshopBusyException(null);}return "safe canvas";},()=>afterBusy,text=>afterBusy=CaptureAccess.Ready,CancellationToken.None,1,()=>{commits++;return true;});
         Check(commits==0 && result=="safe canvas","a dialog appearing after the busy call prevents crop confirmation");

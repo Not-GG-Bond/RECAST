@@ -12,7 +12,7 @@ f.AUDIT=r'''
           window.panelTest={selections:[],requests:[]};
           window.require=name=>{
             if(name==='photoshop')return {action:{addNotificationListener(){}}};
-            if(name==='uxp')return {entrypoints:{setup:x=>panelTest.panel=x.panels['ai-fill-properties']}};
+            if(name==='uxp')return {entrypoints:{setup:x=>panelTest.panel=x.panels['recast-properties']}};
             if(name==='./controller.js')return class {constructor(deps){panelTest.render=deps.render;}refresh(){}invalidate(){}select(id){panelTest.selections.push(id);}};
             throw Error('Unexpected module '+name);
           };
@@ -28,7 +28,7 @@ f.AUDIT=r'''
           await Until("document.getElementById('selected-image').naturalWidth===720");
           await Assert("!document.getElementById('variant-1').hidden && document.getElementById('variant-2').hidden && getComputedStyle(document.getElementById('selected-image')).objectFit==='contain'","Actual CCX single result uses the full uncropped preview");await Capture("properties-single-"+selectedTheme);
           await Eval("panelTest.view={...panelTest.view,total:4,items:[1,2,3,4].map(n=>({id:'result-'+n,number:n,label:'方案 '+n,selected:n===1,thumbnail:panelTest.image}))};panelTest.render(panelTest.view)");
-          await Assert("(()=>{const a=document.getElementById('variant-1').getBoundingClientRect(),b=document.getElementById('variant-2').getBoundingClientRect(),c=document.getElementById('variant-3').getBoundingClientRect();return Math.abs(a.top-b.top)<2&&c.top>=a.bottom})()","Actual CCX keeps the two by two candidate layout");await Capture("properties-multi-"+selectedTheme);
+          await Assert("(()=>{const a=document.getElementById('variant-1').getBoundingClientRect(),b=document.getElementById('variant-2').getBoundingClientRect(),c=document.getElementById('variant-3').getBoundingClientRect();return Math.abs(a.top-b.top)<2&&Math.abs(c.top-a.top)<2 && c.left>=b.right})()","Actual CCX keeps a single horizontal candidate strip");await Capture("properties-multi-"+selectedTheme);
           await Eval("document.getElementById('preview-open').dispatchEvent(new MouseEvent('dblclick',{bubbles:true}))");
           await Until("!document.getElementById('full-image').hidden && document.getElementById('full-image').naturalWidth===720");
           await Assert("!document.getElementById('full-preview').hidden && document.getElementById('preview-dimensions').textContent==='720 × 480'","Actual CCX full preview opens through the production request path");await Capture("properties-full-"+selectedTheme);
@@ -43,5 +43,5 @@ f.AUDIT=r'''
 ''' + c.packaged.window_drag.GESTURE
 if __name__=='__main__':
     app=Path(sys.argv[1]).resolve()
-    with zipfile.ZipFile(app/'AI-Fill-Properties.ccx') as z:z.extractall(app/'web/properties')
+    with zipfile.ZipFile(app/'RECAST-Properties.ccx') as z:z.extractall(app/'web/properties')
     f.run('packaged-properties',app,c.bridge)

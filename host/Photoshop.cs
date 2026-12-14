@@ -17,6 +17,7 @@ public static class Photoshop {
     [DllImport("user32.dll")]static extern bool SetForegroundWindow(IntPtr window);
     static string Quote(string value) { return Json.Encode(value).Replace("\u2028","\\u2028").Replace("\u2029","\\u2029"); }
     internal static bool IsRejectedCall(COMException error) {
+        if(error==null)return false;
         uint code=unchecked((uint)error.ErrorCode);
         return code==0x80010001 || code==0x8001010A;
     }
@@ -52,6 +53,8 @@ public static class Photoshop {
             } finally { if(app!=null && Marshal.IsComObject(app))Marshal.ReleaseComObject(app); }
         }
     }
+    // A modal rejection must not allocate a screen shield on every retry.
+    internal static void ProbeCropAccess(){Run("return app.documents.length;");}
     static object Run(string body) {return Execute(body,false);}
     public static int PropertiesPanelCommand(){
         return Convert.ToInt32(Run(@"var s=stringIDToTypeID,r=new ActionReference();r.putProperty(s('property'),s('menuBarInfo'));r.putEnumerated(s('application'),s('ordinal'),s('targetEnum'));var root=executeActionGet(r).getObjectValue(s('menuBarInfo'));

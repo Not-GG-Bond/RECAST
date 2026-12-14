@@ -8,15 +8,32 @@ namespace PSAICanvas {
 internal static class CropCommit {
     [DllImport("user32.dll")]static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")]static extern bool PostMessage(IntPtr window,uint message,IntPtr key,IntPtr flags);
+    // The dirty star and the space before it are both optional. Require the
+    // full native preview token, a zoom percent and the original document.
     internal static bool IsPreview(string title,string document) {
-        if(string.IsNullOrEmpty(document) || !title.StartsWith(document+" @ ",StringComparison.Ordinal))return false;
-        return Regex.IsMatch(title.Substring(document.Length),@"^ @ [^()]+\((裁剪预览|Crop Preview), [^()]+\) \*?$",RegexOptions.IgnoreCase);
+        if(string.IsNullOrEmpty(title) || string.IsNullOrEmpty(document) || !title.StartsWith(document+" @ ",StringComparison.Ordinal))return false;
+        return Regex.IsMatch(title.Substring(document.Length),@"^ @ \s*\d+(?:[.,]\d+)?\s*%\s*[(（]\s*(?:裁剪预览|裁切预览|裁剪預覽|裁切預覽|Crop\s+Preview)\s*[,，]\s*[^()（）\r\n]+[)）]\s*\*?\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
     }
     internal static bool TryCommit(IntPtr main,string document,Func<bool> allowed) {
-        if(main==IntPtr.Zero || !IsWindowEnabled(main) || !allowed() || !IsPreview(PhotoshopWindow.Title(main),document))return false;
-        // Recheck at dispatch; a user switching document, opening a dialog or
-        // holding a key/mouse button must leave the request waiting.
-        if(!allowed() || !IsWindowEnabled(main) || !IsPreview(PhotoshopWindow.Title(main),document))return false;
+        return Dispatch(main,document,allowed,null);
+    }
+    // Some native crop sessions keep the original layer caption. A rejected
+    // COM read alone never qualifies: require a recent explicit crop command
+    // and a previously observed crop tool in the very same document window.
+    internal static bool CanUseToolProof(bool explicitCrop,bool rejected,bool sameWindow,string flags,string observed,string current,long ageMs){
+        return explicitCrop && rejected && sameWindow && (flags=="01" || flags=="11") &&
+            !String.IsNullOrEmpty(observed) && observed==current && ageMs>=0 && ageMs<=60000;
+    }
+    internal static bool CanDispatch(bool explicitCrop,bool originalWindow,bool safeFocus,bool stillCurrent,long elapsedMs){
+        return explicitCrop && originalWindow && safeFocus && stillCurrent && elapsedMs>=0 && elapsedMs<3000;
+    }
+    internal static bool Dispatch(IntPtr main,string document,Func<bool> allowed,string verifiedCaption){
+        if(main==IntPtr.Zero || String.IsNullOrEmpty(document))return false;
+        for(int i=0;i<2;i++){
+            if(!IsWindowEnabled(main) || !allowed())return false;
+            string title=PhotoshopWindow.Title(main);
+            if(!IsPreview(title,document) && (verifiedCaption==null || title!=verifiedCaption || !title.StartsWith(document+" @ ",StringComparison.Ordinal)))return false;
+        }
         if(!PostMessage(main,0x100,new IntPtr(13),new IntPtr(0x001C0001)))return false;
         PostMessage(main,0x101,new IntPtr(13),new IntPtr(unchecked((int)0xC01C0001)));
         return true;

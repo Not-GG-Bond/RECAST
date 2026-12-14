@@ -69,7 +69,10 @@ public static class LayerProperties {
             return (object)item;
         }).ToArray();
         string failure=siblings.Select(r=>Json.Str(r.Meta,"batchFailure")).FirstOrDefault(s=>s.Length>0)??"";
-        return new{matched=true,batchId=batch,context=context,layerName=Json.Str(context,"layerName"),instruction=siblings.OrderBy(VariantGallery.Number).Select(r=>r.Instruction).FirstOrDefault(t=>!string.IsNullOrWhiteSpace(t))??"",hasFullOutpaint=Json.Bool(bound.Meta,"hasFullOutpaint"),unprotected=Comp(bound.Meta,"fullCompId")>=0 && Comp(bound.Meta,"fullCompId")==Comp(context,"compID"),items=items,total=bound.Meta.ContainsKey("variantCount")?Convert.ToInt32(bound.Meta["variantCount"]):siblings.Length,canSelect=canSelect,hint=failure.Length>0?"部分方案失败；"+failure:""};
+        string requested=Json.Str(bound.Meta,"requestedModel");var preset=ModelCatalog.Find(requested);
+        return new{matched=true,batchId=batch,context=context,layerName=Json.Str(context,"layerName"),
+            requestedModel=preset==null?requested:preset.label,requestedResolution=Json.Str(bound.Meta,"requestedResolution"),
+            instruction=siblings.OrderBy(VariantGallery.Number).Select(r=>r.Instruction).FirstOrDefault(t=>!string.IsNullOrWhiteSpace(t))??"",hasFullOutpaint=Json.Bool(bound.Meta,"hasFullOutpaint"),unprotected=Comp(bound.Meta,"fullCompId")>=0 && Comp(bound.Meta,"fullCompId")==Comp(context,"compID"),items=items,total=bound.Meta.ContainsKey("variantCount")?Convert.ToInt32(bound.Meta["variantCount"]):siblings.Length,canSelect=canSelect,hint=failure.Length>0?"部分方案失败；"+failure:""};
     }
 }
 }

@@ -143,16 +143,31 @@ async function request(path, data) {
   if (!response.ok) throw new Error('本机面板连接失败（' + response.status + '）');
   const result = await response.json(); if (!result.ok) throw new Error(result.error || '切换未完成'); return result.value;
 }
-let promptGroup='';
+let promptGroup=null;
 function updateGroup(view,selected){
   const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect');
-  if(!button||!body||!field||!copy||!protect)return;
-  function toggle(open){body.hidden=!open;button.textContent='本组提示词 '+(open?'⌃':'⌄');button.setAttribute('aria-expanded',String(open));}
-  if(promptGroup!==view.batchId || !view.matched){promptGroup=view.batchId;toggle(false);copy.textContent='复制';}
-  field.value=view.instruction||'本组未记录提示词';copy.disabled=!view.instruction;
+  const fallback=$('copy-fallback'),group=view.matched?(view.batchId||view.layerName||''):null;
+  const prompt=view.instruction||'';
+  function toggle(open){
+    body.hidden=!open;copy.hidden=!open||!prompt;
+    text($('group-arrow'),open?'⌃':'⌄');attribute(button,'aria-expanded',open);
+    button.className=open?'expanded':'';
+    fallback.hidden=true;fallback.value='';field.hidden=false;text(copy,'复制');
+  }
+  if(promptGroup!==group){promptGroup=group;toggle(false);}
+  text(field,prompt||'未记录');copy.hidden=body.hidden||!prompt;copy.disabled=!prompt;
   button.onclick=()=>toggle(body.hidden);
-  copy.onclick=async()=>{if(copy.disabled)return;try{await navigator.clipboard.writeText(view.instruction);copy.textContent='已复制';}
-    catch(e){field.focus();if(field.select)field.select();copy.textContent='请按 Ctrl+C';}};
+  copy.onclick=async()=>{
+    if(copy.disabled||copy.hidden)return;
+    try{
+      await navigator.clipboard.writeText(prompt);
+      if(promptGroup===group&&!body.hidden)text(copy,'已复制');
+    }catch(e){
+      if(promptGroup!==group||body.hidden)return;
+      field.hidden=true;fallback.value=prompt;fallback.hidden=false;fallback.focus();
+      if(fallback.select)fallback.select();text(copy,'请按 Ctrl+C');
+    }
+  };
   protect.hidden=!view.hasFullOutpaint;protect.disabled=!view.canSelect||view.selecting||!selected;
   protect.textContent='原图保护　'+(view.unprotected?'关':'开');protect.setAttribute('aria-pressed',String(!view.unprotected));
   protect.onclick=()=>{if(selected && !protect.disabled)controller.select(selected.id,!view.unprotected);};
@@ -167,7 +182,7 @@ function render(view) {
   if (view.uiAppearance || view.uiTheme) applyAppearance(view.uiAppearance, view.uiTheme);
   lastView = view;
   const selected = view.matched && view.items.find(item => item.selected);
-  updateGroup(view,selected);
+
   if (view.matched) {
     const batch = view.batchId || JSON.stringify(view.context || [view.layerName]);
     const selection = selected ? selected.id : '';
@@ -178,10 +193,13 @@ function render(view) {
   const key = JSON.stringify([view, candidatePage]);
   if (key === renderKey) return;
   renderKey = key;
+  updateGroup(view,selected);
   $('empty').hidden = !!view.matched; $('properties').hidden = !view.matched;
   if (!view.matched) { if (previewId) closePreview(false); previewId = ''; text($('empty-label'), view.hint + (view.error ? '\n' + view.error : '')); $('retry').hidden = !view.disconnected; return; }
-  text($('layer-name'), view.layerName || 'RECAST 生成图层');
-  text($('count'), (selected ? selected.number : '—') + '/' + view.total);
+  const meta=[view.requestedModel,view.requestedResolution].filter(Boolean).join('  ·  ');
+  text($('result-meta'),meta);$('result-meta').hidden=!meta;attribute($('result-meta'),'title',meta);
+  attribute($('preview-open'),'title',(view.layerName||'生成方案')+' · 双击放大');
+  text($('count'), (selected ? selected.number : '—') + ' / ' + view.total);
   const pages = Math.max(1, Math.ceil(view.total / 4));
   $('variant-pages').hidden = pages <= 1;
   text($('variants-page-label'), (candidatePage + 1) + ' / ' + pages);
@@ -197,8 +215,9 @@ function render(view) {
   previewImage.hidden = !preview || !preview.thumbnail;
   if (preview) {
     attribute(previewImage, 'src', preview.thumbnail); attribute(previewImage, 'alt', (preview.label || '方案 ' + preview.number) + ' · 完整预览');
-    text($('selected-label'), preview.label || '方案 ' + preview.number);
+    text($('selected-label'), preview.thumbnail ? (preview.label || '方案 ' + preview.number) : '暂无预览');
   } else { previewImage.removeAttribute('src'); text($('selected-label'), '方案生成后将在这里显示'); }
+  $('selected-label').hidden=!previewImage.hidden;
   // Four persistent plain containers avoid UXP's native TIconButton subtree
   // lifetime while images arrive. Never destroy/recreate nodes during paint.
   for (let index = 0; index < cards.length; index++) {
@@ -211,13 +230,17 @@ function render(view) {
     const title = item.label || '方案 ' + item.number;
     text(entry.number, item.number); attribute(entry.image, 'alt', title);
     attribute(entry.node, 'aria-label', title); attribute(entry.node, 'aria-pressed', !!item.selected); attribute(entry.node, 'aria-disabled', entry.disabled); attribute(entry.node, 'tabindex', entry.disabled ? -1 : 0);
-    if (entry.image.getAttribute('src') !== item.thumbnail) entry.image.setAttribute('src', item.thumbnail);
-    text(entry.label, item.label); entry.label.hidden = !item.label; entry.mark.hidden = !item.selected; entry.pending.hidden = !item.pending;
+    entry.image.hidden=!item.thumbnail;
+    if(item.thumbnail)attribute(entry.image,'src',item.thumbnail);else entry.image.removeAttribute('src');
+    attribute(entry.node,'title',title);
+    text(entry.pending,item.unavailable?'缺图':item.pending?'等待':!item.thumbnail?'无预览':'');
+    text(entry.label, item.label); entry.label.hidden = !item.label; entry.mark.hidden = !item.selected; entry.pending.hidden = !item.pending && !item.unavailable && !!item.thumbnail;
   }
   text($('status'), view.error || view.hint || (view.selecting ? '正在切换…' : !view.canSelect ? '正在载入，稍后可选择' : view.items.length < view.total ? '方案逐张到达，已完成的方案可先选' : ''));
+  $('status').hidden=!$('status').textContent;
 }
 const controller = new ControllerType({ context, request, render });
-if (photoshop && photoshop.imaging) require('./canvas-material.js')(photoshop);
+// Solid surfaces do not need any background canvas reads or modal pixel leases.
 function changed() { if (!visible) return; controller.invalidate(); if (changeTimer) clearTimeout(changeTimer); if (visible) changeTimer = setTimeout(() => { changeTimer = null; if (visible) controller.refresh(); }, 200); }
 const panelLifecycle = {
   show() { if (!visible) { hostAttempted = false; nativeReadAt = 0; } visible = true; renderKey = ''; setupCards(); syncAppearance(); if (!nativePlatform) controller.refresh(); if (!timer) timer = setInterval(() => { if (visible) syncAppearance(); }, 1200); },

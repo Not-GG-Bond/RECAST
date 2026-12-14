@@ -8,6 +8,7 @@
     chat:'M5.4 3.4h9.2a2.6 2.6 0 0 1 2.6 2.6v6.1a2.6 2.6 0 0 1-2.6 2.6H8.2l-3.9 2.5.7-2.5a2.6 2.6 0 0 1-2.2-2.6V6a2.6 2.6 0 0 1 2.6-2.6ZM6.6 7.3h6.8m-6.8 3.4h4.5',
     layers:'m3 6.4 6.2-3.1a1.8 1.8 0 0 1 1.6 0L17 6.4l-6.2 3.1a1.8 1.8 0 0 1-1.6 0L3 6.4Zm0 4.1 6.2 3.1a1.8 1.8 0 0 0 1.6 0l6.2-3.1m-14 4.1 6.2 3.1a1.8 1.8 0 0 0 1.6 0l6.2-3.1',
     spark:'m10 2.5 1.9 5.6 5.6 1.9-5.6 1.9-1.9 5.6-1.9-5.6L2.5 10l5.6-1.9L10 2.5Z',
+    clearPrompt:'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0M7.5 7.5l5 5M12.5 7.5l-5 5',
     clear:'M3 5.5h14m-10 0v-3h6v3m-8.5 0 1 12h9l1-12M8 8.5v5.5m4-5.5v5.5',
     expand:'M12 3h5v5m0-5-5.5 5.5M8 17H3v-5m0 5 5.5-5.5',
     outpaint:'M6.8 2.8H4.4a1.6 1.6 0 0 0-1.6 1.6v2.4m10.4-4.0h2.4a1.6 1.6 0 0 1 1.6 1.6v2.4M2.8 13.2v2.4a1.6 1.6 0 0 0 1.6 1.6h2.4m10.4-4v2.4a1.6 1.6 0 0 1-1.6 1.6h-2.4M6 12.8l3-3.5 2.5 2.8 1.5-1.5 1.3 2.2',
@@ -28,14 +29,14 @@
   };
   function icon(el,name,label=false){
     if(!el||!paths[name])return;
-    const stroke=({send:2.1,plus:1.9,spark:1.65,grip:2.3,close:1.9}[name]||1.75);
+    const stroke=({clearPrompt:1.4,expand:1.4,settings:1.4,send:2.1,plus:1.9,spark:1.65,grip:2.3,close:1.9}[name]||1.75);
     const svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="none" stroke="black" stroke-width="'+stroke+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[name]+'"/></svg>';
     el.style.setProperty('--symbol','url("data:image/svg+xml,'+encodeURIComponent(svg)+'")');
     el.dataset.symbol=name;el.classList.toggle('symbol-only',!label);el.classList.toggle('symbol-label',label);
     el.style.setProperty('--glyph-size',({chat:'21px',layers:'21px',outpaint:'21px',image:'21px',spark:'21px',plus:'20px',copy:'19px',clear:'18px',expand:'18px',close:'17px',send:'21px',settings:'19px',pin:'20px',grip:'15px'}[name]||'20px'));
     if(!el.getAttribute('aria-label'))el.setAttribute('aria-label',el.title||el.textContent.trim());
   }
-  const ids={'count-more':'plus','count-less':'minus','history-trash':'clear','conversation-undo-close':'close','stainless-remove':'close','canvas-copy':'copy',pin:'pin','draft-clear':'clear','editor-expand':'expand','generate':'send',cancel:'stop','chat-open':'chat','properties-open':'sidebar','skills-open':'spark','references-open':'image','settings-open':'settings','reference-add':'plus','reference-canvas':'image',grip:'grip','resting-chat':'outpaint','resting-expand':'copy','hide':'close','settings-close':'close','sidebar-toggle':'sidebar','sidebar-close':'sidebar','new':'new','new-inline':'new',attach:'plus','capture-current':'image','copy-current':'copy',send:'send',stop:'stop','skill-clear':'close','connection-toggle':'connection','designflow-toggle':'layers'};
+  const ids={'count-more':'plus','count-less':'minus','history-trash':'clear','conversation-undo-close':'close','stainless-remove':'close','canvas-copy':'copy',pin:'pin','draft-clear':'clearPrompt','editor-expand':'expand','generate':'send',cancel:'stop','chat-open':'chat','skills-open':'spark','references-open':'image','settings-open':'settings','reference-add':'plus','reference-canvas':'image',grip:'grip','resting-chat':'outpaint','resting-expand':'copy','hide':'close','settings-close':'close','sidebar-toggle':'sidebar','sidebar-close':'sidebar','new':'new','new-inline':'new',attach:'plus','capture-current':'image','copy-current':'copy',send:'send',stop:'stop','skill-clear':'close','connection-toggle':'connection','designflow-toggle':'layers'};
   for(const [id,name] of Object.entries(ids))icon($(id),name,['designflow-toggle','history-trash'].includes(id));
   if($('settings-open')){$('settings-open').title='设置';$('settings-open').setAttribute('aria-label','设置');}
   icon($('composer-outpaint'),'outpaint');

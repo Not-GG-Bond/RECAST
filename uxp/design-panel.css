@@ -1,6 +1,6 @@
 /* RECAST result panel — same solid, restrained system as the main workspace. */
-html.ios,body.ios{height:100%;background:#17191d;color:#f5f6f8}
-body.ios{box-sizing:border-box;padding:18px 16px;font-family:'Segoe UI Variable Text','Segoe UI','Microsoft YaHei UI',sans-serif;font-size:12px;line-height:1.5}
+html.ios,body.ios{height:100%;background:#242426;color:#f5f6f8}
+body.ios{box-sizing:border-box;padding:14px 18px;overflow:auto;font-family:'Segoe UI Variable Text','Segoe UI','Microsoft YaHei UI',sans-serif;font-size:12px;line-height:1.5}
 body.ios *{box-sizing:border-box}
 body.ios #empty{padding:42px 14px}
 body.ios .empty-spark{display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin:0 auto 16px;padding:0;border:1px solid #ffffff18;border-radius:15px;background:#202329;color:#5ba8ff;font-size:23px}
@@ -11,31 +11,7 @@ body.ios #empty p,body.ios #status{color:#a8afba;font-size:12px;line-height:1.65
 body.ios .panel-action{padding:8px 13px;border:1px solid #ffffff18;border-radius:10px;background:#202329;color:#e9edf4;cursor:pointer}
 body.ios .panel-action:hover,body.ios .panel-action:focus{border-color:#5ba8ff;background:#252b34}
 body.ios .panel-action:active{background:#1b2837}
-body.ios .layer-heading{margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid #ffffff18}
-body.ios .spark{display:flex;align-items:center;justify-content:center;width:27px;height:27px;margin-right:9px;border:0;border-radius:9px;background:#1c3857;color:#79baff;font-size:16px}
-body.ios #layer-name,body.ios .variation-heading{color:#f5f6f8;font-size:13px;font-weight:600}
-body.ios .prompt-heading{margin:0 0 7px;color:#a8afba;font-size:11px;font-weight:600}
-body.ios #instruction{min-height:68px;padding:11px 12px;border:1px solid #ffffff18;border-radius:11px;background:#15171b;color:#e9edf4;line-height:1.65}
-body.ios .result-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;border:1px solid #ffffff18;border-radius:13px;background:#15171b;cursor:zoom-in}
-body.ios .result-preview img{width:100%;height:280px;object-fit:contain}
-body.ios .preview-caption{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:8px}
-body.ios #selected-label{margin:0;color:#d6dbe3;font-size:12px;text-align:left}
-body.ios .preview-hint,body.ios .preview-footer{color:#858c98;font-size:11px}
-body.ios .variation-heading{margin:18px 0 9px}
-body.ios #count{padding:3px 8px;border-radius:8px;background:#1c3857;color:#8bc2ff;font-size:10px}
-body.ios #variant-list{margin-left:-4px;margin-right:-4px}
-body.ios .variant-card{position:relative;flex:1 1 44%;min-width:70px;max-width:600px;height:102px;padding:5px;border:1px solid #ffffff18;border-radius:11px;background:#202329}
-body.ios .variant-card img{width:100%;height:88px;object-fit:contain;border-radius:7px}
-body.ios .variant-card:hover{border-color:#737e8d}
-body.ios .variant-card:active,body.ios .variant-card.selected{border:2px solid #5ba8ff;background:#1c3857}
-body.ios .variant-card:focus{outline:2px solid #5ba8ff;outline-offset:2px}
-body.ios .variant-card.disabled{opacity:.5}
-body.ios .variant-number,body.ios .variant-selected-mark{display:flex;align-items:center;justify-content:center;width:19px;min-width:19px;height:19px;border:1px solid #ffffff30;border-radius:7px;background:#202329;color:#f5f6f8;font-size:10px}
-body.ios .variant-number{left:6px;top:6px}
-body.ios .variant-selected-mark{right:6px;bottom:6px;border:0;border-radius:50%;background:#5ba8ff;color:#071a2b}
-body.ios .variant-label,body.ios .pending-label{padding:5px 22px 5px 6px;border-radius:0 0 9px 9px;background:#202329;color:#f5f6f8;font-size:10px}
-body.ios #status{margin-top:9px}
-body.ios #full-preview{position:fixed;left:0;right:0;top:0;bottom:0;z-index:20;display:flex;flex-direction:column;padding:14px;background:#17191d;color:#f5f6f8}
+body.ios #full-preview{position:fixed;left:0;right:0;top:0;bottom:0;z-index:20;display:flex;flex-direction:column;padding:14px;background:#242426;color:#f5f6f8}
 body.ios.theme-light #full-preview{background:#f4f5f7;color:#171a20}
 body.ios .preview-toolbar{display:flex;align-items:center;justify-content:space-between;min-height:38px;margin-bottom:10px;font-size:13px;font-weight:650}
 body.ios .preview-stage{display:flex;flex:1;min-height:0;align-items:center;justify-content:center;padding:10px;border:1px solid #ffffff18;border-radius:13px;background:#15171b}
@@ -59,7 +35,34 @@ body.ios.theme-light img.symbol-dark{display:none}
 body.ios.theme-light img.symbol-light{display:block}
 body.ios :is(button,[tabindex]):focus-visible{outline:2px solid #5ba8ff;outline-offset:2px}
 
-#group-toggle,#outpaint-protect,#group-copy{font-size:13px;min-height:30px;border-radius:8px;text-align:left;background:transparent;color:inherit}
-#group-body[hidden],#outpaint-protect[hidden]{display:none!important}
-#group-body #instruction{width:100%;height:84px;overflow:auto;font-size:13px;white-space:pre-wrap}
-#group-copy{color:#69afff}
+/* Adobe supplies the panel title. Keep the four thumbnails mounted. */
+#properties .variation-heading{margin:0 0 12px;font-size:15px;font-weight:600;line-height:24px}
+#properties #count{padding:0;background:transparent;font-size:14px;font-weight:400;color:#bcbcc6}
+#properties .result-preview{display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:9px;cursor:zoom-in;background:#1b1b1d;height:182px}
+#properties #selected-image{width:100%;height:100%;object-fit:contain;border-radius:9px}
+#properties .result-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0}
+#properties #variant-list{display:flex;flex-wrap:nowrap;flex-shrink:0;align-items:center;margin:0 0 0 -2px}
+#properties .variant-card{flex:0 0 52px;width:52px;min-width:0;height:52px;margin:0 6px 0 0;padding:1px;border:2px solid transparent;background:transparent;border-radius:9px;overflow:hidden}
+#properties .variant-card img{width:100%;height:100%;border-radius:6px;object-fit:cover}
+#properties .variant-card:hover,#properties .variant-card:focus{border-color:#818187}
+#properties .variant-card.selected{border-color:#83c5ff}
+#properties .variant-number,#properties .variant-selected-mark,#properties .variant-label{display:none}
+#properties .pending-label{padding:4px 0;font-size:10px}
+#properties #result-meta{flex:0 1 auto;max-width:100%;margin-left:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;color:#bcbcc6}
+#properties .group-row{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #454549}
+#group-toggle,#group-copy,#properties #outpaint-protect{display:flex;align-items:center;min-height:40px;cursor:pointer;font-size:14px}
+#group-toggle{flex:1}
+#group-arrow{width:22px;font-size:17px;line-height:20px}
+#group-copy,#group-toggle.expanded,#group-toggle:hover,#properties #outpaint-protect{color:#82c3ff}
+#properties #outpaint-protect{padding:0;margin:0;border:0;background:transparent}
+#properties #instruction,#properties #copy-fallback{width:100%;min-height:0;max-height:220px;overflow:auto;padding:0;margin:0;border:0;background:transparent;color:inherit;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font-size:14px;line-height:25px}
+#properties #copy-fallback{height:92px}
+#properties [hidden]{display:none!important}
+#properties #status{margin:8px 0 0;font-size:12px}
+#properties .variant-pages{margin:0 0 10px}
+body.theme-light #properties #count,body.theme-light #properties #result-meta{color:#63636b}
+body.theme-light #properties .group-row{border-color:#d4d4da}
+body.theme-light #properties .result-preview{background:#e8e8eb}
+body.theme-light #properties .variant-card.selected{border-color:#0876e8}
+body.theme-light #group-copy,body.theme-light #group-toggle.expanded,body.theme-light #properties #outpaint-protect{color:#0765c2}
+@media(max-width:295px){body.ios{padding:10px 12px}#properties .variant-card{width:46px;flex-basis:46px;height:46px}#properties .result-preview{height:142px}}

@@ -8,6 +8,9 @@ namespace PSAICanvas {
         public const int PollIntervalMilliseconds = 50;
         public const int IdleDelayMilliseconds = 500;
 
+        public static bool StartCompact(bool enabled,bool pinned,bool settingsOpen){
+            return enabled && !pinned && !settingsOpen;
+        }
         readonly Func<double> milliseconds;
         double eligibleSince = -1;
         public TaskbarRestPolicy() : this(() => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency) { }

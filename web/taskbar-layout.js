@@ -52,7 +52,23 @@
   const leaveResult=resultButton('×',dismissResults);leaveResult.setAttribute('aria-label','返回任务栏');
   let displayed='',dismissed='',guarded=false,version=0,selecting=false;
   function dismissResults(){if(displayed==='blocked'){blocked='';onFix=null;fix.hidden=true;directory.hidden=false;document.dispatchEvent(new Event('recast-safety'));}dismissed=displayed;displayed='';version++;resultBar.hidden=true;thumbs.replaceChildren();controls.classList.remove('show-results');}
-  function noteResult(text){resultNote.title=resultNote.textContent=text;}
+  // Only a current batch gives the existing result caption an action.
+  const properties=node('button','result-link',resultNote);
+  properties.id='properties-open';properties.type='button';properties.hidden=true;
+  const notice=node('span','',resultNote);
+  const propertiesCommand='properties-docked-open';
+  properties.onclick=()=>{if(properties.disabled||properties.hidden)return;properties.disabled=true;resizeCommand(propertiesCommand);};
+  window.chrome?.webview?.addEventListener('message',({data})=>{
+    if(data.id!==`layout-${propertiesCommand}`)return;
+    properties.disabled=false;
+    if(!data.ok)$('status').textContent=data.error||'属性面板暂时无法打开';
+  });
+  function noteResult(text,openable=false){
+    resultNote.title=openable?'打开 RECAST 属性 · '+text:text;
+    properties.hidden=!openable;notice.hidden=openable;
+    properties.textContent=openable?text:'';notice.textContent=openable?'':text;
+    properties.setAttribute('aria-label',resultNote.title);
+  }
   let hasDocument=null,blocked='',onFix=null;
   const fix=resultButton('',()=>onFix?.());fix.hidden=true;fix.id='task-fix';
   function clearBlock(){blocked='';onFix=null;fix.hidden=true;directory.hidden=false;if(displayed==='blocked')dismissResults();}
@@ -93,7 +109,7 @@
   function paintBatch(view,data){
     thumbs.replaceChildren();const selected=view.items.find(i=>i.selected&&!i.pending&&!i.unavailable);
     const missing=Math.max(0,data.batchTotal-view.items.length);
-    noteResult(missing?`已生成 ${view.items.length} 张，${missing} 张未完成`:`方案 ${selected?.number||'–'} / ${data.batchTotal}`);
+    noteResult(missing?`已生成 ${view.items.length} / ${data.batchTotal}`:`方案 ${selected?.number||'–'} / ${data.batchTotal}`,!!selected);
     useResult.disabled=!selected;useResult.textContent='用这张';
     for(let n=1;n<=Math.min(16,data.batchTotal);n++){
       const item=view.items.find(i=>i.number===n),b=node('button','',thumbs);b.type='button';
@@ -144,11 +160,6 @@
   const selectionBadge=node('span','composer-selection',editor);selectionBadge.hidden=true;selectionBadge.textContent='选区';selectionBadge.title='只修改当前 Photoshop 选区';
   let cropTool=false;
   const sendTools = node('div', 'composer-send-tools', editor);
-  const properties = node('button', 'icon', controls);properties.id='properties-open';properties.type='button';properties.title='打开 RECAST 属性 · 预览与切换生成方案';properties.setAttribute('aria-label','RECAST 属性');
-  properties.innerHTML='<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M15 3v18M6 8h6M6 12h6M6 16h3"/></svg>';
-  const propertiesCommand = 'properties-docked-open';
-  properties.onclick=()=>{if(properties.disabled)return;properties.disabled=true;resizeCommand(propertiesCommand);};
-  if(window.chrome?.webview)chrome.webview.addEventListener('message',({data})=>{if(data.id===`layout-${propertiesCommand}`){properties.disabled=false;if(!data.ok)$('status').textContent=data.error||'属性面板暂时无法打开';}});
   const modelGroup = node('div', 'composer-model-group'), model = node('div', 'composer-model', modelGroup);
   const preference = node('span', 'composer-preference');
   const statusRow = document.querySelector('.status-row');
@@ -284,7 +295,7 @@
   studioButton.title='智能编辑 · 本地选取或云端分层';
   studioButton.setAttribute('aria-label','打开智能编辑');
   taskTools.setAttribute('role','group');taskTools.setAttribute('aria-label','编辑工具');
-  for(const [button,label] of [[studioButton,'智能编辑'],[$('skills-open'),'技能'],[$('chat-open'),'创作'],[properties,'方案'],[outpaint,'扩图']]){
+  for(const [button,label] of [[studioButton,'智能编辑'],[$('skills-open'),'技能'],[$('chat-open'),'创作'],[outpaint,'扩图']]){
     button.dataset.caption=label;
     if(!button.title) button.title=label;
   }
@@ -555,8 +566,6 @@
   const list=node('div','composer-flyout',document.body);list.id='queue-list';list.hidden=true;
   bindMenu(queue,list);
   new MutationObserver(()=>{if(!list.childElementCount&&flyout?.menu===list)closeMenu();}).observe(list,{childList:true});
-  properties.hidden=true;
-  window.chrome?.webview?.addEventListener('message',({data})=>{if(Number.isInteger(data.saved))properties.hidden=!data.saved;});
   document.addEventListener('pointerdown',e=>{if(flyout&&!flyout.menu.contains(e.target)&&!flyout.anchor.contains(e.target))closeMenu();},true);
   for(const name of ['taskbar-resting-change','taskbar-popover-open','taskbar-layout-change'])document.addEventListener(name,()=>closeMenu());
   window.addEventListener('resize',positionMenu);
@@ -568,13 +577,12 @@
       move('promptMode', promptModes);
       move('skills-open', controls);controls.append(studioButton,queue);
       move('chat-open', taskTools);taskTools.append(outpaint);
-      move('grip',topActions);actions.append(properties);
+      move('grip',topActions);
       for(const [id,label] of [['canvas-copy','复制当前画面'],['pin','固定位置'],['draft-clear','清空输入'],['settings-open','设置']]){
         move(id,actions);$(id).dataset.menuLabel=label;
       }
-      properties.dataset.menuLabel='生成方案';
-      
-      more.hidden=true;sendTools.append(properties,clear,expandEditor,$('settings-open'));
+
+      more.hidden=true;sendTools.append(clear,expandEditor,$('settings-open'));
       topActions.append($('pin'));
       move('hide', externalClose);
       topActions.append(utilities);statusRow.append(promptModes);

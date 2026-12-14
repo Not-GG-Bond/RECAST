@@ -123,7 +123,7 @@
 :root[data-ui=ios][data-theme] body.fill-taskbar .composer-top :is(.composer-task-tools,.composer-top-actions) {
   gap:3px;height:32px;margin:0;padding:0;border:0;background:none;box-shadow:none;
 }
-:root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top .composer-task-tools :is(#layer-studio-open,#skills-open,#chat-open,#properties-open,#composer-outpaint)[data-caption] {
+:root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top .composer-task-tools :is(#layer-studio-open,#skills-open,#chat-open,#composer-outpaint)[data-caption] {
   --glyph-size:18px!important;display:inline-flex;align-items:center;justify-content:center;
   width:auto;min-width:32px;height:31px;gap:6px;padding:0 10px;flex:0 0 auto;
   border:0;border-radius:9px;background:none;color:var(--ui-secondary);font-size:0;white-space:nowrap;
@@ -188,11 +188,11 @@
 :root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-controls :is(#generate,#cancel):hover:enabled {filter:brightness(1.08)}
 @media(max-width:900px) {
   :root[data-ui=ios][data-theme] body.fill-taskbar .composer-controls .composer-preference {display:none}
-  :root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top .composer-task-tools :is(#layer-studio-open,#skills-open,#chat-open,#properties-open,#composer-outpaint)[data-caption] {padding:0 6px;gap:4px}
+  :root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top .composer-task-tools :is(#layer-studio-open,#skills-open,#chat-open,#composer-outpaint)[data-caption] {padding:0 6px;gap:4px}
 }
 @media(max-width:740px) {
   :root[data-ui=ios][data-theme] body.fill-taskbar .composer-top button[data-caption]:not(#layer-studio-open)::after {display:none!important}
-  :root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top .composer-task-tools :is(#layer-studio-open,#skills-open,#chat-open,#properties-open,#composer-outpaint)[data-caption] {padding:0 4px}
+  :root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top .composer-task-tools :is(#layer-studio-open,#skills-open,#chat-open,#composer-outpaint)[data-caption] {padding:0 4px}
   :root[data-ui=ios][data-theme] body.fill-taskbar.taskbar-composer .taskbar.composer-layout .composer-controls :is(#generate,#cancel) {width:76px;flex-basis:76px}
   :root[data-ui=ios][data-theme] body.fill-taskbar.taskbar-composer .composer-layout .composer-controls {gap:6px}
   :root[data-ui=ios][data-theme] body.fill-taskbar .composer-controls .composer-model-group {max-width:46%}
@@ -210,7 +210,7 @@
 :root[data-ui=ios][data-theme] :is(.taskbar.composer-layout,#taskbar-rest-bar) {box-shadow:0 4px 18px #0003!important;}
 :root[data-ui=ios][data-theme] :is(.liquid-select-menu,#channel-model-menu,#composer-skills-panel,#skills-panel,#effort-panel,#reference-mentions,#taskbar-quantity-panel,#conversation-menu,.reference-preview,.path-dialog) {box-shadow:0 8px 24px #0004!important;}
 :root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-controls :is(#generate,#cancel) {box-shadow:none!important;}
-:root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top :is(#settings-open,#pin,#canvas-copy,#layer-studio-open,#skills-open,#chat-open,#properties-open,#composer-outpaint) {box-shadow:none!important;}
+:root[data-ui=ios][data-theme] body.fill-taskbar .composer-layout .composer-top :is(#settings-open,#pin,#canvas-copy,#layer-studio-open,#skills-open,#chat-open,#composer-outpaint) {box-shadow:none!important;}
 /* --------------------------------------------------------------------------
    RECAST DESIGN SYSTEM — cohesive 2026 pass
    Quiet, editorial hierarchy inspired by premium device software. Opaque surfaces;
@@ -594,8 +594,7 @@ body.fill-taskbar #settings .settings-provider-row:not([hidden]){grid-template-c
   & #cancel:not([hidden]){background:var(--wash)!important;color:var(--ink)!important}
   & #cancel:disabled::after{content:'停止中'!important}
   & #rest-continue{color:var(--link)!important;width:38px;font-size:13px}
-  & .rest-info{font-size:12px;white-space:nowrap;max-width:96px;overflow:hidden;text-overflow:ellipsis;color:var(--quiet);margin-right:4px}
-  & :is(#rest-done,#rest-continue,#rest-retry,.rest-info)[hidden],&[data-state=placed] #generate{display:none!important}
+  & :is(#rest-done,#rest-continue,#rest-retry)[hidden],&[data-state=placed] #generate{display:none!important}
   &[data-state=placed] .rest-summary{color:#30bb75!important}
   &[data-state=pending] .rest-summary{color:var(--ink)!important}
   &[data-confirm=true] #cancel{background:#b33239!important;color:white!important}
@@ -634,6 +633,8 @@ body.fill-taskbar #settings .settings-provider-row:not([hidden]){grid-template-c
  & .inline-results>button {flex:none;padding:0 8px;background:none;color:var(--link);font-size:13px;border:none;box-shadow:none;height:32px;border-radius:17px}
  & .inline-results>button:nth-of-type(2) {padding:0 17px;background:var(--key);color:white}
  & .inline-results>button:last-child {color:var(--quiet);font-size:18px}
+ & .inline-notice #properties-open.result-link {display:block;width:max-content;min-width:0;max-width:100%;text-align:left;border-radius:0;padding:0;height:32px;border:none;background:none;box-shadow:none;color:inherit;font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+ & .inline-notice #properties-open.result-link:hover:enabled {color:var(--link)}
  & .inline-notice {flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}
  & .inline-thumbs {display:flex;flex:none;max-width:38%;gap:5px;overflow:auto;scrollbar-width:none}
  & .inline-thumbs button {position:relative;width:38px;height:34px;flex:none;overflow:hidden;padding:0;border:2px solid transparent;border-radius:9px;background:var(--wash)}

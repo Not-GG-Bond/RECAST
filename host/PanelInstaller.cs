@@ -10,7 +10,7 @@ namespace PSAICanvas {
 public static class PanelInstaller {
     // The UXP component is versioned when its own files change. A host-only
     // feature must not reinstall an unchanged panel while the user is working.
-    public const string PanelVersion="1.1.0";
+    public const string PanelVersion="1.1.1";
     public static string FindInstaller() {
         foreach(string root in new[]{Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86)}) {
             string path=Path.Combine(root,"Adobe","Adobe Desktop Common","RemoteComponents","UPI","UnifiedPluginInstallerAgent","UnifiedPluginInstallerAgent.exe");
@@ -31,7 +31,7 @@ public static class PanelInstaller {
         if(!File.Exists(package))return "属性面板包缺失，请复制完整 RECAST 文件夹";
         string installer=FindInstaller();
         if(installer.Length==0)return "此电脑缺少 Adobe 插件安装服务；安装 Creative Cloud 后重新打开 RECAST";
-        using(var process=new Process {StartInfo=new ProcessStartInfo(installer,"/install \""+Path.GetFullPath(package)+"\"") {UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true}}) {
+        using(var process=new Process {StartInfo=new ProcessStartInfo(installer,"/install \""+Path.GetFullPath(package)+"\"") {WorkingDirectory=Path.GetDirectoryName(installer),UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true}}) {
             process.Start();
             var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
             var wait=Task.Run(()=>process.WaitForExit(60000));

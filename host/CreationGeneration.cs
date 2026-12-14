@@ -60,7 +60,11 @@ public sealed partial class FillBar {
                 string batchOutputDirectory=ResultStorage.Prepare(snapshot,folder);
                 var captureProcess=Process.GetProcessesByName("Photoshop").FirstOrDefault(p=>PhotoshopWindow.Find(p.Id,photoshop)!=IntPtr.Zero);
                 if(captureProcess==null)throw new Exception("请先打开 Photoshop 文档。");
-                string captureTitle=DocumentTitleKey(PhotoshopWindow.Title(PhotoshopWindow.Find(captureProcess.Id,photoshop)));
+                IntPtr captureWindow=PhotoshopWindow.Find(captureProcess.Id,photoshop);
+                string captureCaption=PhotoshopWindow.Title(captureWindow);
+                string captureTitle=DocumentTitleKey(captureCaption);
+                bool explicitCrop=expand && Json.Bool(data,"smartOutpaint") && frozenCapture==null && chatRequestId.Length==0 && workflowId.Length==0;
+                var captureStart=Stopwatch.StartNew();
                 var run=new RunState{client=Convert.ToInt32(Json.Str(data,"client","0")),parallel=parallel,source=CancellationTokenSource.CreateLinkedTokenSource(parentToken)};
                 var job=run.source;bool acquired=false;
                 flow.Value=run;runs.Add(run);
@@ -79,7 +83,37 @@ public sealed partial class FillBar {
                     // Accept pixels and the exact mask, then release only that
                     // selection before any network/channel initialization. Frozen
                     // creation references use their saved proof, never a new capture.
-                    var captured=frozenCapture??await CaptureWaiter.Capture(()=>FillCapture.CaptureForGeneration(FilePath("temp"),mode,instruction),()=>CaptureAccessNow(captureTitle),text=>Status(text,"canvas"),job.Token,900,()=>CropCommit.TryCommit(PhotoshopWindow.Find(captureProcess.Id,photoshop),captureTitle,()=>CaptureAccessNow(captureTitle)==CaptureAccess.Ready));
+                    bool cropSent=false,reportedBusy=false,rejected=false,interrupted=false;
+                    Func<CaptureAccess> access=()=>{
+                        var state=CaptureAccessNow(captureTitle);
+                        if(state!=CaptureAccess.Ready && state!=CaptureAccess.InputHeld)interrupted=true;
+                        return state;
+                    };
+                    Func<bool> preview=()=>PhotoshopWindow.IsMain(captureWindow,captureProcess.Id) && CropCommit.IsPreview(PhotoshopWindow.Title(captureWindow),captureTitle);
+                    Func<bool> commit=()=>{
+                        bool verified=CropCommit.CanUseToolProof(explicitCrop,rejected,canvasWindow==captureWindow,canvasFlags,canvasTitle,captureTitle,(long)(DateTime.UtcNow-canvasObservedAt).TotalMilliseconds)
+                            && captureStart.ElapsedMilliseconds<3000 && !reportedBusy;
+                        bool sent=CropCommit.Dispatch(captureWindow,captureTitle,()=>{
+                            IntPtr front=GetForegroundWindow();
+                            return !job.IsCancellationRequested && access()==CaptureAccess.Ready &&
+                                CropCommit.CanDispatch(explicitCrop,(front==captureWindow || front==Handle) && PhotoshopWindow.IsMain(captureWindow,captureProcess.Id),
+                                    PhotoshopEditingState.AllowsCrop(PhotoshopEditingState.Inspect((uint)captureProcess.Id),focusGuard.IsFocused),
+                                    !interrupted && !closing && !preparingUpdate,captureStart.ElapsedMilliseconds);
+                        },verified?captureCaption:null);
+                        if(sent || !reportedBusy)WindowStateLog("crop confirm: "+(sent?"queued":preview()?"guarded":"no matching preview"));
+                        reportedBusy=true;cropSent=sent;return sent;
+                    };
+                    var captured=frozenCapture??await CaptureWaiter.Capture(
+                        ()=>{
+                            rejected=false;
+                            if(explicitCrop){
+                                try{Photoshop.ProbeCropAccess();}
+                                catch(PhotoshopBusyException ex){rejected=Photoshop.IsRejectedCall(ex.InnerException as System.Runtime.InteropServices.COMException);throw;}
+                            }
+                            return FillCapture.CaptureForGeneration(FilePath("temp"),mode,instruction);
+                        },
+                        access,text=>Status(text,"canvas"),job.Token,900,explicitCrop?commit:null,preview);
+                    if(cropSent)WindowStateLog("crop confirm: canvas read");
                     var meta=(Dictionary<string,object>)captured["meta"];
                     if(frozenCapture==null)meta["photoshopSession"]=PhotoshopSession(captureProcess);
                     string selectionRelease=await FillCapture.CompleteSelectionRelease(meta,()=>captureProcess.HasExited?"":PhotoshopSession(captureProcess),job.Token);
