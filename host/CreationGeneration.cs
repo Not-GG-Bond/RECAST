@@ -66,7 +66,7 @@ public sealed partial class FillBar {
                 bool explicitCrop=expand && Json.Bool(data,"smartOutpaint") && frozenCapture==null && chatRequestId.Length==0 && workflowId.Length==0;
                 var captureStart=Stopwatch.StartNew();
                 var run=new RunState{client=Convert.ToInt32(Json.Str(data,"client","0")),parallel=parallel,source=CancellationTokenSource.CreateLinkedTokenSource(parentToken)};
-                var job=run.source;bool acquired=false;
+                var job=run.source;bool acquired=false;string displaySlot="";
                 flow.Value=run;runs.Add(run);
                 batchCurrent=0;batchTotal=maximumCount;batchSaved=0;currentBatchId="";batchFailure="";
                 generationProgress.Start(maximumCount);
@@ -120,6 +120,8 @@ public sealed partial class FillBar {
                     NormalizationLog("selection","release",new{state=selectionRelease,frozen=frozenCapture!=null});
                     if(selectionRelease=="busy" || selectionRelease=="failed")Status("画面与蒙版已保存；PS 暂未取消选区，继续使用本次快照生成","capture");
                     run.document=Json.Str(meta,"docName");
+                    if(CanReserveDisplay && parallel && !explicitCrop && ColorPreset.Selected(snapshot)=="none" && !job.IsCancellationRequested && access()==CaptureAccess.Ready)
+                        displaySlot=CreateDisplaySlot(meta);
                     if(parallel){recoveryDrafts[run.key]=new {receipt=run.key,document=run.document,prompt=instruction,model=Json.Str(snapshot,"imageModel"),count=count,created=DateTime.Now.ToString("s")};SaveRunDrafts();}
                     job.CancelAfter(Timeout.Infinite); // Queue time does not consume the generation deadline.
                     run.captured=true;run.waiting=slots.CurrentCount==0;
@@ -299,6 +301,7 @@ public sealed partial class FillBar {
                 }
                 catch(Exception ex){throw new Exception("已保存 "+batchSaved+"/"+batchTotal+" 张；"+ex.Message+(batchSaved>0?" 已保存方案仍保留。":""));
                 }finally{
+                    EndSlotJob(displaySlot);
                     jobClock.Stop();runs.Remove(run);lastRun=run;
                     if(!closing && recoveryDrafts.Remove(run.key))try{SaveRunDrafts();}catch(Exception){WindowStateLog("task receipt cleanup deferred");}
                     if(acquired)slots.Release();job.Dispose();Status();

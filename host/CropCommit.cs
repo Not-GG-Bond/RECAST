@@ -28,14 +28,18 @@ internal static class CropCommit {
         return explicitCrop && originalWindow && safeFocus && stillCurrent && elapsedMs>=0 && elapsedMs<3000;
     }
     internal static bool Dispatch(IntPtr main,string document,Func<bool> allowed,string verifiedCaption){
-        if(main==IntPtr.Zero || String.IsNullOrEmpty(document))return false;
+        return Finish(main,document,allowed,verifiedCaption,false);
+    }
+    internal static bool Finish(IntPtr main,string document,Func<bool> allowed,string verifiedCaption,bool cancel){
+        if(main==IntPtr.Zero || String.IsNullOrEmpty(document) || (cancel && verifiedCaption!=null))return false;
         for(int i=0;i<2;i++){
             if(!IsWindowEnabled(main) || !allowed())return false;
             string title=PhotoshopWindow.Title(main);
             if(!IsPreview(title,document) && (verifiedCaption==null || title!=verifiedCaption || !title.StartsWith(document+" @ ",StringComparison.Ordinal)))return false;
         }
-        if(!PostMessage(main,0x100,new IntPtr(13),new IntPtr(0x001C0001)))return false;
-        PostMessage(main,0x101,new IntPtr(13),new IntPtr(unchecked((int)0xC01C0001)));
+        var key=new IntPtr(cancel?27:13);int scan=cancel?0x00010001:0x001C0001;
+        if(!PostMessage(main,0x100,key,new IntPtr(scan)))return false;
+        PostMessage(main,0x101,key,new IntPtr(scan|unchecked((int)0xC0000000)));
         return true;
     }
 }

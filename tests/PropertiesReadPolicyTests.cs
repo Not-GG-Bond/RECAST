@@ -3,6 +3,11 @@ using PSAICanvas;
 class PropertiesReadPolicyTests {
     static void Check(bool ok,string text){if(!ok)throw new Exception(text);Console.WriteLine("PASS: "+text);}
     static void Main(){
+        foreach(string field in new[]{"ComboBox","ComboBoxEx32","OWL.ControlBar","OWL.Palette","msctls_updown32","WindowsForms10.EDIT.app.0"}){
+            var state=PhotoshopEditingState.Classify(true,true,field,true,false,false);
+            Check(state==PropertiesInteraction.Editing && PropertiesReadPolicy.Defer(true,60000,state),field+" survives a pause without a visible caret");
+        }
+        Check(!PhotoshopEditingState.PanelClass("OWL.Document"),"Document surface is not a palette");
         Check(PropertiesReadPolicy.Defer(true,0),"Unknown/recent input never starts unsolicited PS read");
         Check(PropertiesReadPolicy.Defer(true,349),"Continuous input yields passive context reads");
         Check(!PropertiesReadPolicy.Defer(true,350),"Idle boundary permits bounded context discovery");

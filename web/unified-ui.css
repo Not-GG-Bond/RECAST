@@ -588,7 +588,7 @@ body.fill-taskbar #settings .settings-provider-row:not([hidden]){grid-template-c
   & #grip[data-symbol]::before{mask:none!important;inset:7px auto auto 6px!important;width:12px!important;height:17px!important;border-radius:0!important;background:radial-gradient(circle,var(--quiet) 1.3px,transparent 1.6px) 0 0/6px 6px!important}
   & .rest-summary{display:block!important;white-space:nowrap;text-align:left;min-width:0;max-width:100%;padding:0;font-size:13px!important}
   & .rest-prompt{border:0!important;background:none!important;padding:0 4px!important;overflow:hidden}
-  & #resting-expand{border-left:1px solid var(--hair)!important;border-radius:0!important;min-width:36px!important}
+  & #resting-expand{border-left:1px solid transparent!important;border-radius:0!important;min-width:36px!important}
   & :is(#rest-done,#cancel,#generate,#rest-retry):not([hidden]){width:74px!important;min-width:74px!important;flex:0 0 74px!important;border-radius:20px!important;box-shadow:none!important}
   & #rest-done:not([hidden]){background:var(--wash)!important;color:var(--ink)!important;font-size:13px}
   & #cancel:not([hidden]){background:var(--wash)!important;color:var(--ink)!important}
@@ -619,13 +619,41 @@ body.fill-taskbar #settings .settings-provider-row:not([hidden]){grid-template-c
  & #preferences-startup {padding:0!important;border:0!important;background:none!important;margin:0!important;display:block!important}
  & #preferences-startup .settings-card-heading {display:none!important}
  & #autostart-status:not([data-error]) {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
- & #settings-page-4 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;padding:18px 0;align-content:start;align-items:start}
- & [data-appearance] {background:none!important;display:grid;gap:14px;min-width:0;height:auto;padding:0;color:var(--ink);border:0;font-weight:400}
- & .sample-bar {padding:18px;display:grid;gap:24px;border-radius:16px;background:#28292e;color:white;border:2px solid var(--hair);text-align:left;font-size:13px}
- & [data-appearance=light] .sample-bar {background:#fafafd;color:#303038}
- & [data-appearance][aria-pressed=true] .sample-bar {border-color:var(--link)}
- & [data-appearance][aria-pressed=true]>span:last-child::before {content:'✓  ';color:var(--link)}
- & .sample-bar b {float:right;background:#087cf5;color:white;border-radius:14px;padding:4px 15px;font-weight:400}
+ & #preferences-home #settings-page-4:not([hidden]) {
+   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(10px,2vw,20px);padding:16px 12px 18px;
+   & [data-appearance] {container-type:inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:100%;min-width:0;height:auto;margin:0;padding:0;background:none!important;box-shadow:none;border:0;border-radius:14px;color:var(--ink);font:inherit;cursor:pointer}
+   & [data-appearance]:focus-visible {outline:2px solid var(--link);outline-offset:3px}
+   & .sample-bar {box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:16px;border-radius:14px;background:#29292d;color:#f5f5f7;box-shadow:inset 0 0 0 1px #ffffff24;text-align:left;font-size:13px;font-weight:400;line-height:20px;white-space:nowrap}
+   & [data-appearance=light] .sample-bar {background:#f7f7fa;color:#1d1d20;box-shadow:inset 0 0 0 1px #0000001a}
+   & [data-appearance]:hover .sample-bar {box-shadow:inset 0 0 0 1px var(--link)}
+   & [data-appearance][aria-pressed=true] .sample-bar {box-shadow:inset 0 0 0 2px var(--link)}
+   & .sample-prompt {overflow:hidden;text-overflow:ellipsis}
+   & .sample-tools,.sample-model,.sample-label {display:flex;align-items:center}
+   & .sample-tools {gap:16px;font-size:12px}
+   & .sample-model {gap:7px}
+   & .sample-model::after {content:'';width:5px;height:5px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(45deg)}
+   & .sample-params {opacity:.72}
+   & .sample-action {margin-left:auto;padding:0 14px;line-height:26px;border-radius:14px;background:#0672ea;color:white}
+   & .sample-label {justify-content:center;gap:7px;font-size:14px;line-height:20px;font-weight:400}
+   & .sample-label svg {fill:none;stroke:var(--quiet);stroke-width:1.25}
+   & .sample-label path {stroke:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+   & [aria-pressed=true] .sample-label circle {fill:var(--key);stroke:var(--key)}
+   & [aria-pressed=true] .sample-label path {stroke:white}
+   @media(prefers-reduced-motion:no-preference){& .sample-bar {transition:box-shadow .16s ease}}
+   @container (max-width:244px){
+     & .sample-bar {gap:14px;padding:13px}
+     & .sample-params {display:none}
+   }
+   @container (max-width:200px){
+     & .sample-prompt span {display:none}
+     & .sample-tools {gap:8px}
+     & .sample-action {padding:0 10px}
+   }
+   @container (max-width:156px){
+     & .sample-bar {padding:12px 10px;font-size:12px}
+     & .sample-model {display:none}
+   }
+ }
 }
 :root[data-ui=ios][data-theme] body.fill-taskbar .taskbar.composer-layout .composer-controls {
  & .inline-results[hidden], &.show-results>:not(.inline-results), & .inline-results button[hidden] {display:none!important}

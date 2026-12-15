@@ -5,7 +5,7 @@ using System.Linq;
 using System.Collections.Generic;
 
 namespace PSAICanvas {
-internal enum PhotoshopDiagnosticOperation { Auto, Placement }
+internal enum PhotoshopDiagnosticOperation { Auto, Placement, Indicator }
 internal enum PhotoshopDiagnosticStage {
     GateAcquired, Connected, FloatingReady, GuardReady, ScriptBegin,
     ScriptComplete, GuardLeaseReleased, Decoded, CleanupComplete,
@@ -24,6 +24,7 @@ internal sealed class PhotoshopDiagnostics : IDisposable {
     internal PhotoshopDiagnostics(PhotoshopDiagnosticOperation kind=PhotoshopDiagnosticOperation.Auto){
         folder=Environment.GetEnvironmentVariable("RECAST_DATA_DIR")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"RECAST");
         id=Guid.NewGuid().ToString("N").Substring(0,8);
+        if(kind==PhotoshopDiagnosticOperation.Indicator){operation="CanvasIndicator";return;}
         var frame=new StackTrace(false).GetFrames().Select(f=>f.GetMethod()).FirstOrDefault(m=>m.DeclaringType!=null && m.DeclaringType.Namespace=="PSAICanvas" && m.DeclaringType!=typeof(Photoshop) && m.DeclaringType!=typeof(PhotoshopDiagnostics) && !(m.DeclaringType==typeof(FillCapture) && (m.Name=="Run" || m.Name=="RunSnapshot")));
         operation=kind==PhotoshopDiagnosticOperation.Placement?"Placement":frame==null?"script":frame.DeclaringType.Name+"."+frame.Name;
         // Buffer one final record; never fsync just to begin a read-only poll.

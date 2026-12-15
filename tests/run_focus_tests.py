@@ -5,23 +5,26 @@ from ctypes import wintypes
 import shutil
 import subprocess
 import uuid
+import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-results' / 'focus-isolated'
 OUT.mkdir(parents=True, exist_ok=True)
 CSC = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
-WEBVIEW = ROOT / '.deps/webview2'
+WEBVIEW = (Path(sys.argv[2]) if len(sys.argv)>2 else ROOT/'.deps') / 'webview2'
+DIST = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/RECAST'
 refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll',
-        str(ROOT/'dist/AI-Fill/PSAIFill.exe'),
+        str(DIST/'RECAST.exe'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.Core.dll'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.WinForms.dll')]
+refs.extend([str(CSC.parent/'WPF'/lib) for lib in ['WindowsBase.dll','UIAutomationClient.dll','UIAutomationTypes.dll']])
 EXE = OUT / 'PanelFocusTests.exe'
-sources = [ROOT / 'host/PhotoshopFocusGuard.cs', ROOT / 'host/PhotoshopPanelHost.cs', ROOT / 'tests/PanelFocusTests.cs']
+sources = [ROOT / 'host/PhotoshopFocusGuard.cs', ROOT / 'host/PropertiesReadPolicy.cs', ROOT / 'host/PhotoshopPanelHost.cs', ROOT / 'host/ContextModal.cs', ROOT / 'tests/ContextModalTests.cs', ROOT / 'tests/PanelFocusTests.cs']
 subprocess.run([str(CSC), '/nologo', '/platform:x64', '/out:' + str(EXE)] +
                ['/r:' + str(x) for x in refs] + [str(x) for x in sources], check=True)
 for name in ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']:
     shutil.copy2(WEBVIEW / 'lib/net462' / name, OUT / name)
-shutil.copy2(ROOT/'dist/AI-Fill/PSAIFill.exe', OUT/'PSAIFill.exe')
+shutil.copy2(DIST/'RECAST.exe', OUT/'RECAST.exe')
 shutil.copy2(WEBVIEW / 'build/native/x64/WebView2Loader.dll', OUT / 'WebView2Loader.dll')
 
 user = ctypes.WinDLL('user32', use_last_error=True)

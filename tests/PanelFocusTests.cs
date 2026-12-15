@@ -57,6 +57,7 @@ class PanelFocusTests : Form {
     async Task EditorFocus(IntPtr editor){await HostFocus();SetFocus(editor);await Wait(()=>NativeFocus()==editor || (editor==web.Handle && IsChild(web.Handle,NativeFocus())),"panel editor focus");}
     async Task Run(){
         Check(true,"test thread is confined to a private desktop");
+        await ContextModalTests.Run();
         string metadata=Path.Combine(output,"fixture-"+Guid.NewGuid().ToString("N")+".txt");
         var start=new ProcessStartInfo(Application.ExecutablePath,"--fixture \""+metadata+"\" "+desktop) {UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=output};
         fixture=Process.Start(start);await Wait(()=>File.Exists(metadata),"private native host process");
@@ -68,6 +69,7 @@ class PanelFocusTests : Form {
         guard=new PhotoshopFocusGuard(this,()=>ps,()=>logicalForeground);
         var focusEvents=new System.Collections.Generic.List<bool>();guard.FocusChanged+=value=>focusEvents.Add(value);
         await EditorFocus(nativeEditor.Handle);nativeEditor.SelectAll();Check(nativeEditor.SelectionLength==nativeEditor.TextLength,"editor retains local select-all before returning to canvas");
+        Check(!guard.ReleaseTo(psEditor) && NativeFocus()==nativeEditor.Handle,"No forced transfer into a Photoshop numeric field");
         guard.RefreshFocus();Check(guard.IsFocused && focusEvents.Count==1 && focusEvents[0],"native editor focus reports an active taskbar");
         guard.RefreshFocus();Check(focusEvents.Count==1,"unchanged focus does not emit duplicate appearance events");
         Check(guard.ReleaseTo(canvas),"canvas click returns keyboard focus from the native editor");Check(NativeFocus()==canvas,"focus lands on the exact Photoshop canvas HWND");
@@ -85,6 +87,20 @@ class PanelFocusTests : Form {
         await EditorFocus(nativeEditor.Handle);Check(!guard.ReleaseTo(psDialog) && NativeFocus()==nativeEditor.Handle,"modal dialog targets do not steal taskbar focus");
         await EditorFocus(nativeEditor.Handle);Check(guard.HandleClick(canvas),"valid observed canvas click queues focus release");guard.HandleClick(nativeEditor.Handle);await Task.Delay(100);Check(NativeFocus()==nativeEditor.Handle,"later taskbar click invalidates an earlier queued canvas release");
         Check(guard.HandleClick(canvas),"canvas click is queued after editing");await Wait(()=>NativeFocus()==canvas,"queued focus release");await Task.Delay(1100);Check(NativeFocus()==canvas,"taskbar does not reacquire focus after returning to canvas");
+        await EditorFocus(psEditor);
+        Check(PhotoshopEditingState.PanelField(psEditor) && !PhotoshopEditingState.PanelField(canvas),"Recognize actual native field and canvas handles");
+        SendMessage(psEditor,0xB1,new IntPtr(2),new IntPtr(5));
+        for(int tick=0;tick<30;tick++){
+            guard.RefreshFocus();guard.HandleClick(psEditor);await Task.Delay(100);
+            if(NativeFocus()!=psEditor)throw new Exception("Native field lost focus while paused");
+        }
+        Check(SendMessage(psEditor,0xB0,IntPtr.Zero,IntPtr.Zero).ToInt32()==(2|(5<<16)),"Native selection survives three seconds of queued events");
+        SendMessage(psEditor,0xB1,IntPtr.Zero,new IntPtr(-1));
+        SendMessage(psEditor,0x102,new IntPtr('1'),IntPtr.Zero);
+        await Task.Delay(850);guard.HandleClick(psEditor);await Task.Delay(400);
+        SendMessage(psEditor,0x102,new IntPtr('2'),IntPtr.Zero);
+        Check(NativeFocus()==psEditor && SendMessage(psEditor,0xE,IntPtr.Zero,IntPtr.Zero).ToInt32()==2 &&
+            SendMessage(psEditor,0xB0,IntPtr.Zero,IntPtr.Zero).ToInt32()==(2|(2<<16)),"Second digit appends after idle without reselecting the first digit");
         await WebViewChecks();
         await EditorFocus(nativeEditor.Handle);Check(guard.HandleClick(canvas),"pending release can be queued before disposal");guard.Dispose();await Task.Delay(100);Check(NativeFocus()==nativeEditor.Handle && !guard.ReleaseTo(canvas),"disposing guard cancels queued releases and further focus changes");
         using(var lifecycle=new PhotoshopFocusGuard(this,()=>ps,()=>logicalForeground)){

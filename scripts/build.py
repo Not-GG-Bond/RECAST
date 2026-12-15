@@ -56,7 +56,7 @@ subprocess.run([str(zig),'c++','-target','x86_64-windows-gnu','-shared','-O2',
 shutil.copy2(BUILD/'RECAST.8li',OUT/'RECAST.8li')
 csc = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
 webview = DEPS/'webview2'
-refs = ['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',
+refs = [str(csc.parent/'WPF'/dll) for dll in ('UIAutomationClient.dll','UIAutomationTypes.dll','WindowsBase.dll')] + ['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',
         'System.Net.Http.dll','System.Web.Extensions.dll','System.Security.dll','Microsoft.CSharp.dll',
         'System.IO.Compression.dll','System.IO.Compression.FileSystem.dll',
         str(webview/'lib/net462/Microsoft.Web.WebView2.Core.dll'),

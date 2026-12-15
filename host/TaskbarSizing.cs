@@ -11,7 +11,8 @@ public static class TaskbarSizing {
         public int Height { get { return TopExtension+BottomExtension; } }
         public PopupViewportGeometry(int top,int bottom){TopExtension=top;BottomExtension=bottom;}
     }
-    public static Size RestingSize(int dpi){double scale=Math.Max(96,dpi)/96.0;return new Size((int)Math.Round(500*scale),(int)Math.Round(40*scale));}
+    public static Size RestingSize(int dpi){return RestingSize(dpi,0);}
+    public static Size RestingSize(int dpi,int rows){double scale=Math.Max(96,dpi)/96.0;return new Size((int)Math.Round(500*scale),(int)Math.Round((40+(rows>0?38:0)+(rows>1?34:0))*scale));}
     public static Point RestingShift(Size normal,Size resting){return new Point((normal.Width-resting.Width)/2,normal.Height-resting.Height);}
     public static int Width(int requested,int available=MaximumWidth){return Math.Max(MinimumWidth,Math.Min(requested,Math.Min(MaximumWidth,Math.Max(MinimumWidth,available))));}
     public static int Height(int requested,int available=MaximumHeight){return Math.Max(MinimumHeight,Math.Min(requested,Math.Min(MaximumHeight,Math.Max(MinimumHeight,available))));}

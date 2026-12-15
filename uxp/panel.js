@@ -78,12 +78,13 @@ async function readHealth() {
   if (!state.ok || state.product !== 'RECAST') throw new Error('RECAST 正在准备，请稍候…');
   return state;
 }
-let lastActivity = null, checkingHealth = false, nativeReadAt = 0;
+let lastActivity = null, checkingHealth = false, nativeReadAt = 0, observeSceneHost = null;
 async function syncAppearance() {
   if (checkingHealth) return;
   checkingHealth = true;
   try {
     const state = await readHealth();
+    if (observeSceneHost) observeSceneHost(state);
     if (!visible) return;
     applyAppearance(state.uiAppearance, state.uiTheme);
     const activity = state.activity || {};
@@ -249,6 +250,25 @@ const panelLifecycle = {
 };
 if (nativePlatform) nativePlatform.setup(panelLifecycle);
 else {
+  try {
+    // An older host treats every context request as a synchronous PS
+    // inspection. Never send it background work or tool notifications.
+    async function sceneRequest(path,payload){
+      const state=await readHealth();
+      if(state.contextToolsProtocol!==1)return {disabled:true};
+      return request(path,payload);
+    }
+    const stopScene=require('./context-events.js')(photoshop,sceneRequest);
+    observeSceneHost=stopScene.observeHost;
+    // The docked properties panel can be closed while the capsule is in use.
+    const captionWatch=setInterval(async()=>{
+      if(visible||checkingHealth||!observeSceneHost)return;
+      checkingHealth=true;
+      try{const health=await readHealth();if(observeSceneHost)observeSceneHost(health);}catch(_){}
+      finally{checkingHealth=false;}
+    },1500);
+    window.addEventListener('unload',()=>{clearInterval(captionWatch);observeSceneHost=null;stopScene();},{once:true});
+  } catch (error) { /* Hover inspection remains available. */ }
   try { photoshop.action.addNotificationListener(['select', 'make', 'delete', 'close', 'open', 'placedLayerReplaceContents', 'historyStateChanged'], changed); } catch (error) { /* Reopening the panel explicitly refreshes context. */ }
   uxp.entrypoints.setup({ panels: { 'recast-properties': panelLifecycle } });
 }

@@ -320,7 +320,10 @@
     const appearance=document.createElement('div');appearance.className='settings-page';appearance.id='settings-page-4';pages.push(appearance);form.prepend(appearance);
     const themes=['dark','light'].map((mode,i)=>{
       const b=document.createElement('button');b.type='button';b.dataset.appearance=mode;
-      b.innerHTML='<span class="sample-bar"><span>保留金属质感，背景改为浅灰</span><span>Banana 3 ﹀　2K · 1 张 <b>生成</b></span></span><span>'+(i?'浅色':'深色')+'</span>';
+      b.innerHTML=`<span class="sample-bar" aria-hidden="true">
+        <span class="sample-prompt"><span>保留金属质感，</span>背景改为浅灰</span>
+        <span class="sample-tools"><span class="sample-model">Banana 3</span><span class="sample-params">2K · 1 张</span><span class="sample-action">生成</span></span>
+      </span><span class="sample-label"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.25"/><path d="M4.6 8.2 7 10.6l4.5-5"/></svg>${i?'浅色':'深色'}</span>`;
       b.onclick=()=>{if(root.dataset.theme!==mode)theme.click();};appearance.append(b);return b;
     });
     const names=['管理平台','结果保存目录','插件更新','高级参数','外观'];

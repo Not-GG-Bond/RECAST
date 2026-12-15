@@ -107,7 +107,8 @@ internal sealed class PhotoshopFocusGuard:IDisposable {
         if(!PhotoshopTarget(target,ps) || !IsWindowEnabled(ps) || !IsWindowEnabled(target))return false;
         if(target==owner.Handle || IsChild(owner.Handle,target))return false;
         var name=new StringBuilder(64);GetClassName(target,name,name.Capacity);
-        return name.ToString()!="#32768" && name.ToString()!="#32770";
+        // A field or custom palette must manage its own native focus and selection.
+        return name.ToString()!="#32768" && name.ToString()!="#32770" && !PhotoshopEditingState.PanelField(target);
     }
     static bool PhotoshopTarget(IntPtr target,IntPtr ps){
         if(ps==IntPtr.Zero || target==IntPtr.Zero || GetAncestor(target,2)!=ps)return false;

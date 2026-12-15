@@ -497,7 +497,7 @@ public sealed partial class FillBar : Form {
         // foreground-only read/cache rule while its immutable input is in flight.
         IntPtr foreground=GetForegroundWindow();
         if(PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid) || (nativeProperties!=null && nativeProperties.OwnsForeground(foreground))){
-            if(passive && (canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
+            if(passive && (contextInput || sceneModal || sceneWriting || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
             try{if(force || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
             catch(PhotoshopBusyException){return new{contextPending=true};}
             return lastPropertiesContext;
@@ -519,6 +519,12 @@ public sealed partial class FillBar : Form {
                 if(!initialized || web.CoreWebView2==null)throw new Exception("界面准备中");
                 if(data.ContainsKey("viewRevision") && Convert.ToInt32(data["viewRevision"])!=materialViewRevision)throw new Exception("画布视图已变化");
                 PostMaterialOrigin();Post(new{canvasMaterial=data});task.TrySetResult(true);return;
+            }
+            if(path=="/v1/context" && data.ContainsKey("displayRequest")){
+                task.TrySetResult(await DisplayRequest(data));return;
+            }
+            if(path=="/v1/context" && data.ContainsKey("sceneSignal")){
+                ReceiveScene(data);task.TrySetResult(true);return;
             }
             if(path=="/v1/context"){
                 bool native=Json.Str(data,"panelRevision")==PropertiesBridge.NativeCandidateRuntime;
@@ -639,7 +645,7 @@ public sealed partial class FillBar : Form {
     }
     void PostMaterialOrigin(){
         if(!initialized || !web.IsHandleCreated)return;
-        var p=web.PointToScreen(Point.Empty);Post(new{glassOrigin=new[]{p.X,p.Y},taskbarRenderPlane=taskbarRenderPlane,taskbarRenderContentTop=taskbarRenderTop,taskbarRenderContentHeight=taskbarRenderContentHeight,taskbarRenderRestLeft=(normalTaskbarSize.Width-TaskbarSizing.RestingSize(DeviceDpi).Width)/2,taskbarRenderRestTop=taskbarRenderTop+taskbarRenderContentHeight-TaskbarSizing.RestingSize(DeviceDpi).Height,taskbarRenderRestWidth=TaskbarSizing.RestingSize(DeviceDpi).Width,taskbarRenderRestHeight=TaskbarSizing.RestingSize(DeviceDpi).Height});
+        var p=web.PointToScreen(Point.Empty);Post(new{glassOrigin=new[]{p.X,p.Y},taskbarRenderPlane=taskbarRenderPlane,taskbarRenderContentTop=taskbarRenderTop,taskbarRenderContentHeight=taskbarRenderContentHeight,taskbarRenderRestLeft=(normalTaskbarSize.Width-TaskbarSizing.RestingSize(DeviceDpi,contextRows).Width)/2,taskbarRenderRestTop=taskbarRenderTop+taskbarRenderContentHeight-TaskbarSizing.RestingSize(DeviceDpi,contextRows).Height,taskbarRenderRestWidth=TaskbarSizing.RestingSize(DeviceDpi,contextRows).Width,taskbarRenderRestHeight=TaskbarSizing.RestingSize(DeviceDpi,contextRows).Height});
     }
     void Post(object value) {
         if(closing || IsDisposed)return;
@@ -799,7 +805,7 @@ public sealed partial class FillBar : Form {
             // The composer is native geometry, never an optional asynchronous DOM
             // measurement. A late portal measurement must not clip it out.
             var surfaces=new List<RectangleF>();var radii=new List<float>();
-            surfaces.Add(new RectangleF(0,taskbarResting?0:optionsTopExtension,ClientSize.Width,taskbarResting?ClientSize.Height:taskbarRenderContentHeight));radii.Add(25f*DeviceDpi/96f);
+            surfaces.Add(new RectangleF(0,taskbarResting?0:optionsTopExtension,ClientSize.Width,taskbarResting?ClientSize.Height:taskbarRenderContentHeight));radii.Add((taskbarResting && contextRows>0?19f:25f)*DeviceDpi/96f);
             if(!taskbarResting && optionsViewportHeight>0 && popupSurfaces!=null){surfaces.AddRange(popupSurfaces);radii.AddRange(popupSurfaceRadii);}
             // Keep Chromium's child clip fixed. Only the containing HWND owns
             // hit-test surfaces. Changing both regions invalidates the whole
@@ -821,7 +827,7 @@ public sealed partial class FillBar : Form {
         if(editorExpanded && composer && !settingsExpanded){var work=Screen.FromHandle(photoshop).WorkingArea;var visible=Rectangle.Intersect(PhotoshopPanelHost.ClientScreenBounds(photoshop),work);if(visible.IsEmpty)visible=work;size=TaskbarSizing.Expanded(composerWidth,composerHeight,visible.Width-16,visible.Height-16);}
         normalTaskbarSize=size;
         var minimumSize=taskbarResting?Size.Empty:new Size(composer?TaskbarSizing.MinimumWidth:620,100);
-        var windowSize=taskbarResting?TaskbarSizing.RestingSize(DeviceDpi):size;
+        var windowSize=taskbarResting?TaskbarSizing.RestingSize(DeviceDpi,contextRows):size;
         // A popup changes BOTH the top and the height. Setting Size here and
         // Location in the next Tick exposes a short window at the old popup
         // top (and synchronously paints its empty background). Commit one
@@ -916,9 +922,10 @@ public sealed partial class FillBar : Form {
         CommitTaskbarResting(resting);
     }
     void CommitTaskbarResting(bool resting){
-        pendingResting=null;taskbarResting=resting;taskbarRestPolicy.Reset();
+        pendingResting=null;taskbarResting=resting;contextRows=0;contextInput=false;taskbarRestPolicy.Reset();
         if(resting){if(referencePopup!=null)referencePopup.Dismiss();Post(new{taskbarFocused=false});}
         ResizeTaskbar();Post(new{taskbarResting=resting,taskbarRestCommitted=restTransitionSerial});
+        if(resting){indicatorVisit.Reset();PublishTools();}
         if(!resting && (optionsExpanded || modelMenuExpanded))SetPopupViewport(true);
         if(initialized)Tick(null,EventArgs.Empty);
     }
@@ -1043,6 +1050,11 @@ public sealed partial class FillBar : Form {
     }
     static string PhotoshopSession(Process process){return process.Id+"/"+process.StartTime.ToUniversalTime().Ticks;}
     void ReconcilePending(Dictionary<string,object>[] documents,string session) {
+        foreach(var pair in slotsByMarker.ToArray()){
+            if(documents.Any(d=>Convert.ToInt32(d["docId"])==Convert.ToInt32(pair.Value.proof["doc"]) && Json.Str(d,"docName")==Json.Str(pair.Value.proof,"name")))continue;
+            if(offer!=null && Json.Str(offer,"lease")==pair.Value.lease)offer=null;
+            slotsByMarker.Remove(pair.Key);
+        }
         if(PendingPlacement.Reconcile(results,documents,session)==0)return;
         SaveResults();
         if(results.Any(r=>r.Pending))return;
@@ -1065,7 +1077,7 @@ public sealed partial class FillBar : Form {
         try { TickCore(); } catch(InvalidOperationException ex) { WindowStateLog("tick: "+SafeLog.Error(ex)); } catch(System.ComponentModel.Win32Exception ex) { WindowStateLog("tick: "+SafeLog.Error(ex)); }
     }
     Task<string> canvasRead;
-    uint canvasInput;
+    readonly CanvasIndicatorVisit indicatorVisit=new CanvasIndicatorVisit();
     string canvasTitle,canvasFlags;
     DateTime canvasObservedAt;
     bool CanvasEditing(bool allowTaskbar=false){
@@ -1081,7 +1093,7 @@ public sealed partial class FillBar : Form {
         canvasFlags=flags;
         Post(new{canvasDocument=flags==null?(bool?)null:flags!="--",canvasSelection=flags==null?(bool?)null:flags[0]=='1',canvasCrop=flags!=null && flags[1]=='1'});
     }
-    bool previewIndicator,indicatorReadInPrompt;
+    bool previewIndicator;
     DateTime nextIndicatorCheck;
     // The existing UI timer watches the native caption. Never run a Photoshop
     // script to detect a visible crop preview: Photoshop rejects COM there.
@@ -1095,14 +1107,16 @@ public sealed partial class FillBar : Form {
         if(canvasActions!=0 || PhotoshopScriptGate.Executing || !AcceptsNext || placing || capturingReference)return;
         string title;
         if(UpdateCanvasCaption(window,PhotoshopWindow.Title(window),out title))return;
-        bool inPrompt=focusGuard.IsFocused;
-        if(!inPrompt)indicatorReadInPrompt=false;
-        if(canvasRead!=null || indicatorReadInPrompt || DateTime.UtcNow<nextCanvasPoll || GetAsyncKeyState(1)<0)return;
+        // The native title is safe to observe on the canvas. DoJavaScript is
+        // not: even a read can make Photoshop dismiss its contextual taskbar.
+        var taskbar=Handle;
+        if(!indicatorVisit.Observe(CanvasIndicatorVisit.PointerOver(taskbar)) || contextInput || sceneModal || sceneWriting)return;
+        if(canvasRead!=null || DateTime.UtcNow<nextCanvasPoll || GetAsyncKeyState(1)<0)return;
         var input=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
-        if(!GetLastInputInfo(ref input) || (canvasInput==input.Time && canvasFlags!=null) || IdleMilliseconds()<350)return;
-        IntPtr root=inPrompt?Handle:IntPtr.Zero;
-        if(PhotoshopEditingState.Inspect(pid,root)!=PropertiesInteraction.Idle)return;
-        RefreshCanvasContext(window,title,input,pid,root);
+        if(!GetLastInputInfo(ref input) || IdleMilliseconds()<350)return;
+        if(PhotoshopEditingState.Inspect(pid,taskbar)!=PropertiesInteraction.Idle)return;
+        indicatorVisit.Consume();
+        RefreshCanvasContext(window,title,input,pid,taskbar);
     }
     bool UpdateCanvasCaption(IntPtr window,string caption,out string title){
         title=DocumentTitleKey(caption);
@@ -1111,38 +1125,46 @@ public sealed partial class FillBar : Form {
         if(CropCommit.IsPreview(caption,title)){
             // Caption evidence is display-only. Do not let it become stale
             // tool proof for a later transform or an unrelated COM rejection.
-            previewIndicator=true;canvasObservedAt=DateTime.MinValue;
+            indicatorVisit.Reset();ChangePreview(true);canvasObservedAt=DateTime.MinValue;
             PublishCanvasFlags("01");return true;
         }
         if(changed || previewIndicator){
-            previewIndicator=false;indicatorReadInPrompt=false;nextCanvasPoll=DateTime.MinValue;
+            if(changed){InvalidateSceneTitle(title);placementPolling.Ready();lastPlacement=DateTime.MinValue;}
+            ChangePreview(false);indicatorVisit.Reset();nextCanvasPoll=DateTime.MinValue;
             canvasObservedAt=DateTime.MinValue;PublishCanvasFlags(null);
         }
         return false;
     }
-    async void RefreshCanvasContext(IntPtr window,string title,LastInput input,uint processId,IntPtr promptRoot) {
+    async void RefreshCanvasContext(IntPtr window,string title,LastInput input,uint processId,IntPtr taskbar) {
         Func<bool> current=()=>{
             var now=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
             if(!GetLastInputInfo(ref now) || now.Time!=input.Time || window!=GetForegroundWindow() || !IsWindowEnabled(window) ||
-                PhotoshopEditingState.Inspect(processId,promptRoot)!=PropertiesInteraction.Idle)return false;
+                !CanvasIndicatorVisit.PointerOver(taskbar) || PhotoshopEditingState.Inspect(processId,taskbar)!=PropertiesInteraction.Idle)return false;
             string caption=PhotoshopWindow.Title(window);
             return title==DocumentTitleKey(caption) && !CropCommit.IsPreview(caption,title);
         };
         try {
             nextCanvasPoll=DateTime.UtcNow.AddMilliseconds(500);
-            canvasRead=Task.Run(()=>current()?Photoshop.InspectCanvasState(window):null);
+            Dictionary<string,object> info=null;int observed=sceneRevision;
+            bool inspectTools=taskbarResting && !contextInput && !sceneModal;
+            canvasRead=Task.Run(()=>{
+                if(!inspectTools)return Photoshop.InspectCanvasState(window,current);
+                info=Photoshop.InspectTools(window,current);
+                return info==null?null:Json.Str(info,"flags");
+            });
             string flags=await canvasRead;
             if(closing || IsDisposed || preparingUpdate || previewIndicator || window!=canvasWindow || title!=canvasTitle ||
                 (flags!="00" && flags!="01" && flags!="10" && flags!="11" && flags!="--") || !current())return;
-            indicatorReadInPrompt=promptRoot!=IntPtr.Zero && focusGuard.IsFocused;
-            canvasInput=input.Time;canvasObservedAt=DateTime.UtcNow;PublishCanvasFlags(flags);
+            if(observed!=sceneRevision)return;
+            canvasObservedAt=DateTime.UtcNow;PublishCanvasFlags(flags);
+            if(info!=null)SetScene(info);
         } catch(Exception){
             nextCanvasPoll=DateTime.UtcNow.AddSeconds(2);
         } finally {canvasRead=null;}
     }
     static bool UsesPhotoshop(string command){
         switch(command){
-            case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
+            case "scene-command":case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
             case "layer-studio":case "properties-open":case "properties-docked-open":return true;
             default:return false;
         }
@@ -1211,6 +1233,7 @@ public sealed partial class FillBar : Form {
         if(!IsWindowEnabled(photoshop))focus=FillForeground.Dialog;
         else if(foreground==Handle)focus=FillForeground.Taskbar;
         else if(foregroundPid==(uint)photoshopPid)focus=(!IsWindowEnabled(photoshop) || windowClass.ToString()=="#32770" || windowClass.ToString()=="#32768")?FillForeground.Dialog:FillForeground.Photoshop;
+        if(slotsByMarker.Count>0)SweepUnusedSlot();
         if(job!=null || results.Any(r=>r.Pending))Status();
         // Finish WebView/child-window initialization before consuming recovered
         // results, so placement cannot race the taskbar's first show/attachment.
@@ -1222,12 +1245,12 @@ public sealed partial class FillBar : Form {
         Status("已安排回填 · 等待 PS 空闲","waiting");
     }
     bool SafeReturnNow(bool manual){
-        if(!IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
+        if(ReturnInFlight || contextInput || sceneModal || sceneWriting || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
         IntPtr front=GetForegroundWindow();
-        if(front!=photoshop && front!=Handle)return false;
+        if(front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return false;
         if(dragging || resizing || settingsExpanded || optionsExpanded || modelMenuExpanded || popupPointerInteraction || studioOpen)return false;
         if(CanvasEditing(manual || taskbarResting))return false;
-        return PlacementPolicy.CanPlace(front==photoshop?FillForeground.Photoshop:FillForeground.Taskbar,
+        return PlacementPolicy.CanPlace(front==Handle?FillForeground.Taskbar:FillForeground.Photoshop,
             new[]{1,2,4,16,17,18,32}.Any(key=>GetAsyncKeyState(key)<0),IdleMilliseconds());
     }
     async void TryPlace() {
@@ -1245,14 +1268,46 @@ public sealed partial class FillBar : Form {
         placing=true;lastPlacement=DateTime.UtcNow;
         PhotoshopDiagnostics timing=null;FillResult attempted=null;
         try {
-            var documents=FillCapture.DocumentsInfo();
+            // While editing A, a recent event can identify a background job
+            // without a COM round trip on A. This hint can only defer work.
+            // UXP rechecks both live documents before accepting any pixels.
             var process=Process.GetProcessById(photoshopPid);
+            int observed=lastSceneDocument;
+            if(!explicitRequest && slotsByMarker.Count>0 && observed>0 && DateTime.UtcNow-lastSceneAt<TimeSpan.FromSeconds(45) &&
+                !results.Any(r=>r.Pending && Convert.ToInt32(r.Meta["docId"])==observed)){
+                var session=PhotoshopSession(process);
+                foreach(var candidate in results.Where(r=>r.Pending && Json.Str(r.Meta,"photoshopSession")==session &&
+                    slotsByMarker.ContainsKey(Json.Str(r.Meta,"displaySlot"))).OrderBy(VariantGallery.Number).ToArray()){
+                    await PrepareDisplay(candidate,observed);
+                    if(closing || IsDisposed)return;
+                    if(offer==null)continue;
+                    if(lastSceneDocument==observed)placementPolling.Park(pendingKey,observed,DateTime.UtcNow);
+                    Status("结果已保存 · 等待操作间隙自动回填","waiting");return;
+                }
+            }
+            if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
+            var documents=FillCapture.DocumentsInfo();
             ReconcilePending(documents,PhotoshopSession(process));
             if(!results.Any(r=>r.Pending))return;
             var matching=results.Where(r=>r.Pending && documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && Json.Str(r.Meta,"docName")==Json.Str(d,"docName"))).ToList();
             if(matching.Count==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("结果已保存 · 等待原文档可用后自动载入","waiting");return;}
             var active=matching.Where(r=>documents.Any(d=>PendingPlacement.ActiveTarget(r,d))).ToArray();
-            if(active.Length==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("请切回「"+Json.Str(matching[0].Meta,"docName")+"」","waiting");return;}
+            if(active.Length==0){
+                var current=documents.FirstOrDefault(d=>Json.Bool(d,"active"));
+                if(current==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);
+                else {
+                    int activeId=Convert.ToInt32(current["docId"]);
+                    placementPolling.Park(pendingKey,activeId,DateTime.UtcNow);
+                    foreach(var candidate in matching.Where(r=>Json.Str(r.Meta,"displaySlot").Length>0).OrderBy(VariantGallery.Number)){
+                        await PrepareDisplay(candidate,activeId);
+                        if(offer!=null || closing || IsDisposed)break;
+                    }
+                }
+                var shown=matching.FirstOrDefault(r=>slotsByMarker.Values.Any(s=>s.shown && s.result==r));
+                if(shown!=null)Status("已回填至「"+Json.Str(shown.Meta,"docName")+"」· 智能对象待整理","waiting");
+                else if(offer!=null)Status("结果已保存 · 等待操作间隙自动回填","waiting");
+                else Status("结果已保存 · 回到「"+Json.Str(matching[0].Meta,"docName")+"」后自动回填","waiting");return;
+            }
             var compatible=active.Where(r=>documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && (!r.Meta.ContainsKey("docWidth") || (Convert.ToInt32(r.Meta["docWidth"])==Convert.ToInt32(d["docWidth"]) && Convert.ToInt32(r.Meta["docHeight"])==Convert.ToInt32(d["docHeight"]))))).ToArray();
             if(compatible.Length==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("画布尺寸已变化，恢复原尺寸后自动回填","waiting");return;}
             string nextResult=placementPolling.Next(compatible.Select(r=>r.Id),DateTime.UtcNow,explicitRequest);
@@ -1267,7 +1322,9 @@ public sealed partial class FillBar : Form {
             timing.Stage(PhotoshopDiagnosticStage.PreparationBegin);
             if(ColorPreset.Required(result.Meta)) {
                 Status("正在应用我的调色预设…","compose");
-                string preparedPath=ResultPath(result);await Task.Run(()=>ColorPreset.ApplyFile(preparedPath));result.Meta["colorPresetApplied"]=true;
+                string preparedPath=ResultPath(result);int presetDocument=Convert.ToInt32(result.Meta["docId"]);
+                if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
+                await Task.Run(()=>ColorPreset.ApplyFile(preparedPath,presetDocument));result.Meta["colorPresetApplied"]=true;
                 if(gallery!=null)gallery.Invalidate(ResultPath(result));SaveResults();
             }
             timing.Stage(PhotoshopDiagnosticStage.PreparationComplete);
@@ -1280,6 +1337,7 @@ public sealed partial class FillBar : Form {
                 Status("结果已保存 · 原Photoshop会话已结束，未载入其它会话","waiting");return;
             }
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
+            var displayProof=DisplayProof(result);
             timing.Stage(PhotoshopDiagnosticStage.SessionValidated);
             // Shared PSD preparation restores the original document before
             // awaiting its disk commit. Keep guards scoped to its COM scripts;
@@ -1296,11 +1354,12 @@ public sealed partial class FillBar : Form {
                 var binding=siblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
                 int layerId=binding==null?0:Convert.ToInt32(binding.Meta["layerId"]);
                 var preferred=LayerProperties.PlacementChoice(siblings,result,layerId);
-                layerId=await BatchLayer.ApplyAsync(ResultPath(result),result.Meta,layerId,LayerProperties.AllowedFiles(siblings),background,LayerProperties.PreferredComp(preferred,result,layerId),CancellationToken.None,()=>!closing && !IsDisposed && !preparingUpdate && result.Pending && !currentProcess.HasExited && SafeReturnNow(explicitRequest));
+                layerId=await BatchLayer.ApplyAsync(ResultPath(result),result.Meta,layerId,LayerProperties.AllowedFiles(siblings),background,LayerProperties.PreferredComp(preferred,result,layerId),CancellationToken.None,()=>!closing && !IsDisposed && !preparingUpdate && result.Pending && !currentProcess.HasExited && SafeReturnNow(explicitRequest),displayProof);
                 if(preferred!=null && !BatchLayer.Shared(result.Meta))BatchLayer.Apply(ResultPath(preferred),new Dictionary<string,object>(preferred.Meta),layerId,LayerProperties.AllowedFiles(siblings),background);
                 foreach(var sibling in siblings){sibling.Selected=sibling.Id==(preferred??result).Id;sibling.Meta["layerId"]=layerId;}
-            }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background);result.Selected=VariantGallery.Number(result)==1;}
+            }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background,displayProof);result.Selected=VariantGallery.Number(result)==1;}
             lastPropertiesContext=null;propertiesContextReadAt=DateTime.MinValue;
+            CompleteDisplay(result,displayProof);
             timing.Stage(PhotoshopDiagnosticStage.PlacementComplete);
             result.Pending=false;placementPolling.Complete(result.Id);SaveResults();timing.Stage(PhotoshopDiagnosticStage.ResultSaved);
             if(batchId.Length>0 && batchId==currentBatchId)generationProgress.Complete("load",VariantGallery.Number(result));
@@ -1623,6 +1682,18 @@ public sealed partial class FillBar : Form {
             case "capture-current-reference":value=await CaptureCurrentReference();break;
             case "preview-current-canvas":value=await PreviewCurrentCanvas();break;
             case "reference-mentions":PresentReferenceMentions(data);return;
+            case "scene-rows":
+                if(taskbarResting && !pendingResting.HasValue && !dragging && !resizing && !studioOpen){
+                    int rows=Convert.ToInt32(data["rows"]);
+                    if(rows<0 || rows>2)throw new ArgumentException("无效的工具栏高度");
+                    if(rows!=contextRows){contextRows=rows;ResizeTaskbar();PostMaterialOrigin();}
+                }
+                value=true;break;
+            case "scene-focus":contextInput=taskbarResting && Json.Bool(data,"editing");value=true;break;
+            case "scene-command":
+                try{value=await RunSceneCommandAsync(data);}
+                catch(Exception sceneError){Post(new{id=id,ok=false,error=SceneError(sceneError)});return;}
+                break;
             case "taskbar-rest-ready":
                 CompleteTaskbarRest(Convert.ToInt32(data["serial"]));
                 value=true;break;
@@ -1650,7 +1721,7 @@ public sealed partial class FillBar : Form {
                 }value=true;break;
             case "resize-reset":CloseOptionsViewportForWindowAction();editorExpanded=false;Post(new{editorExpanded=false});composerWidth=TaskbarSizing.DefaultWidth;composerHeight=TaskbarSizing.DefaultHeight;ResizeTaskbar();SavePanelState();value=true;break;
             case "resize-step":CloseOptionsViewportForWindowAction();if(Json.Str(data,"axis")=="y")composerHeight=TaskbarSizing.Height(composerHeight+Math.Sign(Convert.ToInt32(data["direction"]))*20);else{int oldWidth=composerWidth;composerWidth=TaskbarSizing.Width(composerWidth+Math.Sign(Convert.ToInt32(data["direction"]))*20);composerHeight=TaskbarSizing.LinkedHeight(oldWidth,composerHeight,composerWidth);}ResizeTaskbar();SavePanelState();value=true;break;
-            case "ui-init":canvasFlags=null;indicatorReadInPrompt=false;nextCanvasPoll=DateTime.MinValue;PostMaterialOrigin();object taskbar=null;try{if(File.Exists(FilePath("taskbar.json")))taskbar=Json.Object(File.ReadAllText(FilePath("taskbar.json")));}catch(Exception ex){WindowStateLog("taskbar draft read failed: "+SafeLog.Error(ex));}taskbar=RestoreMoveRepairDraft(taskbar);value=new{appearance=InterfacePreferences.Get(folder),theme=InterfacePreferences.GetTheme(folder),panelSetupStatus=panelSetupStatus,editorExpanded=editorExpanded,taskbarResting=taskbarResting,taskbar=taskbar};break;
+            case "ui-init":canvasFlags=null;indicatorVisit.Reset();nextCanvasPoll=DateTime.MinValue;PostMaterialOrigin();object taskbar=null;try{if(File.Exists(FilePath("taskbar.json")))taskbar=Json.Object(File.ReadAllText(FilePath("taskbar.json")));}catch(Exception ex){WindowStateLog("taskbar draft read failed: "+SafeLog.Error(ex));}taskbar=RestoreMoveRepairDraft(taskbar);value=new{appearance=InterfacePreferences.Get(folder),theme=InterfacePreferences.GetTheme(folder),panelSetupStatus=panelSetupStatus,editorExpanded=editorExpanded,taskbarResting=taskbarResting,taskbar=taskbar};break;
             case "ui-appearance":ChangeAppearance(Json.Str(data,"appearance"));value=true;break;
             case "ui-theme":ChangeTheme(Json.Str(data,"theme"));value=true;break;
             case "ui-taskbar":AtomicWrite(FilePath("taskbar.json"),Json.Encode(MoveRepairDraft(data)));value=true;break;

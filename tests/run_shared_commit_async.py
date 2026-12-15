@@ -6,7 +6,7 @@ r=Path(__file__).resolve().parents[1]
 o=r/'test-results/shared-commit-0164'/('logic-'+uuid.uuid4().hex[:8]);o.mkdir(parents=True)
 api=(r/'host/ApiClient.cs').read_text('utf-8-sig')
 # Compile the unchanged production Json helper, without an API client/network.
-(o/'Json.cs').write_text(api[:api.index('public sealed class ApiClient')]+'\n}\n','utf8')
+(o/'Json.cs').write_text(api[:api.index('public sealed partial class ApiClient')]+'\n}\n','utf8')
 refs=['System.dll','System.Core.dll','System.Drawing.dll','System.Web.Extensions.dll','System.Net.Http.dll']
 csc='C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 for name in ['SharedCommitAsyncTests','BatchCommitTests']:

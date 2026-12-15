@@ -11,6 +11,21 @@ namespace PSAICanvas {
 // One outer smart object. New batches share a PSD with native layer comps;
 // earlier per-variant PSB batches retain their original switching behavior.
 public static class BatchLayer {
+    internal const string PreviewValidation=@"var previewLayer=null;
+function validatePreview(){
+ if(!preview)return;
+ if(doc.name!==preview.name||doc.id!==preview.doc||!/^RECAST · [a-f0-9]{32}$/.test(preview.marker))throw Error('后台图层身份已改变');
+ for(var n=0;n<doc.artLayers.length;n++){var candidate=doc.artLayers[n];if(candidate.id===preview.layer){previewLayer=candidate;break;}}
+ if(!previewLayer)return;
+ var r=new ActionReference();r.putEnumerated(charIDToTypeID('HstS'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));
+ if(executeActionGet(r).getInteger(stringIDToTypeID('ID'))!==preview.history || previewLayer.name!==preview.marker || previewLayer.kind!==LayerKind.NORMAL || previewLayer.allLocked || previewLayer.id===oldLayer.id){
+  // Normal editing on B while a result is pending must not block placement.
+  // Preserve altered user layers. Never remove an unverified preview.
+  if(preview.written)throw Error('后台图层已改动，已保留原始结果');
+  previewLayer=null;
+ }
+}
+";
     public static bool Single(IDictionary<string,object> meta){return Json.Str(meta,"layerMode")=="single";}
     public static bool Shared(IDictionary<string,object> meta){return Json.Str(meta,"containerFormat")=="psd-comps";}
     public static void SetCanvas(IDictionary<string,object> meta,string image,IDictionary<string,object> first=null){
@@ -35,19 +50,19 @@ public static class BatchLayer {
         return ApplyLegacy(image,meta,layerId,allowedFiles,background);
         }
     }
-    public static Task<int> ApplyAsync(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background=false,string displayCompName=null,CancellationToken cancellation=default(CancellationToken),Func<bool> stillValid=null){
+    public static Task<int> ApplyAsync(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background=false,string displayCompName=null,CancellationToken cancellation=default(CancellationToken),Func<bool> stillValid=null,Dictionary<string,object> displayProof=null){
         CheckContinuation(cancellation,stillValid);
         // COM stays on the caller's STA. Only the atomic on-disk PSD commit
         // and sharing-violation wait leave that thread. Each script restores
         // its document and owns its own display guard; no lease spans await.
-        if(Shared(meta))return ApplyShared(image,meta,layerId,allowedFiles,background,displayCompName,true,cancellation,stillValid);
+        if(Shared(meta))return ApplyShared(image,meta,layerId,allowedFiles,background,displayCompName,true,cancellation,stillValid,displayProof);
         return Task.FromResult(Apply(image,meta,layerId,allowedFiles,background,displayCompName));
     }
     static void CheckContinuation(CancellationToken cancellation,Func<bool> stillValid){
         cancellation.ThrowIfCancellationRequested();
         if(stillValid!=null && !stillValid())throw new OperationCanceledException("载入环境已变化，结果已保留，未继续写入 Photoshop。");
     }
-    static async Task<int> ApplyShared(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background,string displayCompName,bool asynchronousCommit,CancellationToken cancellation,Func<bool> stillValid){
+    static async Task<int> ApplyShared(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background,string displayCompName,bool asynchronousCommit,CancellationToken cancellation,Func<bool> stillValid,Dictionary<string,object> displayProof=null){
         if(!Single(meta))throw new Exception("这批方案不是单图层格式。");
         string name=Json.Str(meta,"containerFile"),compName=Json.Str(meta,"containerCompName");
         if(Path.GetFileName(name)!=name || !name.EndsWith("-variants.psd",StringComparison.Ordinal) || compName.Length==0)throw new Exception("方案容器路径无效。");
@@ -55,7 +70,7 @@ public static class BatchLayer {
         if(Convert.ToInt32(meta["containerWidth"])>30000 || Convert.ToInt32(meta["containerHeight"])>30000)throw new Exception("共享 PSD 的单边不能超过 30000 像素；生成 PNG 已保留。");
         if(File.Exists(container) && new FileInfo(container).Length>=2L*1024*1024*1024)throw new Exception("共享 PSD 已达到 2 GB 上限；生成 PNG 与已有方案已保留。");
         string temporary=Path.Combine(Path.GetDirectoryName(container),"."+Path.GetFileNameWithoutExtension(container)+"-"+Guid.NewGuid().ToString("N")+".pending.psd");
-        string script="var meta="+Json.Encode(meta)+",displayCompName="+Json.Encode(displayCompName??"")+",imagePath="+Json.Encode(image)+",containerPath="+Json.Encode(container)+",temporaryPath="+Json.Encode(temporary)+",layerId="+layerId+",allowed="+Json.Encode(allowedFiles)+",background="+(background?"true":"false")+";\n"+@"
+        string script="var preview="+Json.Encode(displayProof)+",meta="+Json.Encode(meta)+",displayCompName="+Json.Encode(displayCompName??"")+",imagePath="+Json.Encode(image)+",containerPath="+Json.Encode(container)+",temporaryPath="+Json.Encode(temporary)+",layerId="+layerId+",allowed="+Json.Encode(allowedFiles)+",background="+(background?"true":"false")+";\n"+@"
 var previous=app.documents.length?app.activeDocument:null,doc=null;
 for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===meta.docId && app.documents[i].name===meta.docName){doc=app.documents[i];break;}
 if(!doc)throw new Error('原文档已关闭或更名，方案仍保存在本机。');
@@ -99,6 +114,7 @@ function fit(layer,bounds){
  }finally{if(oldSnap)pixelSnap(oldSnap);}
 }
 function place(file){var doc=app.activeDocument,holder=doc.artLayers.add(),holderId=holder.id;try{var p=new ActionDescriptor();p.putPath(charIDToTypeID('null'),new File(file));executeAction(charIDToTypeID('Plc '),p,DialogModes.NO);var placed=doc.activeLayer;if(placed.id!==holderId)try{holder.remove();}catch(ignoreEmptyHolder){}return placed;}catch(error){try{holder.remove();}catch(ignoreHolder){}throw error;}}
+"+PreviewValidation+@"
 function apply(){
  try{
  if(!target){
@@ -115,6 +131,7 @@ function apply(){
  var displayCompId=displayCompName?findComp(target,displayCompName):compId;if(!displayCompId)throw new Error('之前选中的方案已不可用，未切换到新方案。');
  var set=new ActionDescriptor(),ref=new ActionReference();ref.putEnumerated(charIDToTypeID('Lyr '),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));set.putReference(charIDToTypeID('null'),ref);set.putInteger(stringIDToTypeID('compID'),displayCompId);executeAction(stringIDToTypeID('setPlacedLayerComp'),set,DialogModes.NO);
  if(descriptor(target).getObjectValue(stringIDToTypeID('smartObjectMore')).getInteger(stringIDToTypeID('comp'))!==displayCompId)throw new Error('智能对象未切换到目标方案。');
+ if(previewLayer)previewLayer.remove();
  }finally{
   try{if(selectionStored)doc.selection.load(selectionChannel,SelectionType.REPLACE);}
   finally{try{doc.activeChannels=oldChannels;}finally{if(selectionChannel)selectionChannel.remove();}}
@@ -159,7 +176,7 @@ try{
   }
   copy.close(SaveOptions.DONOTSAVECHANGES);copy=null;app.activeDocument=doc;
  }
- before=doc.activeHistoryState;stage='更新结果图层';try{doc.suspendHistory('RECAST · 方案 '+meta.variant,'apply()');}catch(error){try{doc.activeHistoryState=before;}catch(ignoreRollback){}throw error;}
+ validatePreview();before=doc.activeHistoryState;stage='更新结果图层';try{doc.suspendHistory('RECAST · 方案 '+meta.variant,'apply()');}catch(error){try{doc.activeHistoryState=before;}catch(ignoreRollback){}throw error;}
  return {layerId:target.id,compId:compId};
 }catch(error){throw new Error(stage+'：'+error.message);}finally{
  try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}catch(ignoreCopy){}

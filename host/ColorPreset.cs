@@ -13,7 +13,8 @@ public static class ColorPreset {
         return value;
     }
     public static bool Required(IDictionary<string,object> meta) {return Selected(meta)==Id && !Json.Bool(meta,"colorPresetApplied");}
-    public static void ApplyFile(string path) {
+    public static void ApplyFile(string path) {ApplyFile(path,0);}
+    internal static void ApplyFile(string path,int expectedDocument) {
         path=Path.GetFullPath(path);
         if(!File.Exists(path) || !path.EndsWith(".png",StringComparison.OrdinalIgnoreCase))throw new Exception("预设需要已保存的 PNG 结果。");
         var definition=Json.Object(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"presets","user-color.json")));
@@ -26,8 +27,9 @@ public static class ColorPreset {
             string copying=original+"."+Guid.NewGuid().ToString("N")+".tmp";
             try{File.Copy(path,copying);File.Move(copying,original);}finally{if(File.Exists(copying))File.Delete(copying);}
         }
-        string script="var input="+Json.Encode(original)+",output="+Json.Encode(temporary)+",preset="+Json.Encode(definition)+";\n"+@"
+        string script="var expectedDocument="+expectedDocument+",input="+Json.Encode(original)+",output="+Json.Encode(temporary)+",preset="+Json.Encode(definition)+";\n"+@"
 var previous=app.documents.length?app.activeDocument:null,copy=null,dialogs=app.displayDialogs;
+if(expectedDocument && (!previous || previous.id!==expectedDocument))return false;
 function sid(value){return stringIDToTypeID(value);}
 function fromHex(value){var text='';if(value.length%2)throw new Error('Invalid preset data');for(var i=0;i<value.length;i+=2)text+=String.fromCharCode(parseInt(value.substr(i,2),16));var d=new ActionDescriptor();d.fromStream(text);return d;}
 try {
@@ -49,7 +51,8 @@ try {
  try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}finally{try{if(previous)app.activeDocument=previous;}finally{app.displayDialogs=dialogs;}}
 }";
         try {
-            try{typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{script});}
+            try{object applied=typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{script});
+                if(applied is bool && !(bool)applied)throw new OperationCanceledException();}
             catch(TargetInvocationException ex){throw ex.InnerException??ex;}
             byte[] png=PngColorProfile.AsSrgb(File.ReadAllBytes(temporary));File.WriteAllBytes(temporary,png);
             File.Replace(temporary,path,null);

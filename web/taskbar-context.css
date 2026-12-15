@@ -1,0 +1,42 @@
+:root[data-ui=ios][data-theme] body.fill-taskbar.taskbar-resting #taskbar-rest-bar[data-tool-rows]:not([data-tool-rows="0"]):not([hidden]){
+  --ct-h:38px; padding:calc(var(--ct-h) + 3px) 6px 3px 6px!important;border-radius:19px!important;align-items:center;box-sizing:border-box;
+  &[data-tool-rows="2"]{--ct-h:72px}
+  & #grip {transform:translateY(calc(var(--ct-h) / -2))!important}
+  & .recast-tools{position:absolute;left:36px;right:12px;top:0;height:var(--ct-h);font:400 12px/1.3 'Segoe UI','Microsoft YaHei UI',sans-serif;color:var(--ink,#eee);display:flex;flex-direction:column;justify-content:end;z-index:3}
+  & .recast-tools [hidden],& .recast-tools[hidden]{display:none!important}
+  & .ct-row{height:38px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:3px;white-space:nowrap;border-bottom:1px solid var(--hair,#8080804a)}
+  & .ct-row[inert]{opacity:.5}
+  & .ct-row :is(button,input,select){margin:0!important;padding:0 5px!important;height:25px!important;min-height:0!important;min-width:0;border-radius:6px!important;box-sizing:border-box;line-height:normal!important;font:inherit!important;color:inherit!important;background:transparent;border:0;box-shadow:none;letter-spacing:normal;cursor:pointer}
+  & .ct-row button{display:inline-flex;justify-content:center;align-items:center;flex:0 0 auto}
+  & .ct-row :is(button:hover,button[aria-expanded=true],select,.ct-field){background:var(--wash,#8882)!important}
+  & .ct-row button:disabled{opacity:.45;cursor:default}
+  & .ct-text:has(.ct-modal) .ct-family{max-width:72px}
+  & .ct-text:has(.ct-modal) .ct-face{max-width:46px}
+  & .ct-text:has(.ct-modal) .ct-field{flex-basis:54px}
+  & .ct-row .ct-link{color:var(--link,#62b3ff)!important}
+  & .ct-row .ct-line{width:1px;height:14px;background:var(--hair,#8885)}
+  & .ct-row .ct-chevron::after{content:'';width:4px;height:4px;border:solid currentColor;border-width:0 1px 1px 0;transform:translateY(-1px) rotate(45deg);margin-left:7px;flex:none;opacity:.8}
+  & .ct-row .ct-chevron{max-width:79px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block!important;text-align:left;position:relative;padding-right:15px!important}
+  & .ct-row .ct-chevron::after{position:absolute;right:5px;top:10px}
+  & .ct-row .ct-face{max-width:55px}
+  & .ct-row .ct-align{width:25px;flex-direction:column;gap:2px;align-items:center}
+  & .ct-row .ct-align[aria-pressed=true]{color:var(--link,#62b3ff)!important;background:color-mix(in srgb,currentColor 17%,transparent)!important}
+  & .ct-row .ct-align i{width:14px;height:1.5px;border-radius:1px;background:currentColor}
+  & .ct-row .ct-align i:nth-child(even){width:9px}
+  & .ct-row [data-align=left]{align-items:flex-start}
+  & .ct-row [data-align=right]{align-items:flex-end}
+  & .ct-row .ct-color{appearance:none;width:22px;height:19px!important;border-radius:5px!important;border:1px solid var(--hair,#8888);padding:0!important;overflow:hidden}
+  & .ct-color::-webkit-color-swatch-wrapper{padding:0}
+  & .ct-color::-webkit-color-swatch{border:none}
+  & .ct-color.ct-empty::-webkit-color-swatch{background:linear-gradient(-35deg,white 44%,#ff4855 45% 55%,white 56%)!important}
+  & .ct-field{margin:0!important;display:inline-flex;align-items:center;justify-content:center;flex:0 0 58px;height:23px;box-sizing:border-box;border-radius:6px;padding:0 5px;gap:3px;font-variant-numeric:tabular-nums}
+  & .ct-field:focus-within{outline:1px solid var(--link,#62b3ff);background:#3285dd20!important}
+  & .ct-row .ct-field input{cursor:text;outline:0;width:30px;text-align:center;padding:0!important;color:inherit;flex:1;box-shadow:none!important;background:transparent!important}
+  & .ct-extra{height:34px}
+  & .ct-extra .ct-field{flex-basis:64px}
+  & .ct-extra .ct-field:has(input[aria-label="扩展"],input[aria-label="收缩"],input[aria-label="平滑"]){flex-basis:52px}
+  & .ct-extra select{width:310px;color-scheme:dark}
+  & .ct-extra select option{background:var(--paper,#28282c);color:var(--ink,#fff)}
+  & .ct-notice{color:var(--alert,#ff9287);overflow:hidden;text-overflow:ellipsis}
+}
+@media(prefers-reduced-motion:no-preference){.recast-tools .ct-extra:not([hidden]){animation:ct-extra-in .16s ease-out}@keyframes ct-extra-in{from{opacity:0;transform:translateY(3px)}}}

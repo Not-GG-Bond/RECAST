@@ -300,7 +300,7 @@ finally{try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}finally{app.active
         if(!meta.ContainsKey("docWidth") || !meta.ContainsKey("docHeight"))return true;
         return Convert.ToBoolean(Run("return app.documents.length && Math.abs(app.activeDocument.width.as('px')-"+Convert.ToInt32(meta["docWidth"])+")<=0.01 && Math.abs(app.activeDocument.height.as('px')-"+Convert.ToInt32(meta["docHeight"])+")<=0.01;"));
     }
-    public static int Place(string path, IDictionary<string,object> meta,bool background=false) {
+    public static int Place(string path, IDictionary<string,object> meta,bool background=false, Dictionary<string,object> displayProof=null) {
         // Use the smart object's full transform, including transparent pixels. Visible layer
         // bounds would incorrectly enlarge an irregular masked patch to the context rectangle.
         string script=@"
@@ -310,6 +310,8 @@ if(!doc)throw new Error('原文档已关闭或更名，结果仍保存在本机�
 if(!BACKGROUND && doc!==previous)throw new Error('请先切回生成时的原文档。');
 if(typeof META.docWidth!=='undefined' && !(Math.abs(doc.width.as('px')-META.docWidth)<=0.01 && Math.abs(doc.height.as('px')-META.docHeight)<=0.01))throw new Error('生成期间画布尺寸发生变化，请恢复尺寸后载入，或按新画布重新生成。');
 var oldLayer=doc.activeLayer,oldChannels=doc.activeChannels,oldUnits=app.preferences.rulerUnits,oldDialogs=app.displayDialogs,selectionChannel=null,selectionStored=false,layer=null,complete=false;
+"+BatchLayer.PreviewValidation+@"
+validatePreview();
 try{
  app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;app.activeDocument=doc;
  var selected=false;try{doc.selection.bounds;selected=true;}catch(noSelection){}
@@ -353,8 +355,12 @@ try{
   app.preferences.rulerUnits=oldUnits;app.displayDialogs=oldDialogs;
  }
 }
+if(previewLayer){
+ try{previewLayer.remove();}
+ catch(retireError){try{layer.remove();}catch(ignoreRollback){}throw retireError;}
+}
 return layer.id;".Replace("META",Json.Encode(meta)).Replace("IMAGEPATH",Json.Encode(path)).Replace("BACKGROUND",background?"true":"false");
-        return Convert.ToInt32(RunSnapshot(script));
+        return Convert.ToInt32(RunSnapshot("var preview="+Json.Encode(displayProof)+";\n"+script));
     }
     public static Dictionary<string,object> SelectVariant(IDictionary<string,object> meta,Dictionary<string,object>[] variants,string resultId) {
         string script="var meta="+Json.Encode(meta)+",entries="+Json.Encode(variants)+",targetId="+Json.Encode(resultId)+";\n"+@"

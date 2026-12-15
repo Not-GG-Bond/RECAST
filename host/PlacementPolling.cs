@@ -20,8 +20,18 @@ internal sealed class PlacementPolling {
     sealed class Retry { public int failures;public DateTime next; }
     readonly Dictionary<string,Retry> retries=new Dictionary<string,Retry>();
     public bool Due(string pending,DateTime now,bool explicitRequest=false){return explicitRequest || pending!=key || now>=next;}
-    public void Wait(string pending,DateTime now){if(pending!=key)failures=0;key=pending;failures=Math.Min(4,failures+1);next=now.AddSeconds(Math.Min(15,Math.Pow(2,failures)));}
-    public void Ready(){key="";failures=0;next=DateTime.MinValue;}
+    public void Wait(string pending,DateTime now){parkedDocument=0;if(pending!=key)failures=0;key=pending;failures=Math.Min(4,failures+1);next=now.AddSeconds(Math.Min(15,Math.Pow(2,failures)));}
+    // An inactive target is parked until a document event or caption change.
+    // A long fallback permits recovery from missed startup-panel notifications.
+    int parkedDocument;
+    public void Park(string pending,int activeId,DateTime now){
+        key=pending;parkedDocument=activeId;failures=0;next=now.AddMinutes(2);
+    }
+    public bool ObserveDocument(int activeId,bool topologyChanged){
+        if(parkedDocument==0 || (activeId==parkedDocument && !topologyChanged))return false;
+        Ready();return true;
+    }
+    public void Ready(){parkedDocument=0;key="";failures=0;next=DateTime.MinValue;}
     // A broken file/layer must not monopolize the whole return queue. Prefer
     // ready results even for a manual retry; bypass backoff only if none exist.
     public string Next(IEnumerable<string> candidates,DateTime now,bool explicitRequest=false){

@@ -25,12 +25,33 @@ internal static class PhotoshopEditingState {
     [DllImport("user32.dll")]static extern bool GetGUIThreadInfo(uint thread,ref Gui info);
     [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetClassName(IntPtr window,StringBuilder name,int count);
     static bool Owned(IntPtr window,uint photoshopPid){uint pid;return window!=IntPtr.Zero && GetWindowThreadProcessId(window,out pid)!=0 && pid==photoshopPid;}
+    [DllImport("user32.dll")]static extern IntPtr GetParent(IntPtr window);
+    internal static bool EditorClass(string name){
+        return !String.IsNullOrEmpty(name) && (name.Equals("Edit",StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase) || name.StartsWith("ComboBox",StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("WindowsForms10.EDIT.",StringComparison.OrdinalIgnoreCase) || name=="msctls_updown32");
+    }
+    // PSViewC is shared by the painting surface and custom field containers.
+    // Never treat a panel as a canvas just because the caret is between blinks.
+    internal static bool PanelClass(string name){
+        return name=="OWL.ControlBar" || name=="OWL.ControlBarContainer" || name=="OWL.Palette";
+    }
+    internal static bool PanelField(IntPtr window){
+        var name=new StringBuilder(128);
+        for(int level=0;level<8 && window!=IntPtr.Zero;level++,window=GetParent(window)){
+            if(GetClassName(window,name,name.Capacity)==0)return true;
+            string current=name.ToString();
+            if(EditorClass(current) || PanelClass(current))return true;
+            if(current=="OWL.Document" || current=="OWL.DocumentWindow" || current=="Photoshop")return false;
+        }
+        return false;
+    }
     internal static PropertiesInteraction Classify(bool known,bool photoshopForeground,string focusClass,bool photoshopFocus,bool photoshopCaret,bool interacting) {
         if(!known)return PropertiesInteraction.Unknown;
         if(!photoshopForeground)return PropertiesInteraction.Idle;
         if(interacting || photoshopCaret)return PropertiesInteraction.Editing;
         if(!photoshopFocus || String.IsNullOrEmpty(focusClass))return PropertiesInteraction.Unknown;
-        return focusClass.Equals("Edit",StringComparison.OrdinalIgnoreCase) || focusClass.StartsWith("RichEdit",StringComparison.OrdinalIgnoreCase)
+        return EditorClass(focusClass) || PanelClass(focusClass)
             ? PropertiesInteraction.Editing : PropertiesInteraction.Idle;
     }
     // When the host is a native child, its WebView can own keyboard focus
@@ -57,6 +78,7 @@ internal static class PhotoshopEditingState {
         // stroke. A visible caret is not required: blink-off is still editing.
         var state=Classify(true,true,name.ToString(),Owned(info.Focus,photoshopPid),Owned(info.Caret,photoshopPid),
             (info.Flags & 30)!=0 || info.Capture!=IntPtr.Zero || info.Menu!=IntPtr.Zero || info.Move!=IntPtr.Zero);
+        if(state==PropertiesInteraction.Idle && PanelField(info.Focus))return PropertiesInteraction.Editing;
         return IndicatorFocus(state,taskbarRoot!=IntPtr.Zero && info.Focus!=IntPtr.Zero &&
             (info.Focus==taskbarRoot || IsChild(taskbarRoot,info.Focus)));
     }

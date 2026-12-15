@@ -9,7 +9,7 @@ namespace PSAICanvas {
 public sealed class PhotoshopBusyException : Exception {
     public PhotoshopBusyException(Exception cause) : base("Photoshop 正在裁剪、变换或等待对话框确认。",cause) { }
 }
-public static class Photoshop {
+public static partial class Photoshop {
     [StructLayout(LayoutKind.Sequential)]struct LastInput { public uint Size,Time; }
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
@@ -40,17 +40,22 @@ public static class Photoshop {
         if(!response.TryGetValue("value",out value))throw new Exception(invalid);
         return value;
     }
-    // Read only, with no redraw scope, activation, temporary document or modal UI.
-    internal static string InspectCanvasState(IntPtr expected) {
-        if(expected==IntPtr.Zero || GetForegroundWindow()!=expected)return null;
-        using(var gate=new PhotoshopScriptGate()) {
+    // Verify mouse ownership again after COM binding, before dispatching a script.
+    internal static string InspectCanvasState(IntPtr expected,Func<bool> current) {
+        return InspectIndicator(expected,current,"(function(){if(!app.documents.length)return '--';var s='0';try{if(app.activeDocument.selection.bounds)s='1';}catch(e){}return s+(app.currentTool==='cropTool'?'1':'0');})()");
+    }
+    static string InspectIndicator(IntPtr expected,Func<bool> current,string query) {
+        if(expected==IntPtr.Zero || GetForegroundWindow()!=expected || !current())return null;
+        using(var gate=new PhotoshopScriptGate())using(var diagnostic=new PhotoshopDiagnostics(PhotoshopDiagnosticOperation.Indicator)) {
             object app=null;
             try {
                 app=Marshal.GetActiveObject("Photoshop.Application");
-                if(GetForegroundWindow()!=expected)return null;
-                const string query="(function(){if(!app.documents.length)return '--';var s='0';try{if(app.activeDocument.selection.bounds)s='1';}catch(e){}return s+(app.currentTool==='cropTool'?'1':'0');})()";
-                return Convert.ToString(app.GetType().InvokeMember("DoJavaScript",BindingFlags.InvokeMethod,null,app,new object[]{query}));
-            } finally { if(app!=null && Marshal.IsComObject(app))Marshal.ReleaseComObject(app); }
+                if(GetForegroundWindow()!=expected || !current()){diagnostic.Deferred();return null;}
+                diagnostic.Stage(PhotoshopDiagnosticStage.ScriptBegin);
+                var result=Convert.ToString(app.GetType().InvokeMember("DoJavaScript",BindingFlags.InvokeMethod,null,app,new object[]{query}));
+                diagnostic.Stage(PhotoshopDiagnosticStage.ScriptComplete);diagnostic.Complete();return result;
+            } catch {diagnostic.Failed();throw;}
+            finally { if(app!=null && Marshal.IsComObject(app))Marshal.ReleaseComObject(app); }
         }
     }
     // A modal rejection must not allocate a screen shield on every retry.
@@ -61,10 +66,11 @@ public static class Photoshop {
 function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(title==='RECAST 属性' && d.hasKey(s('command')) && d.getInteger(s('command'))!==0)return d.getInteger(s('command'));if(d.hasKey(s('submenu'))){var l=d.getList(s('submenu'));for(var i=0;i<l.count;i++){var n=find(l.getObjectValue(i));if(n!==0)return n;}}return 0;}return find(root);"));
     }
     static object RunWithoutRedraw(string body) {return Execute(body,true);}
+    const string SceneStringify = @"function j(v){if(v===null)return 'null';var t=typeof v;if(t==='string')return String.fromCharCode(34)+v.replace(/[\\\x22\u0000-\u001f]/g,function(c){return String.fromCharCode(92)+'u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4);})+String.fromCharCode(34);if(t==='number'||t==='boolean')return String(v);var a=[],i;if(v instanceof Array){for(i=0;i<v.length;i++)a.push(j(v[i]));return '['+a.join(',')+']';}for(i in v)if(v.hasOwnProperty(i))a.push(j(i)+':'+j(v[i]));return '{'+a.join(',')+'}';}";
     static object Execute(string body,bool suppressRedraw) {
         using(var diagnostic=new PhotoshopDiagnostics())using(var gate=new PhotoshopScriptGate()) {
         diagnostic.Stage(PhotoshopDiagnosticStage.GateAcquired);
-        const string stringify = @"function j(v){if(v===null)return 'null';var t=typeof v;if(t==='string')return String.fromCharCode(34)+v.replace(/[\\\x22\u0000-\u001f]/g,function(c){return String.fromCharCode(92)+'u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4);})+String.fromCharCode(34);if(t==='number'||t==='boolean')return String(v);var a=[],i;if(v instanceof Array){for(i=0;i<v.length;i++)a.push(j(v[i]));return '['+a.join(',')+']';}for(i in v)if(v.hasOwnProperty(i))a.push(j(i)+':'+j(v[i]));return '{'+a.join(',')+'}';}";
+        string stringify=SceneStringify;
         string script = "(function(){"+stringify+"try{return j({ok:true,value:(function(){"+body+"})()});}catch(e){return j({ok:false,error:String(e)});}})()";
         object app = null;
         IntPtr originalForeground=GetForegroundWindow();
