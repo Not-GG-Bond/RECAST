@@ -10,7 +10,7 @@ namespace PSAICanvas {
 public static class PanelInstaller {
     // The UXP component is versioned when its own files change. A host-only
     // feature must not reinstall an unchanged panel while the user is working.
-    public const string PanelVersion="1.1.9";
+    public const string PanelVersion="1.1.10";
     public static string FindInstaller() {
         foreach(string root in new[]{Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86)}) {
             string path=Path.Combine(root,"Adobe","Adobe Desktop Common","RemoteComponents","UPI","UnifiedPluginInstallerAgent","UnifiedPluginInstallerAgent.exe");
@@ -29,6 +29,11 @@ public static class PanelInstaller {
         string info=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),"Adobe","UXP","PluginsInfo","v1","PS.json");
         if(Registered(info,version))return "属性面板已注册 · 在 PS「增效工具 → RECAST 属性」打开";
         if(!File.Exists(package))return "属性面板包缺失，请复制完整 RECAST 文件夹";
+        // A host-only hotfix can run against the already registered 1.1.9 panel.
+        // Never start Adobe's installer with an older bundled CCX.
+        if(Registered(info,"1.1.9"))using(var hash=SHA256.Create())using(var input=File.OpenRead(package)){
+            if(BitConverter.ToString(hash.ComputeHash(input)).Replace("-","")=="D59110D313B5C149FC3AD8780F813D3CADCE97AEC333741BDA924DF8628A6A1C")return "已连接兼容的 RECAST 属性面板 1.1.9";
+        }
         string installer=FindInstaller();
         if(installer.Length==0)return "此电脑缺少 Adobe 插件安装服务；安装 Creative Cloud 后重新打开 RECAST";
         using(var process=new Process {StartInfo=new ProcessStartInfo(installer,"/install \""+Path.GetFullPath(package)+"\"") {WorkingDirectory=Path.GetDirectoryName(installer),UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true}}) {

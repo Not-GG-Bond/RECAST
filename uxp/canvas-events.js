@@ -26,7 +26,7 @@ module.exports = function subscribe(ps, request) {
       topologyChanged=false;send(payload);
     }catch(_){ /* A closing document will send another notification. */ }
   }
-  let dialog=false, toolSession='';
+  let dialog=false, toolSession='', inputRevision=0;
   function changed(event,detail){
     if(stopped)return;
     clearTimeout(timer);const id=++ticket;
@@ -38,6 +38,7 @@ module.exports = function subscribe(ps, request) {
     if(event==='modalStateChanged'||event==='toolModalStateChanged'){
       const state=detail?.state?._value??detail?.state;
       const entered=state==='enter'||(state==null && detail?.level>0);
+      if(event==='toolModalStateChanged')inputRevision++;
       if(entered||state==='exit'||detail?.level===0){
         if(event==='modalStateChanged')dialog=Number.isFinite(detail?.level)?detail.level>0:entered;
         else toolSession=entered?String(detail?.tool?.ID||detail?.tool?.id||'unknown'):'';
@@ -49,7 +50,7 @@ module.exports = function subscribe(ps, request) {
   }
   const events=['select','close','open','deselect','inverse','historyStateChanged','modalStateChanged','toolModalStateChanged','crop'];
   ps.action.addNotificationListener(events,changed);changed();
-  const stopDisplay=require('./background-display.js').subscribe(ps,request,inside=>!toolSession && (inside || !dialog));
+  const stopDisplay=require('./background-display.js').subscribe(ps,request,inside=>!toolSession && (inside || !dialog),()=>inputRevision);
   const stop=()=>{stopped=true;stopDisplay();++ticket;clearTimeout(timer);ps.action.removeNotificationListener(events,changed);};
   // A COM script can replace the active document without a notification.
   // Observe the host's cached caption revision only. No idle PS polling.

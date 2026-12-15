@@ -7,7 +7,7 @@ p=argparse.ArgumentParser();p.add_argument('--source',type=Path,default=ROOT/'ho
 out=ROOT/'test-results/properties-bridge-0165'/f'{a.label}-{uuid.uuid4().hex[:8]}'
 out.mkdir(parents=True)
 api=(ROOT/'host/ApiClient.cs').read_text('utf-8-sig')
-shared=out/'JsonShared.cs';shared.write_text(api[:api.index('public sealed class ApiClient')]+'}\n','utf-8-sig')
+shared=out/'JsonShared.cs';shared.write_text(api[:api.index('public sealed partial class ApiClient')]+'}\n','utf-8-sig')
 sources=[a.source,ROOT/'host/BuildInfo.cs',shared,ROOT/'tests/PropertiesBridgeLifecycleTests.cs']
 exe=out/'PropertiesBridgeLifecycleTests.exe'
 refs=['System.dll','System.Core.dll','System.Drawing.dll','System.Net.Http.dll','System.Web.Extensions.dll']

@@ -359,7 +359,7 @@ public sealed partial class FillBar : Form {
                 if(switched && initialized)Post(new{canvasMaterial=new{clear=true}});
             }
         }
-        Volatile.Write(ref bridgeActivitySnapshot,new{busy=job!=null,capturingReference=capturingReference,placing=placing,photoshopExecuting=PhotoshopScriptGate.Executing,pending=results.Count(r=>r.Pending),stage=stage,taskbarWidth=Width,taskbarHeight=Height,materialViewRevision=materialViewRevision});
+        Volatile.Write(ref bridgeActivitySnapshot,new{busy=job!=null,capturingReference=capturingReference,placing=placing,photoshopExecuting=PhotoshopScriptGate.Executing,pending=results.Count(r=>r.Pending),stage=stage,returnWait=results.Any(r=>r.Pending)?returnWait:"",taskbarWidth=Width,taskbarHeight=Height,materialViewRevision=materialViewRevision});
         if(pluginUpdates!=null && !closing && lastPostedUpdateIdle!=UpdateIdle){lastPostedUpdateIdle=UpdateIdle;PostPluginUpdate();}
     }
     string FilePath(string name) { return Path.Combine(folder,name); }
@@ -505,7 +505,7 @@ public sealed partial class FillBar : Form {
         return lastPropertiesContext??(object)new{contextPending=true};
     }
     Task<object> PropertiesRequest(string path,Dictionary<string,object> data){
-        var task=new TaskCompletionSource<object>();
+        var task=new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
         lock(bridgeRequestsLock){
             if(closing || IsDisposed){task.SetException(new Exception("RECAST 正在关闭，请稍后重试。"));return task.Task;}
             bridgeRequests.Add(task);
@@ -1248,13 +1248,17 @@ public sealed partial class FillBar : Form {
         if(job!=null || results.Any(r=>r.Pending))Status();
         // Finish WebView/child-window initialization before consuming recovered
         // results, so placement cannot race the taskbar's first show/attachment.
-        if(startupMode.AllowPhotoshopReads && initialized && !capturingReference && !placing && results.Any(r=>r.Pending) && PlacementPolicy.CanPlace(focus,inputHeld,IdleMilliseconds()) && (placementPolling.Requested || (DateTime.UtcNow-lastPlacement).TotalSeconds>1))TryPlace();
+        if(startupMode.AllowPhotoshopReads && initialized && !capturingReference && !placing && results.Any(r=>r.Pending)){
+            if(!PlacementPolicy.CanPlace(focus,inputHeld,IdleMilliseconds()))returnWait=focus==FillForeground.Other?"other-app":focus==FillForeground.Dialog?"dialog":"input";
+            else if(placementPolling.Requested || (DateTime.UtcNow-lastPlacement).TotalSeconds>1)TryPlace();
+        }
     }
     void RequestPlacement(){
         if(placing || !results.Any(r=>r.Pending)){Status();return;}
         placementPolling.Request(results.Where(r=>r.Pending).Select(r=>r.Id));
         Status("已安排回填 · 等待 PS 空闲","waiting");
     }
+    string returnWait="";
     bool SafeReturnNow(bool manual){
         if(ReturnInFlight || sceneModal || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
         IntPtr front=GetForegroundWindow();
@@ -1266,10 +1270,23 @@ public sealed partial class FillBar : Form {
     }
     async void TryPlace() {
         if(!SafeReturnNow(placementPolling.Requested)){
+            returnWait=sceneModal?"modal":previewIndicator?"crop":canvasRead!=null?"canvas-read":PhotoshopEditingState.Inspect((uint)photoshopPid,Handle)!=PropertiesInteraction.Idle?"editing":"interaction";
             if(placementPolling.Requested && previewIndicator && job==null)Status("请先完成或取消裁剪，再自动回填","waiting");
             return;
         }
-        const bool background=false; // Require the original active document even after asynchronous preparation.
+        var stamp=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
+        var front=GetForegroundWindow();var bar=Handle;var main=photoshop;var pid=(uint)photoshopPid;
+        bool sampled=GetLastInputInfo(ref stamp);
+        Func<bool> quietNow=()=>{
+            var now=new LastInput{Size=stamp.Size};
+            return sampled && GetLastInputInfo(ref now) && IsWindowEnabled(main) && !IsIconic(main) &&
+                PlacementPolicy.CrossCanvas(unchecked((uint)Environment.TickCount-now.Time),stamp.Time==now.Time,front==GetForegroundWindow(),
+                    new[]{1,2,4,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0)) &&
+                PhotoshopEditingState.Inspect(pid,bar)==PropertiesInteraction.Idle && !sceneModal && !closing && !preparingUpdate;
+        };
+        bool quiet=quietNow();
+        returnWait=quiet?"checking":"quiet-gap";
+        placementPolling.WakeOnIdle(quiet);
         if(preparingUpdate)return;
         if(capturingReference || placing || !results.Any(r=>r.Pending))return;
         string generationPhase=phase,generationStage=stage;
@@ -1284,14 +1301,14 @@ public sealed partial class FillBar : Form {
             // UXP rechecks both live documents before accepting any pixels.
             var process=Process.GetProcessById(photoshopPid);
             int observed=lastSceneDocument;
-            if(!explicitRequest && slotsByMarker.Count>0 && observed>0 && DateTime.UtcNow-lastSceneAt<TimeSpan.FromSeconds(45) &&
+            if(!quiet && !explicitRequest && slotsByMarker.Count>0 && observed>0 && DateTime.UtcNow-lastSceneAt<TimeSpan.FromSeconds(45) &&
                 !results.Any(r=>r.Pending && Convert.ToInt32(r.Meta["docId"])==observed)){
                 var session=PhotoshopSession(process);
                 foreach(var candidate in results.Where(r=>r.Pending && Json.Str(r.Meta,"photoshopSession")==session &&
                     slotsByMarker.ContainsKey(Json.Str(r.Meta,"displaySlot"))).OrderBy(VariantGallery.Number).ToArray()){
                     await PrepareDisplay(candidate,observed);
                     if(closing || IsDisposed)return;
-                    if(offer==null)continue;
+                    if(offer==null || Convert.ToInt32(offer["active"])!=observed)continue;
                     if(lastSceneDocument==observed)placementPolling.Park(pendingKey,observed,DateTime.UtcNow);
                     Status("结果已保存 · 等待操作间隙自动回填","waiting");return;
                 }
@@ -1302,7 +1319,7 @@ public sealed partial class FillBar : Form {
             if(!results.Any(r=>r.Pending))return;
             var matching=results.Where(r=>r.Pending && documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && Json.Str(r.Meta,"docName")==Json.Str(d,"docName"))).ToList();
             if(matching.Count==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("结果已保存 · 等待原文档可用后自动载入","waiting");return;}
-            var active=matching.Where(r=>documents.Any(d=>PendingPlacement.ActiveTarget(r,d))).ToArray();
+            var active=PendingPlacement.Eligible(matching,documents,PhotoshopSession(process),quiet);
             if(active.Length==0){
                 var current=documents.FirstOrDefault(d=>Json.Bool(d,"active"));
                 if(current==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);
@@ -1311,19 +1328,26 @@ public sealed partial class FillBar : Form {
                     placementPolling.Park(pendingKey,activeId,DateTime.UtcNow);
                     foreach(var candidate in matching.Where(r=>Json.Str(r.Meta,"displaySlot").Length>0).OrderBy(VariantGallery.Number)){
                         await PrepareDisplay(candidate,activeId);
-                        if(offer!=null || closing || IsDisposed)break;
+                        if((offer!=null && Convert.ToInt32(offer["active"])==activeId) || closing || IsDisposed)break;
                     }
                 }
                 var shown=matching.FirstOrDefault(r=>slotsByMarker.Values.Any(s=>s.shown && s.result==r));
-                if(shown!=null)Status("已回填至「"+Json.Str(shown.Meta,"docName")+"」· 智能对象待整理","waiting");
+                if(shown!=null)Status("预览已写入「"+Json.Str(shown.Meta,"docName")+"」· 智能对象待整理","waiting");
                 else if(offer!=null)Status("结果已保存 · 等待操作间隙自动回填","waiting");
-                else Status("结果已保存 · 回到「"+Json.Str(matching[0].Meta,"docName")+"」后自动回填","waiting");return;
+                else Status("结果已保存 · 等待 PS 空闲后自动回填","waiting");return;
             }
             var compatible=active.Where(r=>documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && (!r.Meta.ContainsKey("docWidth") || (Convert.ToInt32(r.Meta["docWidth"])==Convert.ToInt32(d["docWidth"]) && Convert.ToInt32(r.Meta["docHeight"])==Convert.ToInt32(d["docHeight"]))))).ToArray();
             if(compatible.Length==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("画布尺寸已变化，恢复原尺寸后自动回填","waiting");return;}
             string nextResult=placementPolling.Next(compatible.Select(r=>r.Id),DateTime.UtcNow,explicitRequest);
             if(nextResult==null){Status("结果已保存 · 暂不可用的方案稍后重试载入","waiting");return;}
             var result=attempted=compatible.First(r=>r.Id==nextResult);
+            var focused=documents.First(d=>Json.Bool(d,"active"));
+            bool background=!PendingPlacement.ActiveTarget(result,focused);
+            returnWait=background?"cross-canvas":"active-canvas";
+            if(background){
+                if(!quietNow())throw new OperationCanceledException();
+                Photoshop.ReturnPermit.Value=quietNow;
+            }
             // Waiting polls do not create another placement log. The separate
             // DocumentsInfo diagnostic already measures that read transaction.
             timing=new PhotoshopDiagnostics(PhotoshopDiagnosticOperation.Placement);timing.Deferred();
@@ -1333,7 +1357,7 @@ public sealed partial class FillBar : Form {
             timing.Stage(PhotoshopDiagnosticStage.PreparationBegin);
             if(ColorPreset.Required(result.Meta)) {
                 Status("正在应用我的调色预设…","compose");
-                string preparedPath=ResultPath(result);int presetDocument=Convert.ToInt32(result.Meta["docId"]);
+                string preparedPath=ResultPath(result);int presetDocument=Convert.ToInt32(focused["docId"]);
                 if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
                 await Task.Run(()=>ColorPreset.ApplyFile(preparedPath,presetDocument));result.Meta["colorPresetApplied"]=true;
                 if(gallery!=null)gallery.Invalidate(ResultPath(result));SaveResults();
@@ -1386,8 +1410,8 @@ public sealed partial class FillBar : Form {
             Status("等待操作结束后自动回填","waiting");
         }
         catch(PhotoshopBusyException){placementPolling.Wait(pendingKey,DateTime.UtcNow);if(timing!=null)timing.Deferred();Status("结果已保存 · PS 忙碌，稍后自动重试载入","waiting");}
-        catch(Exception ex){if(attempted==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);else placementPolling.Failed(attempted.Id,DateTime.UtcNow);if(timing!=null)timing.Failed();Status("回填未完成 · "+ex.Message,"waiting");}
-        finally{if(timing!=null)timing.Dispose();placing=false;if(job!=null)Status(generationPhase,generationStage);else UpdateBridgeActivity();}
+        catch(Exception ex){returnWait="placement-error";if(attempted==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);else placementPolling.Failed(attempted.Id,DateTime.UtcNow);if(timing!=null)timing.Failed();Status("回填未完成 · "+ex.Message,"waiting");}
+        finally{Photoshop.ReturnPermit.Value=null;if(timing!=null)timing.Dispose();placing=false;if(job!=null)Status(generationPhase,generationStage);else UpdateBridgeActivity();}
     }
     string BatchFailureStatus() {
         var batch=results.Where(r=>Json.Str(r.Meta,"batchId")==currentBatchId).ToArray();

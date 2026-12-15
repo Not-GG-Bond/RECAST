@@ -6,6 +6,8 @@ class ContextPlacementTests {
     static void Main(){
         DateTime now=DateTime.UtcNow;
         var q=new PlacementPolling();
+        q.Park("B",11,now);q.WakeOnIdle(false);Check(!q.Due("B",now),"editing keeps parked batch asleep");
+        q.WakeOnIdle(true);Check(q.Due("B",now),"idle wakes parked batch immediately");
         q.Park("B",11,now);
         Check(!q.ObserveDocument(11,false)&&!q.Due("B",now.AddSeconds(90)),"Editing the other canvas does not repeatedly query Photoshop");
         Check(q.Due("B",now.AddSeconds(121)),"Missing panel events have a recovery path");

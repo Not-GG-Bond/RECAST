@@ -14,7 +14,7 @@ class PropertiesBridgeLifecycleTests {
         var client=new TcpClient("127.0.0.1",port);
         byte[] bytes=Encoding.UTF8.GetBytes(request);client.GetStream().Write(bytes,0,bytes.Length);return client;
     }
-    static string Request(int port,string path,string body) { return "POST "+path+" HTTP/1.1\r\nHost: 127.0.0.1:"+port+"\r\nContent-Type: application/json\r\nX-AI-Fill-Panel: 1\r\nContent-Length: "+Encoding.UTF8.GetByteCount(body)+"\r\n\r\n"+body; }
+    static string Request(int port,string path,string body) { return "POST "+path+" HTTP/1.1\r\nHost: 127.0.0.1:"+port+"\r\nContent-Type: application/json\r\nX-RECAST-Panel: 1\r\nContent-Length: "+Encoding.UTF8.GetByteCount(body)+"\r\n\r\n"+body; }
     static bool Closed(TcpClient client) { try { return client.Client.Poll(1000,SelectMode.SelectRead) && client.Available==0; } catch(SocketException) { return true; } }
     static async Task<bool> WaitClosed(TcpClient client,int milliseconds) {
         var timer=Stopwatch.StartNew();while(timer.ElapsedMilliseconds<milliseconds){if(Closed(client))return true;await Task.Delay(20);}return Closed(client);

@@ -35,7 +35,7 @@ public sealed class PropertiesBridge:IDisposable {
         this.dispatch=dispatch;this.appearance=appearance;this.activity=activity;this.theme=theme;stopped=stop.Token;listener=new TcpListener(IPAddress.Loopback,port);listener.Start(8);Accept();
     }
     async void Accept(){while(!stopped.IsCancellationRequested){try{
-        var client=await listener.AcceptTcpClientAsync();
+        var client=await listener.AcceptTcpClientAsync().ConfigureAwait(false);
         lock(clientsGate){if(disposed!=0){Close(client);break;}clients.Add(client);}
         Handle(client);
     }catch(ObjectDisposedException){break;}catch(SocketException){if(stopped.IsCancellationRequested)break;}}}

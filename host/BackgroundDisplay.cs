@@ -9,15 +9,8 @@ public sealed partial class FillBar {
     // marker from this exact document/layer. No path or PS command is accepted.
     // The dedicated fixture run additionally rejects all user documents.
     static bool FixtureOnly {get{return Environment.GetEnvironmentVariable("RECAST_DISPLAY_TRIAL")=="fixture-1.1.5";}}
-    // Do not reserve a layer on live artwork before PS stroke testing.
-    // The isolated integration build may opt in to exercise larger samples.
-    static bool DisplayEnabled {get{
-#if RECAST_INTEGRATION
-        return true;
-#else
-        return FixtureOnly;
-#endif
-    }}
+    // Require a panel with input revision tracking and confirmed no-write receipts.
+    static bool DisplayEnabled {get{return FixtureOnly && Environment.GetEnvironmentVariable("RECAST_DISABLE_BACKGROUND_DISPLAY")!="1";}}
     // Only use the event-capable panel that negotiated the display protocol.
     bool CanReserveDisplay {get{return DisplayEnabled && (DateTime.UtcNow-listenerAt).TotalSeconds<=15 && lastSceneCount>=2 && !sceneModal && !placing && !closing;}}
     sealed class DisplaySlot {
@@ -78,6 +71,9 @@ public sealed partial class FillBar {
     async Task PrepareDisplay(FillResult result,int activeId){
         DisplaySlot slot;string marker=Json.Str(result.Meta,"displaySlot");
         if((BatchLayer.Single(result.Meta) && !BatchLayer.Shared(result.Meta)) || activeId<=0 || marker=="" || !slotsByMarker.TryGetValue(marker,out slot) || slot.shown || slot.issued || slot.abandoned || slot.rendering || slot.cleanup || ColorPreset.Required(result.Meta))return;
+        if(slot.lease!=null && slot.active!=activeId && offer!=null && Json.Str(offer,"lease")==slot.lease){
+            offer=null;slot.lease=null;slot.pixels=null;
+        }
         if(slot.lease!=null && slot.active==activeId && DateTime.UtcNow<slot.expires)return;
         if(offer!=null && slotsByMarker.Values.Any(s=>s.lease==Json.Str(offer,"lease") && DateTime.UtcNow<s.expires))return;
         slot.rendering=true;
@@ -95,14 +91,15 @@ public sealed partial class FillBar {
         if(!DisplayEnabled || startupMode.IsDiagnostic || !startupMode.AllowPhotoshopReads)return new{disabled=true};
         string action=Json.Str(data,"displayRequest");
         if(action=="listen"){
-            if(Json.Str(data,"protocol")!="1")return new{disabled=true};
+            if(Json.Str(data,"protocol")!="2")return new{disabled=true};
             listenerAt=DateTime.UtcNow;
             if(offer!=null){var pending=slotsByMarker.Values.FirstOrDefault(s=>s.lease==Json.Str(offer,"lease"));
                 if(pending!=null && !pending.issued && pending.expires>DateTime.UtcNow){
                     if(placing || closing || preparingUpdate || !SafeReturnNow(false) || IdleMilliseconds()<1200){await Task.Delay(750);return null;}
                     return offer;
                 }
-                if(pending!=null){pending.pixels=null;pending.abandoned=true;}offer=null;placementPolling.Ready();
+                if(pending!=null && !pending.issued){pending.pixels=null;pending.lease=null;}
+                offer=null;placementPolling.Ready();
             }
             if(returnListener!=null)return null;
             var waiting=returnListener=new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -114,13 +111,21 @@ public sealed partial class FillBar {
         if(!slotsByMarker.TryGetValue(marker,out slot) || slot.lease==null || slot.lease!=Json.Str(data,"lease"))return null;
         if(action=="finish" && slot.issued && !slot.shown && !slot.abandoned){
             int history;
-            if(Json.Bool(data,"verified") && Int32.TryParse(Json.Str(data,"history"),out history) && history>0 && history!=Convert.ToInt32(slot.proof["history"])){
+            if(!Json.Bool(data,"untouched") && Json.Bool(data,"verified") && Int32.TryParse(Json.Str(data,"history"),out history) && history>0 && history!=Convert.ToInt32(slot.proof["history"])){
                 slot.proof["history"]=history;slot.shown=true;
-                if(job==null)Status("已回填至「"+Json.Str(slot.result.Meta,"docName")+"」· 智能对象待整理","waiting");
-            }else if(Json.Bool(data,"untouched")){slot.issued=false;slot.abandoned=true;slot.lease=null;}else slot.abandoned=true;
+                if(job==null)Status("预览已写入「"+Json.Str(slot.result.Meta,"docName")+"」· 智能对象待整理","waiting");
+            }else if(!Json.Bool(data,"verified") && Json.Bool(data,"untouched")){
+                // Retry only a confirmed pre-write interruption, never an uncertain write.
+                slot.issued=false;slot.lease=null;
+                placementPolling.Wait(PendingPlacementKey(),DateTime.UtcNow);return true;
+            }else slot.abandoned=true;
             placementPolling.Ready();return true;
         }
         if((lastSceneDocument>0 && lastSceneDocument!=slot.active && DateTime.UtcNow-lastSceneAt<TimeSpan.FromSeconds(5)) || slot.issued || slot.abandoned || slot.cleanup || slot.result==null || !slot.result.Pending || slot.expires<DateTime.UtcNow || !SafeReturnNow(false) || placing || closing || preparingUpdate || IdleMilliseconds()<1200)return null;
+        if(action=="reject"){
+            if(offer!=null && Json.Str(offer,"lease")==slot.lease)offer=null;
+            slot.pixels=null;slot.lease=null;slot.abandoned=true;placementPolling.Ready();return true;
+        }
         if(action=="pixels")return slot.pixels;
         if(action!="claim" || slot.pixels==null)return null;
         slot.pixels=null;slot.issued=true;slot.expires=DateTime.UtcNow.AddSeconds(8);offer=null;return true;

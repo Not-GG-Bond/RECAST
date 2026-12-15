@@ -311,9 +311,9 @@ if(!BACKGROUND && doc!==previous)throw new Error('请先切回生成时的原文
 if(typeof META.docWidth!=='undefined' && !(Math.abs(doc.width.as('px')-META.docWidth)<=0.01 && Math.abs(doc.height.as('px')-META.docHeight)<=0.01))throw new Error('生成期间画布尺寸发生变化，请恢复尺寸后载入，或按新画布重新生成。');
 var oldLayer=doc.activeLayer,oldChannels=doc.activeChannels,oldUnits=app.preferences.rulerUnits,oldDialogs=app.displayDialogs,selectionChannel=null,selectionStored=false,layer=null,complete=false;
 "+BatchLayer.PreviewValidation+@"
-validatePreview();
 try{
  app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;app.activeDocument=doc;
+ validatePreview();
  var selected=false;try{doc.selection.bounds;selected=true;}catch(noSelection){}
  // Store the exact selection in a private alpha channel in the target. No
  // full-canvas grayscale document, conversion or document switch is needed.

@@ -12,6 +12,14 @@ public static class PendingPlacement {
     public static bool ActiveTarget(FillResult result,Dictionary<string,object> document){
         return document!=null && Json.Bool(document,"active") && Convert.ToInt32(document["docId"])==Convert.ToInt32(result.Meta["docId"]) && Json.Str(result.Meta,"docName")==Json.Str(document,"docName");
     }
+    public static FillResult[] Eligible(IEnumerable<FillResult> pending,Dictionary<string,object>[] documents,string session,bool quiet){
+        var focus=documents.FirstOrDefault(d=>Json.Bool(d,"active"));
+        if(focus==null)return new FillResult[0];
+        return pending.Where(r=>r.Pending && documents.Any(d=>
+            Convert.ToInt32(d["docId"])==Convert.ToInt32(r.Meta["docId"]) && Json.Str(d,"docName")==Json.Str(r.Meta,"docName") &&
+            (Json.Bool(d,"active") || (quiet && session.Length>0 && Json.Str(r.Meta,"photoshopSession")==session && r.Meta.ContainsKey("docWidth") && r.Meta.ContainsKey("docHeight")))))
+            .OrderByDescending(r=>ActiveTarget(r,focus)).ToArray();
+    }
     public static int Reconcile(IEnumerable<FillResult> results,Dictionary<string,object>[] documents,string session) {
         if(documents==null)throw new ArgumentNullException("documents");
         int changed=0;

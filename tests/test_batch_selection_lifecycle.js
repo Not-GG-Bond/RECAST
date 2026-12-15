@@ -29,7 +29,7 @@ function fixture(body, options = {}) {
   function ActionReference() {}
   ActionReference.prototype.putEnumerated = function () {};
   const context = {
-    doc, oldChannels: active, selectionChannel: null, selectionStored: false,
+    doc, previewLayer: null, oldChannels: active, selectionChannel: null, selectionStored: false,
     target: options.existing ? layer : null, compId: 0, displayCompName: 'chosen-old-comp',
     meta: { containerCompName: 'incoming-comp', bounds: [0, 0, 30, 20] }, containerPath: 'candidate.psd',
     SelectionType: { REPLACE: 1 }, ElementPlacement: { PLACEATBEGINNING: 1, PLACEBEFORE: 2 }, DialogModes: { NO: 0 },

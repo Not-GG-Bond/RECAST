@@ -67,6 +67,8 @@ function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(ti
     }
     static object RunWithoutRedraw(string body) {return Execute(body,true);}
     const string SceneStringify = @"function j(v){if(v===null)return 'null';var t=typeof v;if(t==='string')return String.fromCharCode(34)+v.replace(/[\\\x22\u0000-\u001f]/g,function(c){return String.fromCharCode(92)+'u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4);})+String.fromCharCode(34);if(t==='number'||t==='boolean')return String(v);var a=[],i;if(v instanceof Array){for(i=0;i<v.length;i++)a.push(j(v[i]));return '['+a.join(',')+']';}for(i in v)if(v.hasOwnProperty(i))a.push(j(i)+':'+j(v[i]));return '{'+a.join(',')+'}';}";
+    // Follows this placement across disk awaits, never unrelated panel requests.
+    internal static readonly System.Threading.AsyncLocal<Func<bool>> ReturnPermit=new System.Threading.AsyncLocal<Func<bool>>();
     static object Execute(string body,bool suppressRedraw) {
         using(var diagnostic=new PhotoshopDiagnostics())using(var gate=new PhotoshopScriptGate()) {
         diagnostic.Stage(PhotoshopDiagnosticStage.GateAcquired);
@@ -85,6 +87,8 @@ function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(ti
             diagnostic.Stage(PhotoshopDiagnosticStage.FloatingReady);
             using(var repaint=suppressRedraw?PhotoshopRedrawScope.Begin():null) {
                 diagnostic.Stage(PhotoshopDiagnosticStage.GuardReady);
+                var permit=ReturnPermit.Value;
+                if(permit!=null && !permit())throw new OperationCanceledException();
                 diagnostic.Stage(PhotoshopDiagnosticStage.ScriptBegin);
                 output=Convert.ToString(app.GetType().InvokeMember("DoJavaScript",BindingFlags.InvokeMethod,null,app,new object[] { script }));
                 diagnostic.Stage(PhotoshopDiagnosticStage.ScriptComplete);

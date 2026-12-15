@@ -24,6 +24,7 @@ internal sealed class PlacementPolling {
     // An inactive target is parked until a document event or caption change.
     // A long fallback permits recovery from missed startup-panel notifications.
     int parkedDocument;
+    public void WakeOnIdle(bool quiet){if(quiet && parkedDocument!=0)Ready();}
     public void Park(string pending,int activeId,DateTime now){
         key=pending;parkedDocument=activeId;failures=0;next=now.AddMinutes(2);
     }
