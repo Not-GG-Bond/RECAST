@@ -21,7 +21,7 @@ function realm(saved={}){
   const ctx={document,chrome,window:{chrome,addEventListener(){},aiFillLayout:{active:()=>true,apply(){},sync(){},closeOptions(){},closeSkills(){}}},
     Event:function(type){this.type=type;},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn){timers.set(++sequence,fn);return sequence;},clearTimeout(id){timers.delete(id);},
-    draftUndo:null, referencesOpen:false,settingsLoaded:true, composing:false, settingsAttempt:null,settingsDirty:()=>false,
+    native:true,submission:0,draftUndo:null, referencesOpen:false,settingsLoaded:true, composing:false, settingsAttempt:null,settingsDirty:()=>false,
     syncJob(){ctx.busy=ctx.generating;},generating:false,
     $:id=>nodes[id],moveRepairSession:'',moveRepairPreparing:false,busy:false,importing:false,switching:false,initializing:false,opening:false,
     waitForInitialDraft:()=>ready,references:[],settings:{generationChannel:'flowith',flowithModel:'original',flowithFreeMode:true},defaults:{},fields:[],key:'',
@@ -81,6 +81,6 @@ if(require.main===module)(async()=>{
  const final=clear.sent.findLast(x=>x.command==='ui-taskbar').data;
  const nativeReopen=realm();nativeReopen.receive(final);
  check(nativeReopen.ctx.window.aiFillProductSkills.count('remove-product')===3&&nativeReopen.ctx.window.aiFillProductSkills.count('product-lighting')===1&&nativeReopen.ctx.window.aiFillProductSkills.count('move-repair')===4,'late direct clear save preserves all skill quantities on native reopen');
- check(final.prompt===''&&final.workflow===''&&final.count==='4'&&final.countExplicit,'clear removes text/skill selection without resetting ordinary quantity');
+ check(final.prompt===''&&final.workflow==='remove-product'&&final.count==='4'&&final.countExplicit,'clear removes text and retains the active skill without resetting ordinary quantity');
  console.log('Checks: '+checks+'; production JavaScript entry paths only, not Photoshop acceptance.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

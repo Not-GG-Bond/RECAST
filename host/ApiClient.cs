@@ -170,7 +170,7 @@ public sealed partial class ApiClient : IDisposable {
     public Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide) {
         return Generate(settings,key,prompt,images,size,token,mask,rectangleGuide,null);
     }
-    public async Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide,Action submissionStarting,Action downloading=null) {
+    public async Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide,Action submissionStarting,Action downloading=null,Action<string> rememberDownload=null) {
         string protocol = Json.Str(settings,"imageProtocol","openai");
         if (protocol == "gemini") return await GenerateGemini(settings,key,prompt,images,token,mask,rectangleGuide,submissionStarting);
         if (protocol != "openai") throw new Exception("未知图片接口格式，请在 API 设置中重新选择。");
@@ -234,15 +234,20 @@ public sealed partial class ApiClient : IDisposable {
                 if (address.Length > 0) {
                     // Deliberately use a separate GET without the API Authorization header.
                     if(downloading!=null)downloading();
-                    using (var response = await downloads.GetAsync(ValidateUrl(address),token)) {
-                        response.EnsureSuccessStatusCode();
-                        outputs.Add(DataUrl(await response.Content.ReadAsByteArrayAsync()));
-                    }
+                    ValidateUrl(address);
+                    if(rememberDownload!=null && outputs.Count==0)rememberDownload(address);
+                    outputs.Add(await DownloadImage(address,token).ConfigureAwait(false));
                 }
             }
         }
         if (outputs.Count == 0) throw new Exception("未返回 data[].b64_json 或 data[].url。此版本需要同步的 OpenAI Images 兼容接口；异步任务接口需要单独适配。");
         return outputs.ToArray();
+    }
+    internal async Task<string> DownloadImage(string address,CancellationToken token){
+        using(var response=await downloads.GetAsync(ValidateUrl(address),token).ConfigureAwait(false)){
+            response.EnsureSuccessStatusCode();
+            return DataUrl(await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false));
+        }
     }
     static Dictionary<string,object> Extra(IDictionary<string,object> settings,string name) {
         string text = Json.Str(settings,name,"{}").Trim();

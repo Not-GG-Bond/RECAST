@@ -14,7 +14,7 @@ csc = 'C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 refs = ['System.dll', 'System.Core.dll', 'System.Web.Extensions.dll',
         'System.Security.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll']
 sources = [str(root / 'host/UpdatePackage.cs'), str(root / 'updates/Updater.cs')]
-helper = out / 'PSAIFillUpdater.exe'
+helper = out / 'RECAST-Updater.exe'
 subprocess.run([csc, '/nologo', '/target:winexe', '/platform:x64', '/out:' + str(helper)]
                + ['/r:' + ref for ref in refs] + sources, check=True)
 exe = out / 'UpdateTransactionTests.exe'

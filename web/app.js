@@ -7,7 +7,8 @@
   let generating = false, stopping = false, draftUndo = null;
   document.addEventListener('compositionstart', () => { composing = true; }, true);
   document.addEventListener('compositionend', () => { composing = false; }, true);
-  let acceptsNext=false, tasks=[], interrupted=[], submission=0;
+  window.addEventListener('blur',()=>{composing=false;});
+  let acceptsNext=false, tasks=[], interrupted=[], submission=0, returnList=[], returnBatch='', stopFor='', stopUntil=0;
   function syncJob() {
     const working=hostTaskBusy||hostPendingCount>0;
     busy=generating||smartOutpaintInFlight||(working&&!acceptsNext);
@@ -15,7 +16,7 @@
     const compact=document.body.classList.contains('taskbar-resting');
     $('generate').hidden = busy || (working&&compact); $('cancel').hidden = !busy && !(working&&compact);
     const queue=$('queue-open');
-    if(queue){queue.hidden=(!tasks.length&&!interrupted.length)||compact;queue.textContent=tasks.length>1?'任务 '+tasks.length:tasks.length?'任务':'恢复';}
+    if(queue){queue.hidden=(!tasks.length&&!interrupted.length&&!returnList.length)||compact;queue.textContent=tasks.length>1?'任务 '+tasks.length:tasks.length||returnList.length?'任务':'恢复';}
     $('cancel').disabled = waiting || stopping || !hostTaskBusy;
     const label = waiting ? '待载入' : stopping ? '停止中' : '停止';
     if ($('cancel').textContent !== label) $('cancel').textContent = label;
@@ -53,15 +54,52 @@
   document.addEventListener('taskbar-resting-change',syncJob);
   function renderQueue(){
     const list=$('queue-list');if(!list)return;
-    if(!tasks.length)window.aiFillLayout?.closeQueue?.();
-    for(const row of [...list.children])if(!tasks.some(t=>t.id===row.dataset.id)&&!interrupted.some(t=>t.receipt===row.dataset.id))row.remove();
+    if(!tasks.length&&!interrupted.length&&!returnList.length)window.aiFillLayout?.closeQueue?.();
+    for(const row of [...list.children])if(!tasks.some(t=>t.id===row.dataset.id)&&!interrupted.some(t=>t.receipt===row.dataset.id)&&!returnList.some(t=>'return-'+t.id===row.dataset.id))row.remove();
+    for(const group of returnList){
+      const id='return-'+group.id;
+      let row=[...list.children].find(r=>r.dataset.id===id);
+      if(!row){
+        row=document.createElement('div');row.dataset.id=id;row.append(document.createElement('span'));
+        for(const stop of [false,true]){
+          const b=document.createElement('button');b.type='button';b.textContent=stop?'停止回填':'重试';
+          b.onclick=async e=>{
+            e.stopPropagation();
+            if(stop&&b.textContent==='停止回填'){b.textContent='确认停止';setTimeout(()=>b.textContent='停止回填',3000);return;}
+            try{if(await request('place',{batchId:group.id,stop})===false)status('任务正忙或已结束，图片仍保留');}
+            catch(err){status(err.message);}
+          };row.append(b);
+        }
+        list.append(row);
+      }
+      const desc=`${group.document} · ${String(group.created||'').slice(11,19)} · ${group.running?'回填中':group.queued?'已排队':'待回填 '+group.count}`;
+      if(row.firstChild.textContent!==desc)row.firstChild.textContent=desc;
+      row.title=desc+' · '+group.id.slice(-6);row.children[1].disabled=group.queued||group.running;row.children[2].disabled=group.running;
+    }
     for(const item of interrupted){
       if([...list.children].some(row=>row.dataset.id===item.receipt))continue;
       const row=document.createElement('div'),label=document.createElement('span'),restore=document.createElement('button'),dismiss=document.createElement('button');
       row.dataset.id=item.receipt;label.textContent=item.document+' · 中断';label.title=item.model+' × '+item.count+' · 请核对原任务，避免重复计费';
       restore.type=dismiss.type='button';restore.textContent='取回提示词';dismiss.textContent='忽略';
-      restore.onclick=()=>{const field=$('prompt');if(field.value&&field.value!==item.prompt){status('请先保存当前提示词并清空输入框');return;}
-        field.value=item.prompt;field.dispatchEvent(new Event('input',{bubbles:true}));status('已恢复提示词，请核对原任务与参考图，未重新提交。');};
+      if(item.referenceCount)restore.textContent='恢复草稿';
+      restore.onclick=async()=>{
+        const field=$('prompt'),before=field.value;
+        if(composing||importing||references.length||before&&before!==item.prompt){status('请先保存并清空当前草稿和参考图');return;}
+        restore.disabled=true;
+        try{
+          const attached=item.referenceCount?await request('restore-references',{receipt:item.receipt}):[];
+          if(composing||importing||references.length||field.value!==before){status('输入内容已变化，未覆盖当前草稿');return;}
+          if(item.referenceCount&&attached.length!==item.referenceCount)throw Error('缺少参考图');
+          references=attached;
+          if(item.workflow && window.aiFillProductSkills?.supports(item.workflow) && item.workflow!=='move-repair' && !$('workflow').value){
+            $('workflow').value=item.workflow;
+            $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
+          }
+          field.value=attached.length?item.prompt:String(item.prompt||'').replace(/(?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图)[0-9]+/gu,'（参考图已移除）');
+          renderReferences();field.dispatchEvent(new Event('input',{bubbles:true}));
+          status('已取回草稿，请核对参考图、模型及技能。未重新提交');
+        }catch(err){status('参考图未能恢复，已保留原任务');}finally{restore.disabled=false;}
+      };
       dismiss.onclick=async()=>{try{await request('forget-interrupted',{receipt:item.receipt});interrupted=interrupted.filter(t=>t.receipt!==item.receipt);renderQueue();syncJob();}catch(e){status(e.message);}};
       row.append(label,restore,dismiss);list.append(row);
     }
@@ -70,7 +108,7 @@
       if(!row){row=document.createElement('div');row.dataset.id=t.id;
         const label=document.createElement('span'),stop=document.createElement('button');stop.type='button';stop.textContent='停止';
         stop.onclick=async e=>{e.stopPropagation();if(stop.textContent==='停止'){stop.textContent='确认停止';setTimeout(()=>stop.textContent='停止',3000);return;}
-          stop.disabled=true;try{await request('cancel-queued',{idRun:t.id});}catch(e){status(e.message);stop.disabled=false;}};
+          stop.disabled=true;try{if(await request('cancel-queued',{idRun:t.id})===false){stop.disabled=false;status('任务已结束或未找到，未重复停止');}}catch(e){status(e.message);stop.disabled=false;}};
         row.append(label,stop);list.append(row);}
       const label=(t.document||'读取画面')+' · '+(t.waiting?'排队中':t.percent+'%');if(row.firstChild.textContent!==label)row.firstChild.textContent=label;
     }
@@ -147,10 +185,14 @@
     }
     if (message.promptFromChat !== undefined) { acceptChatTransfer(message); return; }
     if (message.normalizeId) { imageNormalizer.normalize(message); return; }
+    if(Array.isArray(message.interrupted)){
+      interrupted=message.interrupted;renderQueue();syncJob();
+    }
     if (message.status !== undefined) {
       status(message.status); if (message.resolutionInfo !== undefined) { $('resolution-info').textContent = message.resolutionInfo; $('resolution-info').title = message.resolutionInfo; }
       if (!message.busy || message.jobId !== activeJobId) stopping = false;
-      activeJobId = message.jobId;
+      if(activeJobId!==message.jobId||!message.busy){stopFor='';stopUntil=0;}
+      activeJobId = message.jobId;returnBatch=message.batchId||'';returnList=message.returnList||[];
       acceptsNext=message.acceptsNext===true;tasks=message.taskList||[];renderQueue();
       if(acceptsNext && tasks.length && generating && tasks.some(t=>t.client===submission)){generating=false;delete $('count').dataset.requestedCount;}
       hostTaskBusy = !!message.busy; hostPendingCount = Math.max(0, Number(message.pending) || 0);
@@ -223,10 +265,10 @@
     draftUndo = null;
     const mapping = {}, normalized = next.map((reference, index) => ({ ...reference, mentionId: index + 1 }));
     const same = (a, b) => a === b || (a.source === 'canvas' && b.source === 'canvas');
-    const liveIds = new Set(Array.from($('prompt').value.matchAll(/([@＠]?(?:参考)?图)([0-9]+)/g), match => Number(match[2])));
+    const liveIds = new Set(Array.from($('prompt').value.matchAll(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu), match => Number(match[2])));
     // Old and removed references are remapped in one pass, including undo/redo.
     // Unknown stale labels cannot be rebound when a new image takes their number.
-    const ids = promptEditor ? promptEditor.referenceIds() : Array.from($('prompt').value.matchAll(/([@＠]?(?:参考)?图)([0-9]+)/g), match => Number(match[2]));
+    const ids = promptEditor ? promptEditor.referenceIds() : Array.from($('prompt').value.matchAll(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu), match => Number(match[2]));
     for (const id of ids) if (id > 0 && id <= next.length) {
       // A currently typed "图1" may intentionally describe the first image
       // the user is about to attach. Undo-only stale labels still stay detached.
@@ -239,7 +281,7 @@
     }
     if (promptEditor) promptEditor.remapReferenceIds(mapping, () => { references = normalized; });
     else {
-      const value = $('prompt').value.replace(/([@＠]?(?:参考)?图)([0-9]+)/g, (match, prefix, id) => !Object.prototype.hasOwnProperty.call(mapping, Number(id)) ? match : mapping[id] === null ? '（参考图已移除）' : prefix + mapping[id]);
+      const value = $('prompt').value.replace(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu, (match, prefix, id) => !Object.prototype.hasOwnProperty.call(mapping, Number(id)) ? match : mapping[id] === null ? '（参考图已移除）' : prefix + mapping[id]);
       references = normalized; $('prompt').value = value; $('prompt').dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
@@ -255,6 +297,7 @@
     $('count').disabled = opening || busy || importing || switching || initializing || $('workflow').value === 'stainless';
     $('reference-add').disabled = busy || importing;
     $('reference-canvas').disabled = busy || importing || switching;
+    $('reference-canvas').title=references.some(r=>r.source==='canvas')?'替换上一张 PS 画面参考图':'添加当前 PS 画面为参考图';
     $('canvas-copy').disabled = busy || importing || switching || initializing;
     $('reference-files').disabled = busy || importing;
     $('generate').disabled = opening || busy || switching || importing || initializing || moveRepairPreparing || !settingsLoaded;
@@ -316,7 +359,8 @@
   }, true);
   $('draft-clear').onpointerdown = event => event.preventDefault();
   $('draft-clear').onclick = async () => {
-    if (opening || composing || busy || importing || switching || initializing) return;
+    if(composing){status('请先确认输入法候选文字，再清空草稿');return;}
+    if (opening || busy || importing || switching || initializing) return;
     const before = snapshotDraft();
     if (!before.prompt && !before.references.length) return;
     importing = true; referenceBusy(); mentions.close();
@@ -325,8 +369,11 @@
       $('prompt').value = '';
       $('prompt').setSelectionRange(0, 0);
       $('prompt').dispatchEvent(new Event('input', { bubbles: true }));
-      renderReferences(); rememberRemoval(before);
+      // Before ui-init a clear also rejects any late, invisible skill selection.
+      if (!$('workflow').value) $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
+      renderReferences(false); rememberRemoval(before);
       window.recastFlushDraft?.();
+      if(native)await request('reference-draft',{references:[]});
       await updateLayout();
       await waitForInitialDraft('草稿尚未恢复，暂未覆盖已保存的数量和生成偏好。');
     } catch (error) { status(error.message); }
@@ -356,6 +403,7 @@
     finally { importing = false; referenceBusy(); }
   };
   $('reference-canvas').onclick = async () => {
+    if(composing){status('请先确认输入法候选文字，再更新参考图');return;}
     if (busy || importing || switching) return;
     importing = true; referenceBusy(); status('正在读取 PS 当前画面…');
     try {
@@ -749,11 +797,11 @@
     const workflow=$('workflow').value === 'stainless' || window.aiFillProductSkills?.supports($('workflow').value)?$('workflow').value:'';
     const productSkill=!!window.aiFillProductSkills?.supports(workflow);
     if(workflow==='move-repair' && !moveRepairSession){await reject('请重新选择移动修复，先保存移动前画面。');return;}
-    if (workflow !== 'stainless' && (isDesignFlow() ? !settings.designflowModel : isFlowith() ? !settings.flowithModel : (!settings.baseUrl || !settings.imageModel))) { if(window.recastSafety)window.recastSafety.warn('platform');else openSettings(); if (chatRequestId) await reject('请先在任务栏设置 API 地址和图片模型。'); return; }
     const crop=!chatRequestId&&!workflow&&$('generate').dataset.crop==='true';
+    if (!crop && workflow !== 'stainless' && (isDesignFlow() ? !settings.designflowModel : isFlowith() ? !settings.flowithModel : (!settings.baseUrl || !settings.imageModel))) { if(window.recastSafety)window.recastSafety.warn('platform');else openSettings(); if (chatRequestId) await reject('请先在任务栏设置 API 地址和图片模型。'); return; }
     const mode = crop?'expand':workflow ? 'material' : (window.aiFillLayout && window.aiFillLayout.active())?($('mode').value==='fill'?'fill':'auto'):$('mode').value || 'auto';
     const prompt = $('prompt').value.trim();
-    const invalidReference=()=>Array.from($('prompt').value.matchAll(/（参考图已移除）|[@＠](?:参考)?图([0-9]+)/g))
+    const invalidReference=()=>Array.from($('prompt').value.matchAll(/（参考图已移除）|(?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图)([0-9]+)/gu))
       .find(token=>!token[1] || !references.some(reference=>Number(reference.mentionId)===Number(token[1])));
     if(invalidReference()){
       await reject('提示词中有失效的参考图，请重新选择。');
@@ -779,7 +827,6 @@
   // A task-local shortcut: never rewrite the editor, workflow or ordinary draft.
   async function smartOutpaint() {
     if (opening || composing || !settingsLoaded || busy || switching || importing || initializing || smartOutpaintInFlight) return;
-    if (isDesignFlow() ? !settings.designflowModel : isFlowith() ? !settings.flowithModel : (!settings.baseUrl || !settings.imageModel)) { status('请先设置 API 地址和图片模型。'); return; }
     const inputs = references.map(({ name, dataUrl, role, note, mentionId, source }) => ({ name, dataUrl, role, note, mentionId, source }));
     const task = { prompt: smartOutpaintPrompt, mode: 'expand', promptMode: 'direct', smartOutpaint: true,
       count: 2, countExplicit: true, references: inputs };
@@ -818,15 +865,19 @@
   $('generate').onclick = () => generate();
   $('cancel').onclick = async () => {
     if (stopping || !hostTaskBusy) return;
-    stopping = true; syncJob(); status('正在停止本地任务 · 已提交的请求仍可能计费');
-    try { await request('cancel', activeJobId ? { jobId: activeJobId } : {}); }
+    if(!document.body.classList.contains('taskbar-resting') && (stopFor!==activeJobId || Date.now()>stopUntil)){
+      stopFor=activeJobId;stopUntil=Date.now()+3000;
+      status(`再次点击停止「${tasks[0]?.document||'当前任务'}」，已提交的请求仍可能计费`);return;
+    }
+    stopUntil=0;stopping = true; syncJob(); status('正在停止本地任务 · 已提交的请求仍可能计费');
+    try { if(await request('cancel', activeJobId ? { jobId: activeJobId } : {})===false){stopping=false;syncJob();status('任务已结束或已切换，未停止其他任务');} }
     catch (error) { stopping = false; syncJob(); status(error.message); }
   };
   $('place').onclick = async () => {
     const button=$('place');
     if(button.disabled || !hostPendingCount)return;
     requestingPlacement=true;button.disabled=true;
-    try { await request('place'); }
+    try { if(await request('place',{batchId:returnBatch})===false)status('任务已结束或正在回填，无需重复载入'); }
     catch(error){ status(error.message); }
     finally { requestingPlacement=false;button.disabled=placementLocked; }
   };

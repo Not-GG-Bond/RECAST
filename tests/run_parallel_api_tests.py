@@ -1,5 +1,5 @@
 """Real loopback HTTP concurrency barrier; never contacts a provider or Photoshop."""
-import base64,json,re,shutil,subprocess,threading,time
+import sys,base64,json,re,shutil,subprocess,threading,time
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from mock_api import IMAGE
@@ -23,9 +23,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200 if ok else 500);self.send_header('Content-Type','application/json');self.send_header('Content-Length',str(len(body)));self.end_headers();self.wfile.write(body)
 server=ThreadingHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
 fixture=OUT/'image.txt';fixture.write_text('data:image/png;base64,'+base64.b64encode(IMAGE).decode())
-exe=OUT/'ParallelApiTests.exe';release=ROOT/'dist/AI-Fill'
-shutil.copy2(release/'PSAIFill.exe',OUT/'PSAIFill.exe')
-refs=['System.dll','System.Core.dll','System.Drawing.dll','System.Net.Http.dll',str(release/'PSAIFill.exe')]
+exe=OUT/'ParallelApiTests.exe';release=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/RECAST'
+shutil.copy2(release/'RECAST.exe',OUT/'RECAST.exe')
+refs=['System.dll','System.Core.dll','System.Drawing.dll','System.Net.Http.dll',str(release/'RECAST.exe')]
 subprocess.run(['C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe','/nologo','/platform:x64','/out:'+str(exe)]+['/r:'+x for x in refs]+[str(ROOT/'tests/ParallelApiTests.cs')],check=True)
 try:
     subprocess.run([str(exe),f'http://127.0.0.1:{server.server_port}/v1',str(fixture)],check=True,timeout=35)

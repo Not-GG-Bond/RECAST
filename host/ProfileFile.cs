@@ -100,15 +100,28 @@ internal static class ProfileData {
     }
     internal static void RecoverSettings(Dictionary<string,object> data){data["remember"]=false;}
     internal static List<FillResult> History(string text){
-        var items=Json.Serializer().Deserialize<List<FillResult>>(text);
-        if(items==null)throw new InvalidDataException();
-        var ids=new HashSet<string>();
-        foreach(var item in items){
-            if(item==null || item.Meta==null || string.IsNullOrWhiteSpace(item.Id) || !ids.Add(item.Id))throw new InvalidDataException();
-            ResultStorage.PathFor("outputs",item);
-            int docId;
-            if(item.Pending && !int.TryParse(Json.Str(item.Meta,"docId"),out docId))throw new InvalidDataException();
+        bool damaged;
+        return ReadHistory(text,out damaged);
+    }
+    internal static List<FillResult> ReadHistory(string text,out bool damaged){
+        var serializer=Json.Serializer();var rows=serializer.Deserialize<object[]>(text);
+        if(rows==null)throw new InvalidDataException();
+        var ids=new HashSet<string>();var items=new List<FillResult>();damaged=false;
+        foreach(var row in rows){
+            try{
+                var item=serializer.ConvertToType<FillResult>(row);
+                if(item==null || item.Meta==null || string.IsNullOrWhiteSpace(item.Id))throw new InvalidDataException();
+                ResultStorage.PathFor("outputs",item);
+                int n;
+                if(item.Pending && (!int.TryParse(Json.Str(item.Meta,"docId"),out n) || n<1))throw new InvalidDataException();
+                foreach(var key in new[]{"docWidth","docHeight","variant","variantCount","layerId"})
+                    if(item.Meta.ContainsKey(key) && !int.TryParse(Json.Str(item.Meta,key),out n))throw new InvalidDataException();
+                if(!ids.Add(item.Id))throw new InvalidDataException();
+                items.Add(item);
+            }catch(OutOfMemoryException){throw;}catch(Exception){damaged=true;}
         }
+        if(damaged && items.Count==0)throw new InvalidDataException();
+        if(damaged)RecoverHistory(items);
         return items;
     }
     internal static void RecoverHistory(List<FillResult> items){

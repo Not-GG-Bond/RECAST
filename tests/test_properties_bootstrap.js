@@ -29,13 +29,13 @@ const photoshop = {
   } }
 };
 const sandbox = {
-  require: name => name === 'photoshop' ? photoshop : name === 'uxp' ? { entrypoints: { setup(value) { panel = value.panels['ai-fill-properties']; } } } : ControllerProbe,
+  require: name => name === 'photoshop' ? photoshop : name === 'uxp' ? { entrypoints: { setup(value) { panel = value.panels['recast-properties']; } } } : ControllerProbe,
   document: { documentElement: element(), body: element(), getElementById(id) { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); } },
   async fetch(url, options) {
     paths.push(url);
     if (url.endsWith('/v1/health')) {
       if (!healthy) throw new Error('connection refused');
-      return { ok: true, json: async () => ({ ok: true, protocol: 1, uiAppearance: 'ios', uiTheme: 'light', activity }) };
+      return { ok: true, json: async () => ({ ok: true, product:'RECAST', protocol: 1, uiAppearance: 'ios', uiTheme: 'light', activity }) };
     }
     assert.ok(url.endsWith('/v1/context'), 'bootstrap must not request generation or arbitrary execution');
     assert.equal(JSON.parse(options.body).panelRevision, 'generation-select-20261210', 'native fixture distinguishes concurrent selection from a cached older panel');
@@ -47,13 +47,13 @@ vm.createContext(sandbox); vm.runInContext(source, sandbox);
 const tick = async () => { for (let index = 0; index < 12; index++) await Promise.resolve(); };
 const starts = () => operations.filter(item => item[0] === 'batchPlay').length;
 (async () => {
-  assert.equal(pipl.PiPLs[0].HasTerminology.ScopeString, 'com.local.psaifill.generate');
+  assert.equal(pipl.PiPLs[0].HasTerminology.ScopeString, 'com.local.recast.generate');
   panel.show();
   const contexts = await Promise.all([sandbox.context(), sandbox.context(), sandbox.context(), sandbox.context()]);
   assert.ok(contexts.every(value => value.docId === 12));
   assert.equal(starts(), 1, 'concurrent refreshes share one native launcher invocation');
   const command = operations.find(item => item[0] === 'batchPlay')[1];
-  assert.equal(JSON.stringify(command), JSON.stringify([{ _obj: 'com.local.psaifill.generate', _options: { dialogOptions: 'silent' } }]));
+  assert.equal(JSON.stringify(command), JSON.stringify([{ _obj: 'com.local.recast.generate', _options: { dialogOptions: 'silent' } }]));
   assert.equal(sandbox.document.body.className, 'ios theme-light');
   assert.equal(reads, 0);
   console.log('PASS: offline panel coalesces simultaneous startup through its registered ScopeString event and applies shared theme');

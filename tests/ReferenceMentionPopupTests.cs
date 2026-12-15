@@ -33,7 +33,7 @@ class ReferenceMentionPopupTests : Form {
     }
     void Check(bool condition,string label){if(!condition)throw new Exception(label);passes++;Console.WriteLine("PASS: "+label);Console.Out.Flush();}
     async Task<string> Eval(string source){return await web.CoreWebView2.ExecuteScriptAsync(source);}
-    async Task Until(string source){for(int i=0;i<250;i++){if(await Eval("Boolean("+source+")")=="true")return;await Task.Delay(20);}throw new Exception("Timeout: "+source);}
+    async Task Until(string source){for(int i=0;i<250;i++){if(await Eval("Boolean("+source+")")=="true")return;await Task.Delay(20);}throw new Exception("Timeout: "+source+" "+await Eval("[window.popupErrors,document.getElementById('status')?.textContent,document.querySelectorAll('.reference-card').length]"));}
     async Task WaitPopup(){for(int i=0;i<100;i++){if(popup.Visible)return;await Task.Delay(20);}throw new Exception("Popup not shown; "+await Eval("JSON.stringify({focus:document.activeElement.id,text:p.value,errors:window.popupErrors})"));}
     async Task Set(string value){await Eval("p.value="+Json.Encode(value)+";p.focus();p.setSelectionRange(p.value.length,p.value.length);p.dispatchEvent(new Event('input',{bubbles:true}));");}
     async Task Key(string key,string code,int number){foreach(string kind in new[]{"keyDown","keyUp"})await web.CoreWebView2.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent",Json.Encode(new{type=kind,key=key,code=code,windowsVirtualKeyCode=number}));await Task.Delay(40);}
@@ -42,7 +42,7 @@ class ReferenceMentionPopupTests : Form {
         var message=Json.Object(e.WebMessageAsJson);string command=Json.Str(message,"command");var data=message.ContainsKey("data")?message["data"] as Dictionary<string,object>:null;object result=true;
         if(command=="reference-mentions"){lastMenu=data;snapshots++;popup.UpdateMenu(data,"dark");return;}
         if(command=="init")result=new{settings=new{baseUrl="https://example.invalid/v1",imageModel="gemini-nano-banana-2.1",imageProtocol="gemini"},apiKey="fixture",models=ModelCatalog.Presets,panel=new{pinned=false},referencePopup=true,references=new[]{new{mentionId=1,name="product.png",dataUrl=Thumbnail(),bytes=100},new{mentionId=2,name="lighting.png",dataUrl=Thumbnail(),bytes=100}}};
-        if(command=="ui-init")result=new{appearance="ios",theme="dark"};
+        if(command=="ui-init")result=new{appearance="ios",theme="dark",taskbar=new{},taskbarResting=false,editorExpanded=false};
         if(command=="expand")expands++;
         if(command=="preview-current-canvas"){previews++;await Task.Delay(220);result=new{dataUrl=Thumbnail()};}
         web.CoreWebView2.PostWebMessageAsJson(Json.Encode(new{id=Json.Str(message,"id"),ok=true,value=result}));

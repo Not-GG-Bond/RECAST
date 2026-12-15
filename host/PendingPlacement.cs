@@ -7,7 +7,7 @@ namespace PSAICanvas {
 // Photoshop must never be represented by an empty snapshot by the caller.
 public static class PendingPlacement {
     public const string Closed="document-closed";
-    public static bool Detached(FillResult result){return Json.Str(result.Meta,"placementState")==Closed;}
+    public static bool Detached(FillResult result){string state=Json.Str(result.Meta,"placementState");return state==Closed || state=="size-changed" || state=="user-stopped" || state=="needs-review";}
     public static bool Loaded(FillResult result){return !result.Pending && !Detached(result) && (Json.Str(result.Meta,"creationId").Length==0 || Json.Bool(result.Meta,"creationFilled"));}
     public static bool ActiveTarget(FillResult result,Dictionary<string,object> document){
         return document!=null && Json.Bool(document,"active") && Convert.ToInt32(document["docId"])==Convert.ToInt32(result.Meta["docId"]) && Json.Str(result.Meta,"docName")==Json.Str(document,"docName");
@@ -20,6 +20,13 @@ public static class PendingPlacement {
             (Json.Bool(d,"active") || (quiet && session.Length>0 && Json.Str(r.Meta,"photoshopSession")==session && r.Meta.ContainsKey("docWidth") && r.Meta.ContainsKey("docHeight")))))
             .OrderByDescending(r=>ActiveTarget(r,focus)).ToArray();
     }
+    public static void Stop(FillResult r,string reason){
+        r.Pending=false;r.Selected=false;r.Meta["placementState"]=reason;
+        r.Meta["placementStoppedAt"]=DateTime.Now.ToString("s");
+    }
+    static bool Changed(FillResult r,Dictionary<string,object> doc,string key){
+        return r.Meta.ContainsKey(key) && doc.ContainsKey(key) && Convert.ToInt32(doc[key])>0 && Convert.ToInt32(r.Meta[key])!=Convert.ToInt32(doc[key]);
+    }
     public static int Reconcile(IEnumerable<FillResult> results,Dictionary<string,object>[] documents,string session) {
         if(documents==null)throw new ArgumentNullException("documents");
         int changed=0;
@@ -27,8 +34,10 @@ public static class PendingPlacement {
             string capturedSession=Json.Str(result.Meta,"photoshopSession");
             var document=documents.FirstOrDefault(d=>Convert.ToInt32(d["docId"])==Convert.ToInt32(result.Meta["docId"]));
             if(document==null || (capturedSession.Length>0 && capturedSession!=session)) {
-                result.Pending=false;result.Selected=false;result.Meta["placementState"]=Closed;
-                result.Meta["placementStoppedAt"]=DateTime.Now.ToString("s");changed++;
+                Stop(result,Closed);changed++;
+            }else if(Changed(result,document,"docWidth") || Changed(result,document,"docHeight")){
+                // Even restoring the old dimensions cannot prove the contents are unchanged.
+                Stop(result,"size-changed");changed++;
             }else if(Json.Str(result.Meta,"docName")!=Json.Str(document,"docName")) {
                 // Save As changes the title without closing the original document.
                 result.Meta["docName"]=Json.Str(document,"docName");changed++;

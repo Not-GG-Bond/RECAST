@@ -31,31 +31,35 @@ class TaskbarRestHostTests:Form {
     }
     async Task Run(){
         try{
-            Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
-            Environment.SetEnvironmentVariable("PSAIFILL_STARTUP_MODE","webview");
-            Environment.SetEnvironmentVariable("PSAIFILL_PROPERTIES_PORT","0");
+            // Chromium normally suspends animation frames when the test HWND is outside the display.
+            Environment.SetEnvironmentVariable("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS","--disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows --disable-features=CalculateNativeWinOcclusion");
+            Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
+            Environment.SetEnvironmentVariable("RECAST_STARTUP_MODE","webview");
+            Environment.SetEnvironmentVariable("RECAST_PROPERTIES_PORT","0");
             using(var gate=new PhotoshopScriptGate())using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset)){
                 bar=new FillBar(signal);bar.Location=new Point(-28000,-28000);
                 var timer=(System.Windows.Forms.Timer)Get("restTimer");timer.Stop();bar.Show();
                 var ready=Stopwatch.StartNew();while(!(bool)Get("initialized") && ready.ElapsedMilliseconds<15000)await Task.Delay(20);
                 Check((bool)Get("initialized"),"actual packaged taskbar initialized offscreen");
                 ((System.Windows.Forms.Timer)Get("timer")).Stop();timer.Stop();web=(WebView2)Get("web");bar.Show();
-                bar.SizeChanged+=delegate{if(trialClock!=null && (bool)Get("taskbarResting") && nativeStart<0)nativeStart=trialClock.Elapsed.TotalMilliseconds;};
-                await Eval(@"window.restTrace=null;document.addEventListener('taskbar-resting-change',()=>{
-                    if(!window.restTrace || !aiFillResting.active())return;
+                bar.VisibleChanged+=delegate{if(!bar.Visible && !bar.Disposing && !(bool)Get("closing"))bar.BeginInvoke((Action)(()=>{if(!bar.IsDisposed)bar.Show();}));};
+                await Task.Delay(600);timer.Stop();Set("photoshop",Handle); // Offscreen fixture window stands in for PS. No PS automation.
+                timer.Tick+=delegate{if(trialClock!=null && nativeStart<0 && ((bool)Get("taskbarResting") || true.Equals(Get("pendingResting")))) nativeStart=trialClock.Elapsed.TotalMilliseconds;};
+                await Eval(@"window.qaErrors=[];window.addEventListener('error',e=>qaErrors.push(e.message));window.restTrace=null;document.addEventListener('taskbar-resting-change',()=>{
+                    if(!window.restTrace || !window.aiFillResting.active())return;
                     const trace=restTrace;trace.started=performance.now()-trace.origin;
                     const animations=document.getElementById('taskbar-rest-bar').getAnimations();trace.durations=animations.map(a=>a.effect.getTiming().duration);
                     Promise.all(animations.map(a=>a.finished.catch(()=>{}))).then(()=>requestAnimationFrame(()=>{trace.complete=performance.now()-trace.origin;}));
                 });");
                 var trials=new List<object>();
                 for(int n=0;n<5;n++){
-                    Invoke("SetTaskbarResting",false);await Task.Delay(190);
-                    await Eval("window.restTrace={origin:performance.now(),started:null,complete:null};");
+                    Invoke("SetTaskbarResting",false);bar.Show();await Task.Delay(450);
+                    Check(await Eval("!window.aiFillResting.active()") == "true", "full taskbar visible before idle");await Eval("window.restTrace={origin:performance.now(),started:null,complete:null};");
                     ResetDwell();nativeStart=-1;trialClock=Stopwatch.StartNew();timer.Start();
-                    while(trialClock.ElapsedMilliseconds<3500){if(await Eval("restTrace.complete!==null")=="true")break;await Task.Delay(10);}
+                    while(trialClock.ElapsedMilliseconds<3500){if((bool)Get("taskbarResting") && await Eval("restTrace.complete!==null")=="true")break;await Task.Delay(10);}
                     timer.Stop();Console.WriteLine("HOST "+Json.Encode(new{visible=bar.Visible,resting=Get("taskbarResting"),closing=Get("closing"),settings=Get("settingsExpanded"),dragging=Get("dragging"),resizing=Get("resizing"),location=bar.Location.ToString(),size=bar.Size.ToString(),focused=Get("focusGuard").GetType().GetProperty("IsFocused",Flags).GetValue(Get("focusGuard"),null)}));Check(nativeStart>=0,"native auto-collapse fired trial "+n);
                     var trace=Json.Object(await Eval("restTrace"));
-                    Check(trace["complete"]!=null,"real WebView collapse animation finished trial "+n);
+                    Check(await Eval("qaErrors.length") == "0", "no WebView script errors");Check(trace["complete"]!=null,"real WebView collapse animation finished trial "+n);
                     var row=new{trial=n,nativeStartMs=nativeStart,webStartMs=trace["started"],webCompleteMs=trace["complete"],animationMs=trace["durations"]};
                     trials.Add(row);Console.WriteLine("TIMING "+Json.Encode(row));
                     Check(Convert.ToDouble(trace["complete"])-Convert.ToDouble(trace["started"])<350,"collapse completion is not delayed by another host/web wait");

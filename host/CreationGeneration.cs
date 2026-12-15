@@ -122,7 +122,12 @@ public sealed partial class FillBar {
                     run.document=Json.Str(meta,"docName");
                     if(CanReserveDisplay && parallel && !explicitCrop && ColorPreset.Selected(snapshot)=="none" && !job.IsCancellationRequested && access()==CaptureAccess.Ready)
                         displaySlot=CreateDisplaySlot(meta);
-                    if(parallel){recoveryDrafts[run.key]=new {receipt=run.key,document=run.document,prompt=instruction,model=Json.Str(snapshot,"imageModel"),count=count,created=DateTime.Now.ToString("s")};SaveRunDrafts();}
+                    if(creationId.Length==0 && !moveRepair && chatRequestId.Length==0){
+                        try{await Task.Run(()=>StoreSnapshot(run.key,references),job.Token);
+                        recoveryDrafts[run.key]=new {referenceCount=references.Length,workflow=workflowId,receipt=run.key,document=run.document,prompt=instruction,model=Json.Str(snapshot,"imageModel"),count=count,created=DateTime.Now.ToString("s")};SaveRunDrafts();}
+                        catch(OperationCanceledException){throw;}
+                        catch(Exception e){WindowStateLog("draft snapshot: "+SafeLog.Error(e));}
+                    }
                     job.CancelAfter(Timeout.Infinite); // Queue time does not consume the generation deadline.
                     run.captured=true;run.waiting=slots.CurrentCount==0;
                     Status(run.waiting?"排队中 · 已保存本次画面":"已读取画面","prepare");
@@ -279,7 +284,7 @@ public sealed partial class FillBar {
                         }
                     }else await GenerationBatch.Run<string[]>(count,(index,token)=>
                         flowithChannel?Task.Run(()=>flowithJobs.Submit(flowithRequests[index-1],batchPrompts[index-1],Json.Str(snapshot,"imageModel"),plan.aspect,plan.size,inputImages,token,Json.Bool(snapshot,"flowithAllowCredits"),submissionStarting),token):
-                        apiResponses.Request(apiBatch,index,()=>Task.Run(()=>api.Generate(snapshot,key,batchPrompts[index-1],inputImages,plan.size,token,expanding || Json.Bool(snapshot,"sendMask",true)?prepared.Images[1]:null,prepared.Context==null?null:Json.Str(prepared.Context,"rectangleGuide"),submissionStarting,downloading),token)),
+                        apiResponses.Request(apiBatch,index,()=>Task.Run(()=>api.Generate(snapshot,key,batchPrompts[index-1],inputImages,plan.size,token,expanding || Json.Bool(snapshot,"sendMask",true)?prepared.Images[1]:null,prepared.Context==null?null:Json.Str(prepared.Context,"rectangleGuide"),submissionStarting,downloading,address=>apiResponses.RememberDownload(apiBatch,index,address)),token)),
                         async (index,images,token)=>{
                         await DeliverGenerated(index,images,token,deliveries[index-1]);
                         if(flowithRequests[index-1]!=null)flowithJobs.MarkDelivered(flowithRequests[index-1].requestId);
@@ -303,8 +308,9 @@ public sealed partial class FillBar {
                 }finally{
                     EndSlotJob(displaySlot);
                     jobClock.Stop();runs.Remove(run);lastRun=run;
-                    if(!closing && recoveryDrafts.Remove(run.key))try{SaveRunDrafts();}catch(Exception){WindowStateLog("task receipt cleanup deferred");}
+                    if(!closing && (run.userStopped || batchSaved>=batchTotal || !run.captured))try{ForgetDraft(run.key);}catch(Exception){WindowStateLog("task receipt cleanup deferred");}
                     if(acquired)slots.Release();job.Dispose();Status();
+                    if(!closing && !IsDisposed)Post(new{interrupted=Interrupted()});
                 }
                 Tick(null,EventArgs.Empty);
                 return results.Where(r=>Json.Str(r.Meta,"creationId")==creationId && Json.Str(r.Meta,"batchId")==currentBatchId).Select(r=>CreationResultView(r)).ToArray();

@@ -13,21 +13,24 @@
   const $ = id => document.getElementById(id);
   const apiCard = $('baseUrl').closest('.settings-card');
   const apiRecovery = document.createElement('section'); apiRecovery.className = 'settings-row-group';
-  apiRecovery.innerHTML = `<h3>已返回的图片</h3><div class="settings-detail-row"><div class="settings-row-copy"><strong>API 结果恢复</strong><small>只合成本地原图，不重新生图</small></div><button type="button" id="api-responses-refresh">查看…</button></div><div id="api-responses-list"></div>`;
+  apiRecovery.innerHTML = `<h3>已返回的图片</h3><div class="settings-detail-row"><div class="settings-row-copy"><strong>API 结果恢复</strong><small>可重试下载或合成本地原图，不重新生图</small></div><button type="button" id="api-responses-refresh">查看…</button></div><div id="api-responses-list"></div>`;
   apiCard.append(apiRecovery);
   $('api-responses-refresh').onclick = async () => {
     const list = $('api-responses-list'); list.textContent = '正在读取本地结果…';
     try {
       const view = await api().request('api-responses'); list.replaceChildren();
+      if(view.cacheBytes>0){const note=document.createElement('p');note.textContent=`本地恢复素材约 ${(view.cacheBytes/1048576).toFixed(1)} MB · 含已保存的任务`;list.append(note);}
       for (const warning of view.warnings || []) { const note = document.createElement('p'); note.textContent = warning; list.append(note); }
       for (const job of view.batches.filter(j => j.saved < j.count)) {
         const row = document.createElement('p'), button = document.createElement('button'); button.type = 'button';
         row.textContent = `${job.created.slice(0,19)} · 已返回 ${job.received}/${job.count} · 已保存 ${job.saved} `;
-        button.textContent = job.recoverable ? '恢复合成' : '已返回图片均已保存'; button.disabled = !job.recoverable;
-        button.onclick = async () => { button.disabled = true; let finished = false; try { const result = await api().request('api-response-recover', {requestId:job.requestId}); row.textContent = result.message; finished = result.recoverable === 0; row.append(button); } catch(e) { row.textContent = `恢复未完成：${e.message}`; row.append(button); } finally { button.disabled = finished; button.textContent = finished ? '已返回图片均已保存' : '恢复合成'; } };
+        if(job.damaged)row.textContent+=` · ${job.damaged} 份原图或回执损坏，已保留文件 `;
+        button.textContent = job.downloads ? '重试下载并合成' : job.recoverable ? '恢复合成' : !job.damaged && job.received>0 && job.received===job.saved ? '已返回图片均已保存' : '暂无可恢复图片'; button.disabled = !job.recoverable;
+        button.onclick = async () => { button.disabled = true; let finished = false; try { const result = await api().request('api-response-recover', {requestId:job.requestId}); row.textContent = result.message; finished = result.recoverable === 0; row.append(button); } catch(e) { row.textContent = `恢复未完成：${e.message}`; row.append(button); } finally { button.disabled = finished; button.textContent = finished ? '恢复结束' : job.downloads?'重试下载并合成':'恢复合成'; } };
         row.append(button); list.append(row);
       }
       if (!list.childNodes.length) list.textContent = '暂无待恢复的本地结果。';
+      else if(view.cacheBytes>0&&!view.batches.length)list.childNodes[0].textContent+=' · 暂无待恢复的本地结果。';
     } catch(e) { list.textContent = `读取失败：${e.message}`; }
   };
   let bridge, catalog = [], current = {}, connectionState = {phase:'loading'}, checking=false, lastCheck=0;

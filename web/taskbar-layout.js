@@ -110,11 +110,11 @@
     thumbs.replaceChildren();const selected=view.items.find(i=>i.selected&&!i.pending&&!i.unavailable);
     const missing=Math.max(0,data.batchTotal-view.items.length);
     noteResult(missing?`已生成 ${view.items.length} / ${data.batchTotal}`:`方案 ${selected?.number||'–'} / ${data.batchTotal}`,!!selected);
-    useResult.disabled=!selected;useResult.textContent='用这张';
-    for(let n=1;n<=Math.min(16,data.batchTotal);n++){
+    useResult.disabled=!selected;useResult.textContent='完成';
+    for(let n=1;n<=data.batchTotal;n++){
       const item=view.items.find(i=>i.number===n),b=node('button','',thumbs);b.type='button';
       b.disabled=!item||item.pending||item.unavailable;b.setAttribute('aria-pressed',String(!!item?.selected));
-      b.title=b.disabled?`方案 ${n} 暂不可用`:`查看方案 ${n}`;b.setAttribute('aria-label',b.title);
+      b.title=b.disabled?`方案 ${n} 暂不可用`:`切换到方案 ${n}，关闭后保留`;b.setAttribute('aria-label',b.title);
       if(item?.thumbnail){const image=node('img','',b);image.alt='';image.src=item.thumbnail;}
       node('span','',b).textContent=item?String(n):'未生成';
       b.onclick=async()=>{
@@ -139,16 +139,16 @@
       if(/请先打开.*文档/.test(message)){warn('document');return;}
     }
     if(blocked)return;
-    const waiting=!data.busy&&((data.pending>0&&data.stage==='waiting')||(data.stage==='saved'&&/文档已关闭/.test(data.status)));
+    const waiting=!data.busy&&((data.pending>0&&data.stage==='waiting')||(data.stage==='saved'&&data.placementStopped));
     const ready=!data.busy&&!data.pending&&data.batchId&&data.batchLoaded>0&&data.batchTotal>1&&['complete','partial'].includes(data.stage);
     if(!active||(!waiting&&!ready)){if(displayed)dismissResults();if(data.busy)dismissed='';return;}
-    const id=waiting?`wait/${data.batchId}/${data.status}`:`batch/${data.batchId}/${data.batchLoaded}`;
+    const id=waiting?`wait/${data.batchId}/${data.status}/${data.placementRunning}/${data.placementQueued}`:`batch/${data.batchId}/${data.batchLoaded}`;
     if(id===displayed||id===dismissed)return;
     const serial=++version;displayed=id;guarded=waiting;
     thumbs.replaceChildren();resultBar.hidden=false;controls.classList.add('show-results');
-    useResult.hidden=waiting&&(!data.pending||/尺寸已变化/.test(data.status));useResult.disabled=!waiting;
+    useResult.hidden=waiting&&!data.pending;useResult.disabled=!waiting||!!(data.placementRunning||data.placementQueued);
     if(waiting){noteResult(data.status);useResult.textContent='重新回填';return;}
-    noteResult('正在读取方案…');useResult.textContent='用这张';
+    noteResult('正在读取方案…');useResult.textContent='完成';
     try{
       const view=await window.aiFillChannelBridge.request('variants',{batchId:data.batchId});
       if(serial!==version)return;
@@ -419,7 +419,10 @@
     const skill=$('workflow').value,stainless=skill==='stainless',productSkill=!!window.aiFillProductSkills?.supports(skill),selected=stainless || productSkill;
     const skillName=stainless?'不锈钢优化':productSkill?window.aiFillProductSkills.name(skill):'';
     const count = cropTool&&!selected?'2':stainless ? '4' : productSkill?String(window.aiFillProductSkills.count(skill)):$('count').value || '1';
-    const label = count + ' 张';
+    const prefs=window.aiFillChannelBridge?.settings?.()||{};
+    const groupModel=!stainless&&(!cropTool||selected)&&prefs.generationChannel==='designflow'?window.aiFillDesignFlow?.models?.().find(m=>m.id===prefs.designflowModel):null;
+    const groupSize=Number(groupModel?.capabilities?.generationBatchSize||groupModel?.generationBatchSize||1);
+    const label=groupSize>1?`${count} 组 · ${Number(count)*groupSize} 张`:count+' 张';
     quantityText.textContent = ({auto:'自动',default:'默认'}[$('resolution').value] || $('resolution').value || '自动')+' · '+label;
     quantity.disabled = window.aiFillSmartOutpaint?.blocked() || stainless;
     for (const button of countButtons) {

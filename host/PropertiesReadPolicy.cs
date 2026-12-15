@@ -65,15 +65,26 @@ internal static class PhotoshopEditingState {
     internal static PropertiesInteraction IndicatorFocus(PropertiesInteraction state,bool ownChild){
         return state==PropertiesInteraction.Unknown && ownChild ? PropertiesInteraction.Idle : state;
     }
-    internal static bool BackgroundIdle(IntPtr main,uint photoshopPid){
+    // After Enter/Escape the options bar can keep keyboard focus on its
+    // container indefinitely. Only a fully idle, non-editor container may
+    // resume placement. Passive PS reads keep the stricter panel rule.
+    internal static bool ReleasedOptionsBar(string focus,string parent,uint idle){
+        return idle>=2500 && focus=="PSViewC" && parent=="OWL.ControlBar";
+    }
+    static bool ReleasedOptionsBar(IntPtr focus,uint idle){
+        if(idle<2500 || focus==IntPtr.Zero)return false;
+        var child=new StringBuilder(128);var parent=new StringBuilder(128);
+        return GetClassName(focus,child,128)>0 && GetClassName(GetParent(focus),parent,128)>0 && ReleasedOptionsBar(child.ToString(),parent.ToString(),idle);
+    }
+    internal static bool BackgroundIdle(IntPtr main,uint photoshopPid,uint idle=0){
         uint owner;uint thread=GetWindowThreadProcessId(main,out owner);
         var info=new Gui{Size=Marshal.SizeOf(typeof(Gui))};
         if(thread==0 || owner!=photoshopPid || !GetGUIThreadInfo(thread,ref info))return false;
         if((info.Flags & 30)!=0 || info.Capture!=IntPtr.Zero || info.Menu!=IntPtr.Zero || info.Move!=IntPtr.Zero || info.Caret!=IntPtr.Zero)return false;
-        return info.Focus==IntPtr.Zero || !PanelField(info.Focus);
+        return info.Focus==IntPtr.Zero || !PanelField(info.Focus) || ReleasedOptionsBar(info.Focus,idle);
     }
     internal static PropertiesInteraction Inspect(uint photoshopPid){return Inspect(photoshopPid,IntPtr.Zero);}
-    internal static PropertiesInteraction Inspect(uint photoshopPid,IntPtr taskbarRoot){
+    internal static PropertiesInteraction Inspect(uint photoshopPid,IntPtr taskbarRoot,uint idle=0){
         if(photoshopPid==0)return PropertiesInteraction.Unknown;
         IntPtr foreground=GetForegroundWindow();uint pid;uint thread=GetWindowThreadProcessId(foreground,out pid);
         if(foreground==IntPtr.Zero || thread==0)return PropertiesInteraction.Unknown;
@@ -85,7 +96,7 @@ internal static class PhotoshopEditingState {
         // stroke. A visible caret is not required: blink-off is still editing.
         var state=Classify(true,true,name.ToString(),Owned(info.Focus,photoshopPid),Owned(info.Caret,photoshopPid),
             (info.Flags & 30)!=0 || info.Capture!=IntPtr.Zero || info.Menu!=IntPtr.Zero || info.Move!=IntPtr.Zero);
-        if(state==PropertiesInteraction.Idle && PanelField(info.Focus))return PropertiesInteraction.Editing;
+        if(state==PropertiesInteraction.Idle && PanelField(info.Focus) && !ReleasedOptionsBar(info.Focus,idle))return PropertiesInteraction.Editing;
         return IndicatorFocus(state,taskbarRoot!=IntPtr.Zero && info.Focus!=IntPtr.Zero &&
             (info.Focus==taskbarRoot || IsChild(taskbarRoot,info.Focus)));
     }

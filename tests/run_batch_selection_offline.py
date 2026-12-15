@@ -15,7 +15,7 @@ refs += [str(ROOT / '.deps/webview2/lib/net462' / name) for name in
          ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']]
 
 def run(command, log):
-    p = subprocess.run([str(x) for x in command], cwd=ROOT, capture_output=True, text=True)
+    p = subprocess.run([str(x) for x in command], cwd=ROOT, capture_output=True, text=True, encoding="mbcs", errors="replace")
     (OUT / log).write_text(p.stdout + p.stderr, encoding='utf-8')
     if p.returncode:
         raise SystemExit(p.stdout + p.stderr)

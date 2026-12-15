@@ -17,6 +17,9 @@
     if (picker) picker.value = appearance;
     try { localStorage.setItem('recast-appearance', appearance); } catch {}
   }
+  document.addEventListener('compositionstart',()=>post('ui-composing',{active:true}),true);
+  document.addEventListener('compositionend',()=>post('ui-composing',{active:false}),true);
+  window.addEventListener('blur',()=>post('ui-composing',{active:false}));
   function post(command, data = {}) { if (native) chrome.webview.postMessage({ id: 'ui-' + command, command, data }); }
   function restoreCount(count, explicit) {
     const control = document.getElementById('count'); if (!control) return;

@@ -30,14 +30,14 @@ public static class UpdateTransactionTests
             Folder = Path.Combine(root, name); Directory.CreateDirectory(Folder);
             Target = Path.Combine(Folder, "plugin"); Profile = Path.Combine(Folder, "profile");
             Directory.CreateDirectory(Target); Directory.CreateDirectory(Profile);
-            Write("PSAIFill.exe", "host-v1"); Write("AI Fill.8li", "native-stable");
-            Write("AI-Fill-Properties.ccx", "panel-stable"); Write("web/app.js", "web-v1");
+            Write("RECAST.exe", "host-v1"); Write("RECAST.8li", "native-stable");
+            Write("RECAST-Properties.ccx", "panel-stable"); Write("web/app.js", "web-v1");
             Write("personal-notes.txt", "keep-user-notes"); Write("results/image.png", "keep-result");
             Channel("test-owner/test-repo",publicKey);
             Files = new Dictionary<string, byte[]>(StringComparer.Ordinal) {
-                { "PSAIFill.exe", Bytes("host-v2") }, { "AI Fill.8li", Bytes("native-stable") },
-                { "AI-Fill-Properties.ccx", Bytes("panel-stable") }, { "web/app.js", Bytes("web-v2") },
-                { "presets/new.json", Bytes("preset-v2") }, { "updates/PSAIFillUpdater.exe", Bytes("helper-v2") }
+                { "RECAST.exe", Bytes("host-v2") }, { "RECAST.8li", Bytes("native-stable") },
+                { "RECAST-Properties.ccx", Bytes("panel-stable") }, { "web/app.js", Bytes("web-v2") },
+                { "presets/new.json", Bytes("preset-v2") }, { "updates/RECAST-Updater.exe", Bytes("helper-v2") }
             };
             Zip = Path.Combine(Folder, "update.zip"); Manifest = Path.Combine(Folder, "manifest.json");
             string operation = Guid.NewGuid().ToString("N");
@@ -46,7 +46,7 @@ public static class UpdateTransactionTests
                 PublicKeyXml = publicKey, RepositoryUrl = "https://github.com/test-owner/test-repo", ReadyFile = Ready,
                 OperationId = operation, ParentPid = 0, ParentStartTicks = 0 };
             Hooks = new UpdateHooks { IsExactProcessRunning = delegate { return false; }, IsPhotoshopRunning = delegate { return false; },
-                Delay = delegate { Delays++; }, StartHost = delegate(string file) { Check(file == Path.Combine(Target, "PSAIFill.exe"), "launches installed host path"); Starts++; } };
+                Delay = delegate { Delays++; }, StartHost = delegate(string file) { Check(file == Path.Combine(Target, "RECAST.exe"), "launches installed host path"); Starts++; } };
             Build();
         }
 
@@ -73,7 +73,7 @@ public static class UpdateTransactionTests
                 { "schema", 1 }, { "version", "0.3.59" }, { "platform", "windows-x64" },
                 { "packageUrl", "https://github.com/test-owner/test-repo/releases/download/v0.3.59/AI-Fill.zip" },
                 { "sha256", UpdatePackage.FileHash(Zip) }, { "size", new FileInfo(Zip).Length }, { "notes", "fixture release" },
-                { "files", hashes }, { "nativeSha256", hashes["AI Fill.8li"] }, { "panelSha256", hashes["AI-Fill-Properties.ccx"] }
+                { "files", hashes }, { "nativeSha256", hashes["RECAST.8li"] }, { "panelSha256", hashes["RECAST-Properties.ccx"] }
             };
             Sign();
         }
@@ -124,11 +124,11 @@ public static class UpdateTransactionTests
             Check(UpdatePackage.VerifyManifest(bytes, signature, publicKey).Size == new FileInfo(f.Zip).Length, "raw RSA signature accepted");
             bytes[bytes.Length - 2] ^= 1; Reject(delegate { UpdatePackage.VerifyManifest(bytes, signature, publicKey); }, "tampered signature rejected");
             using (var wrong = new RSACryptoServiceProvider(2048)) { wrong.PersistKeyInCsp = false; Reject(delegate { UpdatePackage.VerifyManifest(File.ReadAllBytes(f.Manifest), signature, wrong.ToXmlString(false)); }, "wrong signing key rejected"); }
-            Check(!typeof(UpdateTransaction).Assembly.GetReferencedAssemblies().Any(a => a.Name == "PSAIFill"), "helper does not reference target host assembly");
+            Check(!typeof(UpdateTransaction).Assembly.GetReferencedAssemblies().Any(a => a.Name == "RECAST"), "helper does not reference target host assembly");
         });
         Test("successful unchanged native install", delegate {
             var f = new Fixture("success"); f.Channel("test-owner/test-repo", publicKey);
-            string native = Path.Combine(f.Target, "AI Fill.8li"), panel = Path.Combine(f.Target, "AI-Fill-Properties.ccx");
+            string native = Path.Combine(f.Target, "RECAST.8li"), panel = Path.Combine(f.Target, "RECAST-Properties.ccx");
             File.SetLastWriteTimeUtc(native, new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc));
             DateTime stamp = File.GetLastWriteTimeUtc(native);
             f.Plan.ParentPid = 42; f.Plan.ParentStartTicks = 123456789;
@@ -139,7 +139,7 @@ public static class UpdateTransactionTests
             UpdateResult result;
             using (new FileStream(native, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (new FileStream(panel, FileMode.Open, FileAccess.Read, FileShare.Read)) result = f.Run();
-            Check(f.Read("web/app.js") == "web-v2" && f.Read("PSAIFill.exe") == "host-v2", "release files installed");
+            Check(f.Read("web/app.js") == "web-v2" && f.Read("RECAST.exe") == "host-v2", "release files installed");
             Check(File.GetLastWriteTimeUtc(native) == stamp, "identical native plugin never rewritten");
             Check(result.HostStarted && f.Starts == 1 && f.Delays == 3, "host restarts after exact parent exit");
             var ready = UpdateJson.Object(File.ReadAllText(f.Ready));
@@ -148,24 +148,24 @@ public static class UpdateTransactionTests
             f.Preserved();
         });
         Test("native busy", delegate {
-            var f = new Fixture("native-busy"); f.Files["AI Fill.8li"] = Bytes("native-v2"); f.Build(); f.Hooks.IsPhotoshopRunning = delegate { return true; };
+            var f = new Fixture("native-busy"); f.Files["RECAST.8li"] = Bytes("native-v2"); f.Build(); f.Hooks.IsPhotoshopRunning = delegate { return true; };
             Reject(delegate { f.Run(); }, "changed native refused while Photoshop runs");
-            Check(f.Read("PSAIFill.exe") == "host-v1" && f.Starts == 0, "native refusal leaves plugin unchanged");
+            Check(f.Read("RECAST.exe") == "host-v1" && f.Starts == 0, "native refusal leaves plugin unchanged");
             Check(!Convert.ToBoolean(UpdateJson.Object(File.ReadAllText(f.Ready))["ok"]), "failed preflight reports failed handshake");
         });
         Test("panel busy", delegate {
-            var f = new Fixture("panel-busy"); f.Files["AI-Fill-Properties.ccx"] = Bytes("panel-v2"); f.Build(); f.Hooks.IsPhotoshopRunning = delegate { return true; };
+            var f = new Fixture("panel-busy"); f.Files["RECAST-Properties.ccx"] = Bytes("panel-v2"); f.Build(); f.Hooks.IsPhotoshopRunning = delegate { return true; };
             Reject(delegate { f.Run(); }, "changed properties panel refused while Photoshop runs"); Check(f.Read("web/app.js") == "web-v1", "panel refusal preserves web source");
         });
         Test("wait Photoshop without killing", delegate {
-            var f = new Fixture("wait-photoshop"); f.Files["AI Fill.8li"] = Bytes("native-v2"); f.Build(); f.Plan.WaitForPhotoshopExit = true;
+            var f = new Fixture("wait-photoshop"); f.Files["RECAST.8li"] = Bytes("native-v2"); f.Build(); f.Plan.WaitForPhotoshopExit = true;
             f.Hooks.IsPhotoshopRunning = delegate { return f.Delays < 3; };
-            f.Hooks.ReadyWritten = delegate { var ready = UpdateJson.Object(File.ReadAllText(f.Ready)); Check(Convert.ToBoolean(ready["waitingPhotoshop"]), "handshake exposes Photoshop wait"); Check(f.Read("AI Fill.8li") == "native-stable", "native untouched while waiting"); };
-            f.Run(); Check(f.Read("AI Fill.8li") == "native-v2" && f.Delays == 3, "native install follows Photoshop exit");
+            f.Hooks.ReadyWritten = delegate { var ready = UpdateJson.Object(File.ReadAllText(f.Ready)); Check(Convert.ToBoolean(ready["waitingPhotoshop"]), "handshake exposes Photoshop wait"); Check(f.Read("RECAST.8li") == "native-stable", "native untouched while waiting"); };
+            f.Run(); Check(f.Read("RECAST.8li") == "native-v2" && f.Delays == 3, "native install follows Photoshop exit");
         });
         Test("Photoshop wait bounded", delegate {
-            var f = new Fixture("photoshop-timeout"); f.Files["AI Fill.8li"] = Bytes("native-v2"); f.Build(); f.Plan.WaitForPhotoshopExit = true; f.Hooks.IsPhotoshopRunning = delegate { return true; };
-            Reject(delegate { f.Run(); }, "Photoshop wait stops after two simulated hours"); Check(f.Delays == 14400 && f.Read("AI Fill.8li") == "native-stable", "Photoshop timeout makes no release changes");
+            var f = new Fixture("photoshop-timeout"); f.Files["RECAST.8li"] = Bytes("native-v2"); f.Build(); f.Plan.WaitForPhotoshopExit = true; f.Hooks.IsPhotoshopRunning = delegate { return true; };
+            Reject(delegate { f.Run(); }, "Photoshop wait stops after two simulated hours"); Check(f.Delays == 14400 && f.Read("RECAST.8li") == "native-stable", "Photoshop timeout makes no release changes");
         });
         Test("parent wait bounded", delegate {
             var f = new Fixture("parent-timeout"); f.Plan.ParentPid = 51; f.Plan.ParentStartTicks = 999; f.Hooks.IsExactProcessRunning = delegate { return true; };
@@ -176,10 +176,10 @@ public static class UpdateTransactionTests
         Test("host acceptance required", delegate {
             var f=new Fixture("no-acceptance");f.Plan.AcceptanceFile=Path.Combine(Path.GetDirectoryName(f.Ready),"accepted.json");
             Reject(delegate{f.Run();},"ready alone cannot install after host handshake timeout");
-            Check(f.Delays==350 && f.Read("PSAIFill.exe")=="host-v1","unaccepted handoff expires without installing");
+            Check(f.Delays==350 && f.Read("RECAST.exe")=="host-v1","unaccepted handoff expires without installing");
             var a=new Fixture("accepted");a.Plan.AcceptanceFile=Path.Combine(Path.GetDirectoryName(a.Ready),"accepted.json");
             a.Hooks.ReadyWritten=delegate{File.WriteAllText(a.Plan.AcceptanceFile,UpdateJson.Serialize(new{operationId=a.Plan.OperationId,accept=true}));};
-            a.Run();Check(a.Read("PSAIFill.exe")=="host-v2","matching host acknowledgement permits installation");
+            a.Run();Check(a.Read("RECAST.exe")=="host-v2","matching host acknowledgement permits installation");
             var wrong=new Fixture("wrong-acceptance");wrong.Plan.AcceptanceFile=Path.Combine(Path.GetDirectoryName(wrong.Ready),"accepted.json");
             wrong.Hooks.ReadyWritten=delegate{File.WriteAllText(wrong.Plan.AcceptanceFile,UpdateJson.Serialize(new{operationId=Guid.NewGuid().ToString("N"),accept=true}));};
             Reject(delegate{wrong.Run();},"another operation cannot acknowledge this handoff");
@@ -188,32 +188,32 @@ public static class UpdateTransactionTests
             var f = new Fixture("busy-file");
             using (new FileStream(Path.Combine(f.Target, "web", "app.js"), FileMode.Open, FileAccess.Read, FileShare.Read))
                 Reject(delegate { f.Run(); }, "busy release file stops update before ready");
-            Check(f.Read("PSAIFill.exe") == "host-v1", "busy release rejection is atomic");
+            Check(f.Read("RECAST.exe") == "host-v1", "busy release rejection is atomic");
         });
         Test("permissions", delegate {
             var f = new Fixture("readonly-file"); string file = Path.Combine(f.Target, "web", "app.js"); File.SetAttributes(file, FileAttributes.ReadOnly);
-            try { Reject(delegate { f.Run(); }, "read-only release file rejected"); Check(f.Read("PSAIFill.exe") == "host-v1", "read-only error precedes any replacement"); }
+            try { Reject(delegate { f.Run(); }, "read-only release file rejected"); Check(f.Read("RECAST.exe") == "host-v1", "read-only error precedes any replacement"); }
             finally { File.SetAttributes(file, FileAttributes.Normal); }
         });
         Test("rollback injected disk failure", delegate {
             var f = new Fixture("write-failure"); f.Files.Add("aaa-new.txt", Bytes("new-file")); f.Build();
             f.Hooks.BeforeWrite = delegate(string path, int index) { if (index == 2) throw new IOException("simulated denied write"); };
             Reject(delegate { f.Run(); }, "injected write failure rolls back transaction");
-            Check(f.Read("PSAIFill.exe") == "host-v1" && f.Read("web/app.js") == "web-v1", "changed files restored after write failure");
+            Check(f.Read("RECAST.exe") == "host-v1" && f.Read("web/app.js") == "web-v1", "changed files restored after write failure");
             Check(!File.Exists(Path.Combine(f.Target, "aaa-new.txt")), "only transaction-added file removed on rollback"); f.Preserved();
             Check(f.Starts == 0, "failed update does not start new host");
         });
         Test("metadata failure rolls back release", delegate {
             var f = new Fixture("metadata-failure"); string pointer = Path.Combine(f.Profile, "updates", "last-install.json");
             Directory.CreateDirectory(Path.GetDirectoryName(pointer)); File.WriteAllText(pointer, "old-pointer"); File.SetAttributes(pointer, FileAttributes.ReadOnly);
-            try { Reject(delegate { f.Run(); }, "failed pointer publication rolls back release files"); Check(f.Read("PSAIFill.exe") == "host-v1" && f.Read("web/app.js") == "web-v1", "metadata failure restores original release"); }
+            try { Reject(delegate { f.Run(); }, "failed pointer publication rolls back release files"); Check(f.Read("RECAST.exe") == "host-v1" && f.Read("web/app.js") == "web-v1", "metadata failure restores original release"); }
             finally { File.SetAttributes(pointer, FileAttributes.Normal); }
         });
         Test("transient metadata lock",delegate{
             var f=new Fixture("transient-metadata");string pointer=Path.Combine(f.Profile,"updates","last-install.json");Directory.CreateDirectory(Path.GetDirectoryName(pointer));File.WriteAllText(pointer,"previous pointer");
             var held=new ManualResetEvent(false);Thread locker=null;
             f.Hooks.BeforeWrite=delegate(string path,int index){if(index==0){locker=new Thread(delegate(){using(new FileStream(pointer,FileMode.Open,FileAccess.Read,FileShare.Read)){held.Set();Thread.Sleep(275);}});locker.Start();held.WaitOne();}};
-            try{f.Run();Check(f.Read("PSAIFill.exe")=="host-v2","brief indexer-style metadata lock is retried without aborting installation");}
+            try{f.Run();Check(f.Read("RECAST.exe")=="host-v2","brief indexer-style metadata lock is retried without aborting installation");}
             finally{if(locker!=null)locker.Join();held.Dispose();}
         });
         Test("success status precedes restart",delegate{
@@ -226,7 +226,7 @@ public static class UpdateTransactionTests
             f.Hooks.BeforeWrite=delegate(string path,int index){if(index==1)throw new IOException("fixture replacement denied");};
             bool lockReleased=false;
             f.Hooks.StartHost=delegate{
-                Check(f.Read("PSAIFill.exe")=="host-v1","failed accepted update restarts original host contents");f.Starts++;
+                Check(f.Read("RECAST.exe")=="host-v1","failed accepted update restarts original host contents");f.Starts++;
                 var beforeStart=UpdateJson.Object(File.ReadAllText(Path.Combine(f.Profile,"updates","last-result.json")));
                 Check(!Convert.ToBoolean(beforeStart["ok"]) && UpdateJson.String(beforeStart,"target","")==f.Target && UpdateJson.String(beforeStart,"error","").Length>0,"recovered host sees failure diagnostics before startup");
                 var t=new Thread(delegate(){using(var mutex=new Mutex(false,UpdatePackage.LockName(f.Target))){lockReleased=mutex.WaitOne(0);if(lockReleased)mutex.ReleaseMutex();}});t.Start();t.Join();
@@ -238,33 +238,33 @@ public static class UpdateTransactionTests
         });
         Test("original changes while host leaves", delegate {
             var f = new Fixture("changed-after-ready"); f.Hooks.ReadyWritten = delegate { f.Write("web/app.js", "external-write-after-ready"); };
-            Reject(delegate { f.Run(); }, "original changed after ready blocks install"); Check(f.Read("web/app.js") == "external-write-after-ready" && f.Read("PSAIFill.exe") == "host-v1", "post-ready outside edits preserved");
+            Reject(delegate { f.Run(); }, "original changed after ready blocks install"); Check(f.Read("web/app.js") == "external-write-after-ready" && f.Read("RECAST.exe") == "host-v1", "post-ready outside edits preserved");
         });
         Test("manual rollback and redo", delegate {
             var f = new Fixture("manual-rollback"); f.Files.Add("aaa-new.txt", Bytes("new-file")); f.Build(); var installed = f.Run();
             f.Plan.Rollback = true; f.Plan.Stage = installed.BackupFolder; f.Plan.ReadyFile = null; var rolledBack = f.Run();
-            Check(f.Read("PSAIFill.exe") == "host-v1" && !File.Exists(Path.Combine(f.Target, "aaa-new.txt")), "manual rollback restores previous release and removes its added files");
+            Check(f.Read("RECAST.exe") == "host-v1" && !File.Exists(Path.Combine(f.Target, "aaa-new.txt")), "manual rollback restores previous release and removes its added files");
             Check(Directory.Exists(rolledBack.BackupFolder), "rollback captures its own reversible backup"); f.Preserved();
-            f.Plan.Stage = rolledBack.BackupFolder; f.Run(); Check(f.Read("PSAIFill.exe") == "host-v2" && File.Exists(Path.Combine(f.Target, "aaa-new.txt")), "rollback can itself be undone");
+            f.Plan.Stage = rolledBack.BackupFolder; f.Run(); Check(f.Read("RECAST.exe") == "host-v2" && File.Exists(Path.Combine(f.Target, "aaa-new.txt")), "rollback can itself be undone");
         });
         Test("rollback preserves outside changes", delegate {
             var f = new Fixture("rollback-edited"); var installed = f.Run(); f.Write("web/app.js", "custom-user-edits");
             f.Plan.Rollback = true; f.Plan.Stage = installed.BackupFolder; f.Plan.ReadyFile = null;
-            Reject(delegate { f.Run(); }, "modified release file blocks manual rollback"); Check(f.Read("web/app.js") == "custom-user-edits" && f.Read("PSAIFill.exe") == "host-v2", "manual rollback never deletes external edits");
+            Reject(delegate { f.Run(); }, "modified release file blocks manual rollback"); Check(f.Read("web/app.js") == "custom-user-edits" && f.Read("RECAST.exe") == "host-v2", "manual rollback never deletes external edits");
         });
         Test("rollback corrupt backup", delegate {
-            var f = new Fixture("rollback-corrupt"); var installed = f.Run(); File.WriteAllText(Path.Combine(installed.BackupFolder, "files", "PSAIFill.exe"), "corrupt");
+            var f = new Fixture("rollback-corrupt"); var installed = f.Run(); File.WriteAllText(Path.Combine(installed.BackupFolder, "files", "RECAST.exe"), "corrupt");
             f.Plan.Rollback = true; f.Plan.Stage = installed.BackupFolder; f.Plan.ReadyFile = null;
-            Reject(delegate { f.Run(); }, "corrupt rollback backup rejected"); Check(f.Read("PSAIFill.exe") == "host-v2", "corrupt rollback cannot damage installed host");
+            Reject(delegate { f.Run(); }, "corrupt rollback backup rejected"); Check(f.Read("RECAST.exe") == "host-v2", "corrupt rollback cannot damage installed host");
         });
         Test("rollback native busy", delegate {
-            var f = new Fixture("rollback-native"); f.Files["AI Fill.8li"] = Bytes("native-v2"); f.Build(); var installed = f.Run();
+            var f = new Fixture("rollback-native"); f.Files["RECAST.8li"] = Bytes("native-v2"); f.Build(); var installed = f.Run();
             f.Plan.Rollback = true; f.Plan.Stage = installed.BackupFolder; f.Plan.ReadyFile = null; f.Hooks.IsPhotoshopRunning = delegate { return true; };
-            Reject(delegate { f.Run(); }, "native rollback also requires Photoshop exit"); Check(f.Read("AI Fill.8li") == "native-v2", "busy rollback leaves native intact");
+            Reject(delegate { f.Run(); }, "native rollback also requires Photoshop exit"); Check(f.Read("RECAST.8li") == "native-v2", "busy rollback leaves native intact");
         });
         Test("corrupt download", delegate {
             var f = new Fixture("corrupt-download"); byte[] zip = File.ReadAllBytes(f.Zip); zip[12] ^= 0x20; File.WriteAllBytes(f.Zip, zip);
-            Reject(delegate { f.Run(); }, "corrupt ZIP SHA rejected"); Check(f.Read("PSAIFill.exe") == "host-v1", "corrupt ZIP leaves installation intact");
+            Reject(delegate { f.Run(); }, "corrupt ZIP SHA rejected"); Check(f.Read("RECAST.exe") == "host-v1", "corrupt ZIP leaves installation intact");
         });
         Test("invalid ZIP container", delegate {
             var f = new Fixture("invalid-zip"); File.WriteAllText(f.Zip, "not-a-zip"); f.Data["sha256"] = UpdatePackage.FileHash(f.Zip); f.Data["size"] = new FileInfo(f.Zip).Length; f.Sign();
@@ -311,10 +311,10 @@ public static class UpdateTransactionTests
             Reject(delegate { k.Run(); }, "installed public key cannot be replaced by plan");
             var configured = new Fixture("configured-source"); configured.Channel("", publicKey);
             Directory.CreateDirectory(Path.Combine(configured.Profile, "updates")); File.WriteAllText(Path.Combine(configured.Profile, "updates", "settings.json"), UpdateJson.Serialize(new { repository = "test-owner/test-repo" }));
-            configured.Run(); Check(configured.Read("PSAIFill.exe") == "host-v2", "user configured source accepted with pinned release key");
+            configured.Run(); Check(configured.Read("RECAST.exe") == "host-v2", "user configured source accepted with pinned release key");
             var fixedSource=new Fixture("fixed-source");fixedSource.Write("updates/channel.json",UpdateJson.Serialize(new{repository="test-owner/test-repo",repositoryLocked=true,publicKeyXml=publicKey}));
             Directory.CreateDirectory(Path.Combine(fixedSource.Profile,"updates"));File.WriteAllText(Path.Combine(fixedSource.Profile,"updates","settings.json"),UpdateJson.Serialize(new{repository="old/repository"}));
-            fixedSource.Run();Check(fixedSource.Read("PSAIFill.exe")=="host-v2","bundled locked source remains usable when old settings name a different repository");
+            fixedSource.Run();Check(fixedSource.Read("RECAST.exe")=="host-v2","bundled locked source remains usable when old settings name a different repository");
             var stale = new Fixture("stale-source-plan"); stale.Channel("", publicKey); Directory.CreateDirectory(Path.Combine(stale.Profile, "updates")); File.WriteAllText(Path.Combine(stale.Profile, "updates", "settings.json"), UpdateJson.Serialize(new { repository = "different-owner/different-repo" }));
             Reject(delegate { stale.Run(); }, "stale plan cannot override current configured repository");
         });
@@ -327,7 +327,7 @@ public static class UpdateTransactionTests
             var f = new Fixture("mutex"); var held = new ManualResetEvent(false); var release = new ManualResetEvent(false);
             var holder = new Thread(delegate() { using (var gate = new Mutex(false, UpdatePackage.LockName(f.Target))) { gate.WaitOne(); held.Set(); release.WaitOne(); gate.ReleaseMutex(); } });
             holder.Start(); held.WaitOne();
-            try { Reject(delegate { f.Run(); }, "concurrent updater for same target rejected"); Check(f.Read("PSAIFill.exe") == "host-v1", "mutex conflict makes no target changes"); }
+            try { Reject(delegate { f.Run(); }, "concurrent updater for same target rejected"); Check(f.Read("RECAST.exe") == "host-v1", "mutex conflict makes no target changes"); }
             finally { release.Set(); holder.Join(); held.Dispose(); release.Dispose(); }
             bool acquiredOnLaunch = false;
             f.Hooks.StartHost = delegate { var t = new Thread(delegate() { using (var gate = new Mutex(false, UpdatePackage.LockName(f.Target))) { acquiredOnLaunch = gate.WaitOne(0); if (acquiredOnLaunch) gate.ReleaseMutex(); } }); t.Start(); t.Join(); };

@@ -11,7 +11,13 @@ internal sealed class PlacementPolling {
     // ticks and coalesce repeats. Only a matching pending result may use it.
     readonly HashSet<string> requested=new HashSet<string>();
     public bool Requested {get{return requested.Count!=0;}}
-    public void Request(IEnumerable<string> pending){requested.UnionWith(pending);}
+    public void Request(IEnumerable<string> pending){requested.Clear();requested.UnionWith(pending);}
+    public bool Includes(string id){return requested.Contains(id);}
+    public void Prune(IEnumerable<string> pending){
+        requested.IntersectWith(pending);
+        var live=new HashSet<string>(pending);
+        foreach(var id in retries.Keys.Where(k=>!live.Contains(k)).ToArray())retries.Remove(id);
+    }
     public void ClearRequest(){requested.Clear();}
     public bool Consume(IEnumerable<string> pending){
         bool matched=requested.Overlaps(pending);requested.Clear();return matched;
@@ -36,8 +42,7 @@ internal sealed class PlacementPolling {
     // A broken file/layer must not monopolize the whole return queue. Prefer
     // ready results even for a manual retry; bypass backoff only if none exist.
     public string Next(IEnumerable<string> candidates,DateTime now,bool explicitRequest=false){
-        var ids=candidates.ToArray();var active=new HashSet<string>(ids);
-        foreach(var id in retries.Keys.Where(id=>!active.Contains(id)).ToArray())retries.Remove(id);
+        var ids=candidates.ToArray();if(ids.Length==0)retries.Clear();
         foreach(var id in ids){Retry retry;if(!retries.TryGetValue(id,out retry) || now>=retry.next)return id;}
         return explicitRequest?ids.OrderBy(id=>retries[id].next).FirstOrDefault():null;
     }
@@ -45,6 +50,6 @@ internal sealed class PlacementPolling {
         Retry retry;if(!retries.TryGetValue(id,out retry))retries[id]=retry=new Retry();
         retry.failures=Math.Min(4,retry.failures+1);retry.next=now.AddSeconds(Math.Min(15,Math.Pow(2,retry.failures)));
     }
-    public void Complete(string id){retries.Remove(id);Ready();}
+    public void Complete(string id){requested.Remove(id);retries.Remove(id);Ready();}
 }
 }

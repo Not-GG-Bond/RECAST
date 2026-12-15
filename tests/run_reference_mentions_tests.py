@@ -1,5 +1,6 @@
 """Exercise the native caret reference picker on an unswitched private desktop."""
 from pathlib import Path
+import sys
 import ctypes
 from ctypes import wintypes
 import shutil
@@ -10,15 +11,16 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-results' / ('reference-mentions-' + uuid.uuid4().hex[:8])
 OUT.mkdir(parents=True, exist_ok=True)
 CSC = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
+RELEASE=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/RECAST'
 WEBVIEW = ROOT / '.deps/webview2'
-refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll', str(ROOT/'dist/AI-Fill/PSAIFill.exe'),
+refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll', str(RELEASE/'RECAST.exe'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.Core.dll'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.WinForms.dll')]
 EXE = OUT / 'ReferenceMentionPopupTests.exe'
 sources = [ROOT/'tests/ReferenceMentionPopupTests.cs']
 subprocess.run([str(CSC), '/nologo', '/platform:x64', '/out:' + str(EXE)] +
                ['/r:' + str(x) for x in refs] + [str(x) for x in sources], check=True)
-shutil.copy2(ROOT/'dist/AI-Fill/PSAIFill.exe', OUT/'PSAIFill.exe')
+shutil.copy2(RELEASE/'RECAST.exe', OUT/'RECAST.exe')
 for name in ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']:
     shutil.copy2(WEBVIEW / 'lib/net462' / name, OUT / name)
 shutil.copy2(WEBVIEW / 'build/native/x64/WebView2Loader.dll', OUT / 'WebView2Loader.dll')
@@ -92,7 +94,7 @@ try:
     startup.cb = ctypes.sizeof(startup)
     startup.lpDesktop = 'WinSta0\\' + desktop_name
     # The child writes its own log so no inheritable handles or console windows are needed.
-    command = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(EXE), str(ROOT), str(OUT), str(log)]))
+    command = ctypes.create_unicode_buffer(subprocess.list2cmdline([str(EXE), str(RELEASE), str(OUT), str(log)]))
     if not kernel.CreateProcessW(str(EXE), command, None, None, False, 0x08000004,
                                  None, str(OUT), ctypes.byref(startup), ctypes.byref(info)):
         raise ctypes.WinError(ctypes.get_last_error())

@@ -6,7 +6,14 @@ if not exist "%RECAST_UPI%" (
   pause
   exit /b 1
 )
-"%RECAST_UPI%" /install "%~dp0RECAST-Properties.ccx"
+setlocal
+set "RECAST_CCX=%~dp0RECAST-Properties.ccx"
+rem UPI resolves the user profile relative to the current drive.
+pushd "%APPDATA%" || exit /b 1
+"%RECAST_UPI%" /install "%RECAST_CCX%"
+popd
+rem UPI can report exit code 0 even for a failed registration.
+powershell.exe -NoProfile -Command "$ErrorActionPreference='Stop'; Add-Type -AssemblyName System.IO.Compression.FileSystem; $zip=[IO.Compression.ZipFile]::OpenRead($env:RECAST_CCX); try{$reader=[IO.StreamReader]::new($zip.GetEntry('manifest.json').Open()); $manifest=ConvertFrom-Json -InputObject $reader.ReadToEnd(); $reader.Dispose()}finally{$zip.Dispose()}; $info=Get-Content -LiteralPath (Join-Path $env:CommonProgramFiles 'Adobe\UXP\PluginsInfo\v1\PS.json') -Raw -Encoding UTF8 | ConvertFrom-Json; if(!($info.plugins | Where-Object {$_.pluginId -eq $manifest.id -and $_.versionString -eq $manifest.version -and $_.status -eq 'enabled'})){exit 1}"
 if errorlevel 1 (
   echo 注册未完成，请查看上方 Adobe 返回信息。
   pause

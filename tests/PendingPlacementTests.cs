@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using PSAICanvas;
 class PendingPlacementTests {
@@ -30,17 +31,26 @@ class PendingPlacementTests {
         bool rejected=false;try{PendingPlacement.Reconcile(new[]{open},null,"session-A");}catch(ArgumentNullException){rejected=true;}
         Check(rejected && open.Pending,"an unavailable snapshot is never treated as an authoritative empty document list");
         var allClosed=Result("all-closed",1681);PendingPlacement.Reconcile(new[]{allClosed},new Dictionary<string,object>[0],"session-A");Check(PendingPlacement.Detached(allClosed),"closing the last document clears its automatic placement queue");
+        var resized=Result("resized",1700);var changed=Doc(1700);changed["docWidth"]=2800;
+        Check(PendingPlacement.Reconcile(new[]{resized},new[]{changed},"session-A")==1 && !resized.Pending && Json.Str(resized.Meta,"placementState")=="size-changed","a changed canvas stops placement instead of looping");
+        Check(PendingPlacement.Reconcile(new[]{resized},documents,"session-A")==0 && !resized.Pending && !PendingPlacement.Loaded(resized),"restoring dimensions never reactivates a stopped result");
         foreach(var item in results)using(var image=new Bitmap(32,32))image.Save(Path.Combine(folder,"outputs",item.File));
         using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
             typeof(FillBar).GetMethod("LoadData",flags).Invoke(bar,null);
-            typeof(FillBar).GetField("results",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(bar,new List<FillResult>{Result("closed",1681)});
+            var group=Result("closed",1681);var other=Result("open",1700);
+            typeof(FillBar).GetField("results",flags).SetValue(bar,new List<FillResult>{other,group});
+            typeof(FillBar).GetProperty("currentBatchId",flags).SetValue(bar,"closed",null);
             var request=typeof(FillBar).GetMethod("RequestPlacement",flags);
-            request.Invoke(bar,null);request.Invoke(bar,null);
+            var queue=Get(bar,"placementPolling");var includes=queue.GetType().GetMethod("Includes");
+            Check(!(bool)request.Invoke(bar,new object[]{"expired",true}) && other.Pending && group.Pending,"a stale stop command cannot stop another group");
+            request.Invoke(bar,new object[]{"closed",false});request.Invoke(bar,new object[]{"closed",false});
+            Check((bool)includes.Invoke(queue,new object[]{group.Id}) && !(bool)includes.Invoke(queue,new object[]{other.Id}),"retry targets the named group, even if another group precedes it");
+            Check((bool)request.Invoke(bar,new object[]{"open",true}) && !other.Pending && PendingPlacement.Detached(other) && group.Pending && (bool)includes.Invoke(queue,new object[]{group.Id}),"stopping one group leaves the other retry intact");
             typeof(FillBar).GetMethod("TryPlace",flags).Invoke(bar,null); // no attached PS window
             var polling=Get(bar,"placementPolling");
             var requested=polling.GetType().GetProperty("Requested");
-            Check((bool)requested.GetValue(polling,null) && (string)Get(bar,"stage")=="waiting" && ((List<FillResult>)Get(bar,"results"))[0].Pending,"repeated manual retry survives an unsafe tick without touching Photoshop");
+            Check((bool)requested.GetValue(polling,null) && (string)Get(bar,"stage")=="waiting" && group.Pending,"repeated manual retry survives an unsafe tick without touching Photoshop");
             typeof(FillBar).GetMethod("ReconcilePending",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(bar,new object[]{new Dictionary<string,object>[0],"session-A"});
             Check(!(bool)requested.GetValue(polling,null),"closing the original clears the retry before unrelated work arrives");
             Check((string)Get(bar,"stage")=="saved" && ((string)Get(bar,"phase")).Contains("已停止回填"),"the actual taskbar leaves waiting and shows saved instead of falsely reporting loaded");
@@ -48,7 +58,21 @@ class PendingPlacementTests {
         }
         using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
             typeof(FillBar).GetMethod("LoadData",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(bar,null);
-            Check((string)Get(bar,"stage")=="saved" && !((List<FillResult>)Get(bar,"results")).Any(r=>r.Pending),"reopening the plugin cannot resurrect a stopped placement");
+            var reopened=(List<FillResult>)Get(bar,"results");
+            Check((string)Get(bar,"stage")=="idle" && reopened.Count==2 && reopened.All(r=>!r.Pending && PendingPlacement.Detached(r)),"reopening the plugin stays idle with both stopped groups intact");
+        }
+        string missing=Path.Combine(folder,"missing");Directory.CreateDirectory(Path.Combine(missing,"outputs"));
+        Environment.SetEnvironmentVariable("RECAST_DATA_DIR",missing);
+        File.WriteAllText(Path.Combine(missing,"results.json"),Json.Encode(new[]{Result("absent",1890)}));
+        using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
+            typeof(FillBar).GetMethod("LoadData",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(bar,null);
+            Check(((List<FillResult>)Get(bar,"unavailableResults")).Count==1 && !((List<FillResult>)Get(bar,"results")).Any(),"missing file never joins placement or switching");
+        }
+        File.Copy(Path.Combine(folder,"outputs","closed.png"),Path.Combine(missing,"outputs","absent.png"));
+        using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
+            typeof(FillBar).GetMethod("LoadData",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(bar,null);
+            var returned=((List<FillResult>)Get(bar,"results")).Single();
+            Check(!returned.Pending && Json.Str(returned.Meta,"placementState")=="needs-review","returning a missing file cannot silently resume a stale placement after restart");
         }
         var view=new VariantGallery(Path.Combine(folder,"outputs")).Build(new[]{closed});var thumbnail=Json.Object(Json.Encode(view.items[0]));
         Check(Json.Bool(thumbnail,"unavailable")&&!Json.Bool(thumbnail,"selected")&&!PendingPlacement.Loaded(closed),"a saved-only result is unavailable for switching and does not count as loaded");
@@ -59,6 +83,23 @@ class PendingPlacementTests {
         string before=File.ReadAllText(Path.Combine(folder,"references.json"));bool invalid=false;
         try{ReferenceDraft.Save(folder,new Dictionary<string,object>{{"references",new object[]{new Dictionary<string,object>{{"dataUrl","data:text/plain;base64,AAAA"}}}}});}catch{invalid=true;}
         Check(invalid && File.ReadAllText(Path.Combine(folder,"references.json"))==before,"an invalid attachment cannot replace the previous saved reference draft");
+        Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
+        using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
+            var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+            var save=typeof(FillBar).GetMethod("SaveReferences",flags);var read=typeof(FillBar).GetMethod("LoadReferences",flags);
+            var gate=new TaskCompletionSource<bool>();typeof(FillBar).GetField("referenceIO",flags).SetValue(bar,gate.Task);
+            var import=(Task)save.Invoke(bar,new object[]{new Dictionary<string,object>{{"references",refs}}});
+            var beforeClear=(Task<object[]>)read.Invoke(bar,null);
+            var clear=(Task)save.Invoke(bar,new object[]{new Dictionary<string,object>{{"references",new object[0]}}});
+            var afterClear=(Task<object[]>)read.Invoke(bar,null);
+            Check(!import.IsCompleted && !beforeClear.IsCompleted && !clear.IsCompleted && !afterClear.IsCompleted,"a blocked disk operation does not block the UI or let a newer write pass");
+            gate.SetResult(true);Task.WaitAll(import,clear,beforeClear,afterClear);
+            Check(beforeClear.Result.Length==2 && afterClear.Result.Length==0,"rapid import, reload, clear and reload are serialized without resurrecting images");
+            var failed=(Task)save.Invoke(bar,new object[]{new Dictionary<string,object>{{"references",new object[]{null}}}});
+            try{failed.Wait();}catch(AggregateException){}
+            var next=(Task)save.Invoke(bar,new object[]{new Dictionary<string,object>{{"references",refs}}});next.Wait();
+            Check(failed.IsFaulted && ReferenceDraft.Load(folder).Length==2,"a failed draft does not poison later writes");
+        }
         ReferenceDraft.Save(folder,new Dictionary<string,object>{{"references",new object[0]}});Check(ReferenceDraft.Load(folder).Length==0,"removing all reference images persists an empty draft");
     }catch(Exception ex){Console.WriteLine("FAIL: "+(ex.InnerException??ex));Environment.ExitCode=1;}}
 }

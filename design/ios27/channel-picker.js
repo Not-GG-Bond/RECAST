@@ -62,7 +62,7 @@
   function builtinPrice(id,base,requests=0){
     if(!/^https:\/\/api\.juaihub\.cn\/v1\/?$/i.test(base||''))return '';
     const cents=tariff[String(id||'').replace(/^(cloud|api):/,'')];if(!Number.isFinite(cents))return '';
-    const rate='¥'+(cents/100).toFixed(2)+'/次';
+    const rate='约¥'+(cents/100).toFixed(2)+'/次';
     return requests>0?rate+' · 本次约 ¥'+(cents*requests/100).toFixed(2):rate;
   }
   function priceDisplay(info,count){
@@ -94,6 +94,7 @@
   function brandFor(option,channel){
     if(channel==='dreamina')return 'jimeng';
     if(channel==='libtv')return 'libtv';
+    if(channel==='cloud' && option)return window.aiFillSelects?.modelBrand?.(option)||'custom';
     return channel==='flowith'?'flowith':channel==='designflow'?'designflow':'custom';
   }
   const trigger=document.createElement('button');trigger.type='button';trigger.id='channel-model-trigger';
@@ -118,7 +119,11 @@
   // Never infer free status from the name or a zero/absent catalogue price.
   // These IDs only come from account/count-bound read-only live preflights.
   let freeModels=new Set(),freeRequest=0,freeScope='',freeReadInFlight=null;
-  const capabilityScope=()=>[window.aiFillChannelBridge?.settings().flowithAccountId||'',document.getElementById('count').value||'1'].join(':');
+  const requestedCount=()=>{
+    const skill=document.getElementById('workflow')?.value;
+    return String(skill==='stainless'?4:window.aiFillProductSkills?.supports(skill)?window.aiFillProductSkills.count(skill):document.getElementById('count').value||'1');
+  };
+  const capabilityScope=()=>[window.aiFillChannelBridge?.settings().flowithAccountId||'',requestedCount()].join(':');
   const isConfirmedFree=option=>option?.value?.startsWith('flowith:')&&freeModels.has(option.value.slice('flowith:'.length));
   const selectedOption=()=>Array.from(select.options).find(o=>o.value===committed)||select.selectedOptions[0];
   function sync(){
@@ -149,6 +154,11 @@
     }
     trigger.dataset.channel=channel;trigger.disabled=select.disabled;
     trigger.setAttribute('aria-label',`${titles[channel]||'选择模型'} · ${label(option)}${skill?'，不锈钢优化 · 固定四种方案，移除技能后恢复原模型':select.disabled?'，任务处理中，暂不可切换':''}`);
+    if(document.getElementById('generate')?.dataset.crop==='true'){
+      trigger.dataset.channel='cloud';trigger.disabled=true;
+      trigger.querySelector('.channel-model-name').textContent='Banana 3';
+      trigger.setAttribute('aria-label','扩图 · 内置 API · Banana 3 · 2 张');
+    }
     trigger.title=trigger.getAttribute('aria-label');trigger.setAttribute('aria-busy',String(select.disabled&&!skill));
     const freeMode=menu.querySelector('#channel-free-mode'),enabled=window.aiFillChannelBridge?.settings().flowithFreeMode!==false;
     freeMode.hidden=!isConfirmedFree(option);freeMode.disabled=select.disabled||modeChanging;
@@ -242,9 +252,9 @@
         const providerState=stateFor(channel);
         const disconnected=providerState.phase==='disconnected';
         const row=document.createElement('button');row.type='button';row.className='channel-model-option';row.tabIndex=-1;row.id='channel-model-option-'+rows.length;row.dataset.model=option.value;row.setAttribute('role','option');row.setAttribute('aria-selected',String(option.value===committed));row.disabled=option.disabled||disconnected;
-        const brand=document.createElement('span');brand.className='model-logo';brand.setAttribute('aria-hidden','true');brand.dataset.modelBrand=brandFor(option,channel);
+        const brand=document.createElement('span');brand.className='model-logo';brand.setAttribute('aria-hidden','true');brand.dataset.modelBrand=brandFor(option,channel);if(channel==='cloud')brand.hidden=true;
         const text=document.createElement('span');text.className='channel-option-text';const name=document.createElement('span');name.textContent=label(option);text.append(name);
-        const price=priceForOption(option,channel);const priceLabel=document.createElement('small');priceLabel.className='channel-price channel-price-'+price.state;priceLabel.textContent=window.aiFillPricing.display(price,document.getElementById('count')?.value||1);if(channel==='cloud'&&price.state==='unknown')priceLabel.textContent=builtinPrice(option.value,window.aiFillChannelBridge?.settings()?.baseUrl)||priceLabel.textContent;priceLabel.title=price.reason;text.append(priceLabel);row.dataset.priceState=price.state;row.dataset.priceSource=price.source;
+        const price=priceForOption(option,channel);const priceLabel=document.createElement('small');priceLabel.className='channel-price channel-price-'+price.state;priceLabel.textContent=window.aiFillPricing.display(price,document.getElementById('count')?.value||1);if(channel==='cloud'&&price.state==='unknown')priceLabel.textContent=builtinPrice(option.value,window.aiFillChannelBridge?.settings()?.baseUrl)||priceLabel.textContent;priceLabel.title=priceLabel.textContent.startsWith('约¥')?'本地参考单价，以平台实际计费为准':price.reason;text.append(priceLabel);row.dataset.priceState=price.state;row.dataset.priceSource=price.source;
         if(isConfirmedFree(option)){const badge=document.createElement('small');badge.className='channel-free-badge';badge.textContent='可免费';badge.title='近期账号绑定预检通过；提交时仍会实时核验';text.append(badge);}
         if(option.disabled&&option.title){const reason=document.createElement('small');reason.textContent=option.title;text.append(reason);}
         if(disconnected){const reason=document.createElement('small');reason.textContent='未连接';text.append(reason);row.title='LibTV 未连接，连接后才能选择此模型';}
@@ -335,7 +345,7 @@
   freeFilter.onclick=()=>{freeOnly=!freeOnly;freeFilter.setAttribute('aria-pressed',String(freeOnly));render();};
   async function readFree(){
     if(!window.aiFillFlowith?.freeCapabilities)return;
-    const count=document.getElementById('count').value||'1',scope=capabilityScope();
+    const count=requestedCount(),scope=capabilityScope();
     if(freeReadInFlight?.scope===scope)return freeReadInFlight.promise;
     const ticket=++freeRequest;
     if(freeScope!==scope){freeModels.clear();freeScope=scope;sync();}

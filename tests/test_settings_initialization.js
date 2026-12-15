@@ -11,14 +11,14 @@ const section = (from, to) => {
 const elements = new Map();
 const element = id => {
   if (!elements.has(id)) elements.set(id, { value: '', checked: false, hidden: true, disabled: false,
-    setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => ({ style: {} }) });
+    after() {}, addEventListener() {}, setAttribute() {}, removeAttribute() {}, querySelectorAll: () => [], querySelector: () => ({ style: {} }) });
   return elements.get(id);
 };
 let resolveInit, rejectInit, checks = 0;
 const commands = [];
 function check(value, label) { assert(value, label); console.log('PASS: ' + label); checks++; }
 const context = vm.createContext({
-  $: element, window: {}, document: { dispatchEvent() {}, querySelector: () => null }, Event: class {},
+  $: element, window: {}, document: { createElement:()=>({setAttribute(){}}),dispatchEvent() {}, querySelector: () => null }, Event: class {},
   getComputedStyle: () => ({ getPropertyValue: () => '' }),
   request: command => { commands.push(command); return new Promise((resolve, reject) => { resolveInit = resolve; rejectInit = reject; }); },
   native: true, initializing: true, settingsLoaded: false, settingsSaving: false, settingsAttempt: null, busy: false, importing: false,

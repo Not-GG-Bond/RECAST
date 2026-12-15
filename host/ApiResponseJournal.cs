@@ -62,11 +62,32 @@ internal sealed class ApiResponseJournal {
     static void Slot(ApiResponseBatch b,int slot){Validate(b);if(slot<1 || slot>b.deliveries.Length)throw new ArgumentOutOfRangeException("slot");}
     static string ReceiptPath(ApiResponseBatch b,int slot){return Path.Combine(Assets(b),"slot-"+slot+".json");}
     static string ImagePath(ApiResponseBatch b,int slot){return Path.Combine(Assets(b),"slot-"+slot+".image");}
+    // A signed image URL can grant access to the result. Keep it encrypted in the
+    // user profile only, scoped to this slot. It never goes to the UI or logs.
+    string Ticket(ApiResponseBatch b,int slot){Slot(b,slot);return Path.Combine(root,b.batchId+"-"+slot+".download");}
+    internal void RememberDownload(ApiResponseBatch b,int slot,string address){
+        ApiClient.ValidateUrl(address);
+        try{Write(Ticket(b,slot),ProtectedData.Protect(Utf8(address),Utf8(b.batchId+":"+slot),DataProtectionScope.CurrentUser));}
+        catch(IOException){}catch(UnauthorizedAccessException){}catch(CryptographicException){}
+    }
+    internal int[] Downloads(ApiResponseBatch b){
+        Validate(b);return Enumerable.Range(1,b.deliveries.Length).Where(i=>File.Exists(Ticket(b,i)) && !Valid(b,i)).ToArray();
+    }
+    internal async Task ResumeDownload(ApiResponseBatch b,int slot,ApiClient api,CancellationToken token){
+        string ticket=Ticket(b,slot);
+        string address=System.Text.Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ticket),Utf8(b.batchId+":"+slot),DataProtectionScope.CurrentUser));
+        string image=await api.DownloadImage(address,token).ConfigureAwait(false);
+        Receive(b,slot,new[]{image});
+    }
     internal void Receive(ApiResponseBatch b,int slot,string[] images){
         Slot(b,slot);if(images==null || images.Length==0 || !images[0].StartsWith("data:image/",StringComparison.Ordinal) || images[0].IndexOf(";base64,",StringComparison.Ordinal)<0)throw new IOException("API 未返回可保存的图片。");
         byte[] bytes=Convert.FromBase64String(images[0].Substring(images[0].IndexOf(',')+1));if(bytes.Length==0 || bytes.Length>80*1024*1024)throw new IOException("API 原图大小无效。");
-        if(File.Exists(ReceiptPath(b,slot))){var existing=Receipt(b,slot);if(existing.sha256!=Hash(bytes))throw new IOException("原方案已有不同结果，未覆盖。");return;}
-        Write(ImagePath(b,slot),bytes);Write(ReceiptPath(b,slot),Utf8(Json.Encode(new ApiResponseReceipt{index=slot,sha256=Hash(bytes)})));
+        string hash=Hash(bytes);
+        if(File.Exists(ReceiptPath(b,slot)) && Receipt(b,slot).sha256!=hash)throw new IOException("原方案已有不同结果，未覆盖。");
+        if(!File.Exists(ReceiptPath(b,slot)) && File.Exists(ImagePath(b,slot)) && !Matches(ImagePath(b,slot),hash))throw new IOException("原图与新结果不同，未覆盖。");
+        if(!Matches(ImagePath(b,slot),hash))Write(ImagePath(b,slot),bytes);
+        if(!File.Exists(ReceiptPath(b,slot)))Write(ReceiptPath(b,slot),Utf8(Json.Encode(new ApiResponseReceipt{index=slot,sha256=hash})));
+        try{File.Delete(Ticket(b,slot));}catch(IOException){}catch(UnauthorizedAccessException){}
     }
     internal async Task<string[]> Request(ApiResponseBatch b,int slot,Func<Task<string[]>> generate){
         var images=await generate().ConfigureAwait(false);
@@ -75,10 +96,34 @@ internal sealed class ApiResponseJournal {
         await Task.Run(()=>Receive(b,slot,images)).ConfigureAwait(false);return images;
     }
     ApiResponseReceipt Receipt(ApiResponseBatch b,int slot){Slot(b,slot);var r=Json.Serializer().Deserialize<ApiResponseReceipt>(File.ReadAllText(ReceiptPath(b,slot)));if(r==null || r.index!=slot)throw new IOException("本地结果槽位无效。");return r;}
-    internal int[] Received(ApiResponseBatch b){Validate(b);return Enumerable.Range(1,b.deliveries.Length).Where(i=>File.Exists(ReceiptPath(b,i))).ToArray();}
+    static bool Matches(string path,string hash){
+        if(!File.Exists(path))return false;
+        using(var file=File.OpenRead(path))using(var sha=SHA256.Create()){
+            return file.Length>0 && file.Length<=80L*1024*1024 && BitConverter.ToString(sha.ComputeHash(file)).Replace("-","").ToLowerInvariant()==hash;
+        }
+    }
+    bool Valid(ApiResponseBatch b,int slot){
+        try{return File.Exists(ReceiptPath(b,slot)) && Matches(ImagePath(b,slot),Receipt(b,slot).sha256);}
+        catch(Exception e){if(e is OutOfMemoryException)throw;return false;}
+    }
+    bool Exists(ApiResponseBatch b,int slot){return File.Exists(ReceiptPath(b,slot))||File.Exists(ImagePath(b,slot))||File.Exists(Ticket(b,slot));}
+    internal int[] Received(ApiResponseBatch b){Validate(b);return Enumerable.Range(1,b.deliveries.Length).Where(i=>Valid(b,i)).ToArray();}
+    internal long LocalBytes(ApiResponseBatch b){
+        // Only count this batch's known files, never scan the user's output directory.
+        long total=0;
+        try{
+            var dir=Assets(b);
+            foreach(string name in new[]{"reference.txt","mask.txt"}.Concat(Enumerable.Range(1,b.deliveries.Length).Select(i=>"slot-"+i+".image"))){
+                var file=new FileInfo(Path.Combine(dir,name));if(file.Exists)total+=file.Length;
+            }
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        return total;
+    }
     internal Dictionary<string,object> View(ApiResponseBatch b,string[] availableResults){
         var received=Received(b);var saved=Enumerable.Range(1,b.deliveries.Length).Where(slot=>availableResults.Contains(b.batchId+":"+slot)).ToArray();
-        return new Dictionary<string,object>{{"requestId",b.batchId},{"created",b.created},{"count",b.deliveries.Length},{"received",received.Length},{"saved",saved.Length},{"recoverable",received.Count(slot=>!saved.Contains(slot))}};
+        var downloads=Downloads(b).Except(saved).ToArray();
+        var damaged=Enumerable.Range(1,b.deliveries.Length).Except(saved).Except(received).Except(downloads).Where(i=>Exists(b,i)).ToArray();
+        return new Dictionary<string,object>{{"damaged",damaged.Length},{"downloads",downloads.Length},{"requestId",b.batchId},{"created",b.created},{"count",b.deliveries.Length},{"received",received.Length},{"saved",saved.Length},{"recoverable",downloads.Length+received.Count(slot=>!saved.Contains(slot))}};
     }
     internal string Image(ApiResponseBatch b,int slot){var r=Receipt(b,slot);byte[] bytes=File.ReadAllBytes(ImagePath(b,slot));if(Hash(bytes)!=r.sha256)throw new IOException("本地原图校验失败，未合成或重新生成。");return ApiClient.DataUrl(bytes);}
     internal Dictionary<string,object> Delivery(ApiResponseBatch b,int slot){
@@ -91,7 +136,7 @@ internal sealed class ApiResponseJournal {
         // Never scan arbitrary output trees, infer an ID, or query an API.
         var list=new List<ApiResponseBatch>();
         foreach(string path in Directory.GetFiles(root,"*.json")){
-            try{var b=Load(Path.GetFileNameWithoutExtension(path));if(Received(b).Length>0)list.Add(b);}
+            try{var b=Load(Path.GetFileNameWithoutExtension(path));if(Enumerable.Range(1,b.deliveries.Length).Any(i=>Exists(b,i)))list.Add(b);}
             catch(Exception e){
                 if(!(e is IOException) && !(e is UnauthorizedAccessException) && !(e is ArgumentException) && !(e is InvalidOperationException))throw;
                 if(errors!=null)errors.Add("本地记录 "+Path.GetFileName(path)+" 暂不可读；原记录已保留，未重新提交。");
@@ -103,7 +148,12 @@ internal sealed class ApiResponseJournal {
 public sealed partial class FillBar {
     async Task RecoverApiResponses(ApiResponseJournal store,ApiResponseBatch batch,CancellationToken token,List<string> errors){
         currentBatchId=batch.batchId;batchTotal=batch.deliveries.Length;batchSaved=results.Count(r=>Json.Str(r.Meta,"batchId")==batch.batchId && ResultAvailable(r));generationProgress.Start(batchTotal);
-        foreach(int slot in store.Received(batch)){
+        foreach(int slot in await Task.Run(()=>store.Downloads(batch),token)){
+            if(results.Any(r=>Json.Str(r.Meta,"batchId")==batch.batchId && Json.Str(r.Meta,"variant")==slot.ToString() && ResultAvailable(r)))continue;
+            try{await store.ResumeDownload(batch,slot,api,token);}
+            catch(OperationCanceledException){throw;}catch(Exception){errors.Add("方案 "+slot+" 下载未完成，请检查网络或链接有效期。未重新生成。");}
+        }
+        foreach(int slot in await Task.Run(()=>store.Received(batch),token)){
             token.ThrowIfCancellationRequested();
             // A usable final result needs no original input/receipt re-read.
             // Detached output disks or a damaged old receipt must not make an

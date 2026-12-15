@@ -10,7 +10,7 @@ namespace PSAICanvas {
 public static class PanelInstaller {
     // The UXP component is versioned when its own files change. A host-only
     // feature must not reinstall an unchanged panel while the user is working.
-    public const string PanelVersion="1.1.11";
+    public const string PanelVersion="1.2.0";
     public static string FindInstaller() {
         foreach(string root in new[]{Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86)}) {
             string path=Path.Combine(root,"Adobe","Adobe Desktop Common","RemoteComponents","UPI","UnifiedPluginInstallerAgent","UnifiedPluginInstallerAgent.exe");
@@ -36,14 +36,14 @@ public static class PanelInstaller {
         }
         string installer=FindInstaller();
         if(installer.Length==0)return "此电脑缺少 Adobe 插件安装服务；安装 Creative Cloud 后重新打开 RECAST";
-        using(var process=new Process {StartInfo=new ProcessStartInfo(installer,"/install \""+Path.GetFullPath(package)+"\"") {WorkingDirectory=Path.GetDirectoryName(installer),UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true}}) {
+        using(var process=new Process {StartInfo=new ProcessStartInfo(installer,"/install \""+Path.GetFullPath(package)+"\"") {WorkingDirectory=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),UseShellExecute=false,CreateNoWindow=true,WindowStyle=ProcessWindowStyle.Hidden,RedirectStandardOutput=true,RedirectStandardError=true}}) {
             process.Start();
             var output=process.StandardOutput.ReadToEndAsync();var error=process.StandardError.ReadToEndAsync();
             var wait=Task.Run(()=>process.WaitForExit(60000));
             if(!await wait)return "Adobe 仍在注册属性面板，稍后可重新检查";
             await Task.WhenAll(output,error);
-            if(process.ExitCode==0 && Registered(info,version))return "属性面板已自动注册 · 若菜单未刷新，请保存作品后重启 PS";
-            return "属性面板未能自动注册（"+process.ExitCode+"），可从完整插件包运行 Install-Properties.cmd";
+            if(Registered(info,version))return "属性面板已自动注册 · 若菜单未刷新，请保存作品后重启 PS";
+            return "Adobe 未启用对应版本的属性面板，可从完整插件包运行 Install-Properties.cmd 查看安装结果。";
         }
     }
 }

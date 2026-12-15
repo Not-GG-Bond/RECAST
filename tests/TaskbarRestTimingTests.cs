@@ -12,8 +12,10 @@ class TaskbarRestTimingTests {
         Check(TaskbarRestPolicy.Protect(true,false,false,9999),"hover keeps composer open");
         Check(TaskbarRestPolicy.Protect(false,true,false,9999),"menu interaction stays open");
         Check(TaskbarRestPolicy.Protect(false,false,true,1500),"typing grace even with pointer outside");
-        Check(!TaskbarRestPolicy.Protect(false,false,true,2000),"stale focus no longer pins composer");
+        Check(!TaskbarRestPolicy.Protect(false,false,true,8000),"stale focus no longer pins composer");
         Check(!TaskbarRestPolicy.Protect(false,false,false,0),"moving across Photoshop panels counts as leaving");
+        Check(!TaskbarRestPolicy.Protect(true,false,true,12000),"stationary pointer eventually allows auto rest");
+        Check(TaskbarRestPolicy.Protect(false,true,true,30000),"active IME stays protected");
         double clock=0;var policy=new TaskbarRestPolicy(()=>clock);
         Check(!policy.Observe(false),"leaving starts a fresh idle dwell");
         clock=499;Check(!policy.Observe(false),"idle delay does not begin early");

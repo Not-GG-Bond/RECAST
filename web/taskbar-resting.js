@@ -48,7 +48,7 @@
     if(!data.busy || currentJob!==id){confirmStop=false;clearTimeout(stopTimer);}
     if(data.busy && currentJob!==id)started=0;
     currentJob=data.busy?id:null;
-    placed=!data.busy&&!pending&&data.stage==='complete'&&(hadPending||!!started)&&/载入|回填/.test(data.status);
+    placed=!data.busy&&!pending&&data.stage==='complete'&&(hadPending||!!started)&&data.placementComplete===true;
     activity=({layering:'分层中',capture:'读取画面',compose:'合成中',place:'载入中',download:'下载中'})[data.stage]||'生成中';
     if(data.busy && started){updateSummary();return;}
     clearTimeout(timer);clearInterval(timer);
@@ -57,7 +57,7 @@
       failed=false;notice='';timer=setInterval(updateSummary,1000);
     }else{
       const wasRunning=!!started;started=0;
-      failed=data.stage==='error'||data.stage==='layer-error'||(data.stage!=='layer-cancel' && /失败|超时|中断|未能/.test(data.status));
+      failed=data.stage==='error'||data.stage==='layer-error';
       notice=failed||wasRunning||placed?String(data.status||''):'';
       if(notice&&!failed)timer=setTimeout(()=>{notice='';placed=false;updateSummary();},2600);
     }

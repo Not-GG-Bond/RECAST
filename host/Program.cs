@@ -142,12 +142,24 @@ public sealed partial class FillBar : Form {
         public readonly GenerationProgress generationProgress=new GenerationProgress();
         public readonly Stopwatch jobClock=new Stopwatch();
         public CancellationTokenSource source;
-        public bool captured,waiting,parallel;
+        public bool captured,waiting,parallel,userStopped;
     }
     readonly AsyncLocal<RunState> flow=new AsyncLocal<RunState>();
     readonly List<RunState> runs=new List<RunState>();
     readonly SemaphoreSlim slots=new SemaphoreSlim(2,2);
     readonly Dictionary<string,object> recoveryDrafts=new Dictionary<string,object>();
+    string ReferenceSnapshot(string receipt){return FilePath("refs-"+Guid.ParseExact(receipt,"N").ToString("N")+".bin");}
+    void StoreSnapshot(string receipt,ReferenceInput[] refs){
+        if(refs.Length==0)return;
+        var data=refs.Select(r=>new{dataUrl=r.DataUrl,name=r.Name,note=r.Note,role=r.Role,source=r.Source,mentionId=r.MentionId}).ToArray();
+        var bytes=ProtectedData.Protect(Encoding.UTF8.GetBytes(Json.Encode(data)),Encoding.UTF8.GetBytes(receipt),DataProtectionScope.CurrentUser);
+        AtomicCommit(ReferenceSnapshot(receipt),tmp=>File.WriteAllBytes(tmp,bytes));
+    }
+    void ForgetDraft(string receipt){
+        if(!recoveryDrafts.Remove(receipt))return;
+        SaveRunDrafts();
+        try{File.Delete(ReferenceSnapshot(receipt));}catch(Exception e){WindowStateLog("reference cleanup: "+SafeLog.Error(e));}
+    }
     void SaveRunDrafts(){
         // Prompt metadata only. Never persist account settings or repeat a paid request.
         string file=FilePath("running-drafts.bin");
@@ -198,7 +210,7 @@ public sealed partial class FillBar : Form {
     bool userHidden,closing,initialized,placing,positioned,embedded,pinned,dragging,resizing,capturingReference,focusGuardStarted;
     int composerWidth=TaskbarSizing.DefaultWidth,composerHeight=TaskbarSizing.DefaultHeight;
     bool editorExpanded;
-    bool taskbarResting,autoRest=true;
+    bool composingText,taskbarResting,autoRest=true;
     readonly TaskbarRestPolicy taskbarRestPolicy=new TaskbarRestPolicy();
     readonly System.Windows.Forms.Timer popupFocusLossTimer=new System.Windows.Forms.Timer { Interval=90 };
     Size normalTaskbarSize=new Size(TaskbarSizing.DefaultWidth,TaskbarSizing.DefaultHeight);
@@ -307,6 +319,17 @@ public sealed partial class FillBar : Form {
         dragTimer.Tick += delegate{if(resizing)MoveResize();else MoveDrag();if(GetAsyncKeyState(1)>=0){dragging=false;resizing=false;dragTimer.Stop();SavePanelState();if(!focusGuard.IsFocused)CollapseEditor();}};
         FormClosed += delegate(object sender,FormClosedEventArgs e) {WindowStateLog("closed: "+e.CloseReason);ReleaseResources();};
     }
+    // UI messages arrive in order. Preserve that order on the thread pool,
+    // including a clear following a large import or a read during reload.
+    Task referenceIO=Task.FromResult(true);
+    Task SaveReferences(Dictionary<string,object> snapshot){
+        var task=referenceIO.ContinueWith(_=>ReferenceDraft.Save(folder,snapshot),TaskScheduler.Default);
+        referenceIO=task;return task;
+    }
+    Task<object[]> LoadReferences(){
+        var task=referenceIO.ContinueWith(_=>ReferenceDraft.Load(folder),TaskScheduler.Default);
+        referenceIO=task;return task;
+    }
     void ReleaseResources(){
         lock(bridgeRequestsLock){
             if(resourcesReleased)return;
@@ -324,6 +347,7 @@ public sealed partial class FillBar : Form {
             ReleaseResource("properties.bridge",()=>{if(propertiesBridge!=null)propertiesBridge.Dispose();});
             ReleaseResource("properties.window",()=>{if(nativeProperties!=null)nativeProperties.Dispose();});
             ReleaseResource("chat",()=>{if(chat!=null)chat.Shutdown();});
+            ReleaseResource("reference-draft",()=>{if(!referenceIO.IsCompleted && !referenceIO.Wait(3000))WindowStateLog("reference checkpoint still busy at shutdown");});
             ReleaseResource("reference-popup",()=>{if(referencePopup!=null)referencePopup.Dispose();});
             ReleaseResource("taskbar-close",()=>{if(taskbarClose!=null)taskbarClose.Dispose();});
             ReleaseResource("updates",()=>{if(pluginUpdates!=null)pluginUpdates.Dispose();});
@@ -459,20 +483,48 @@ public sealed partial class FillBar : Form {
     void LoadData() {
         ReadRunDrafts();
         configFile=new ProfileFile<Dictionary<string,object>>(FilePath("settings.json"),ProfileData.Settings,AtomicWrite,WindowStateLog);
-        historyFile=new ProfileFile<List<FillResult>>(FilePath("results.json"),ProfileData.History,AtomicWrite,WindowStateLog,items=>items.Count==0);
+        bool damagedHistory=false;
+        historyFile=new ProfileFile<List<FillResult>>(FilePath("results.json"),text=>{
+            bool damaged;var parsed=ProfileData.ReadHistory(text,out damaged);
+            if(damaged && !damagedHistory){
+                AtomicWrite(FilePath("results.damaged-"+Guid.NewGuid().ToString("N")+".json"),text);
+                damagedHistory=true;
+            }
+            return parsed;
+        },AtomicWrite,WindowStateLog,items=>items.Count==0);
         // A backup may reference an older API host. Never attach the current key to it.
         settings=configFile.Load(settings,ProfileData.RecoverSettings);
         ModelCatalog.ApplyDefaults(settings);
         try{if(File.Exists(FilePath("panel.json"))){var panel=Json.Object(File.ReadAllText(FilePath("panel.json")));pinned=Json.Bool(panel,"pinned");autoRest=Json.Bool(panel,"autoRest",true);composerWidth=TaskbarSizing.Width(Convert.ToInt32(Json.Str(panel,"composerWidth",TaskbarSizing.DefaultWidth.ToString())));composerHeight=TaskbarSizing.Height(Convert.ToInt32(Json.Str(panel,"composerHeight",TaskbarSizing.DefaultHeight.ToString())));int x=Convert.ToInt32(panel["x"]),y=Convert.ToInt32(panel["y"]);if(Math.Abs((long)x)<200000 && Math.Abs((long)y)<200000){offset=new Point(x,y);positioned=Json.Bool(panel,"positioned");}}}catch(Exception ex){WindowStateLog("panel read: "+SafeLog.Error(ex));}
         try { if(Json.Bool(settings,"remember") && File.Exists(FilePath("credential.bin")))apiKey=Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(FilePath("credential.bin")),null,DataProtectionScope.CurrentUser)); }catch(Exception ex){WindowStateLog("credential read: "+SafeLog.Error(ex));phase="已保存的密钥无法读取，请在设置中重新填写。";}
         var history=historyFile.Load(new List<FillResult>(),ProfileData.RecoverHistory);
+        bool stoppedOnLoad=false,stopWriteFailed=false;
         foreach(var item in history){
-            if(ResultStorage.Keep(FilePath("outputs"),item))results.Add(item);
+            bool available=File.Exists(ResultPath(item));
+            if(item.Pending && (Json.Bool(item.Meta,"placementStarted") || !available)){
+                PendingPlacement.Stop(item,"needs-review");stoppedOnLoad=true;
+            }
+            if(available)results.Add(item);
             else unavailableResults.Add(item);
         }
-        if(results.Any(r=>r.Pending)){phase="有生成结果待自动载入原文档";stage="waiting";}
-        else if(results.Any(PendingPlacement.Detached)){phase="原文档已关闭 · 已停止回填，图片保存在“结果”目录";stage="saved";}
+        // Persist the stop even if every output is temporarily offline. A file
+        // appearing later does not prove its contents are safe to auto-place.
+        if(stoppedOnLoad){
+            try{historyFile.Save(history);}
+            catch(Exception error){stopWriteFailed=true;WindowStateLog("placement stop checkpoint: "+SafeLog.Error(error));}
+        }
+        var restored=results.LastOrDefault(r=>r.Pending);
+        if(restored!=null){
+            lastRun.currentBatchId=VariantGallery.BatchKey(restored);
+            var group=results.Where(r=>VariantGallery.BatchKey(r)==lastRun.currentBatchId).ToArray();
+            lastRun.batchSaved=group.Length;lastRun.batchTotal=Math.Max(group.Length,Convert.ToInt32(Json.Str(restored.Meta,"variantCount","1")));
+            phase="有生成结果待自动载入原文档";stage="waiting";
+        }
+
+        if(history.Any(r=>Json.Str(r.Meta,"placementState")=="needs-review") && !results.Exists(r=>r.Pending))phase="历史结果需核对 · 为避免重复写入已暂停回填";
+        if(damagedHistory && !historyFile.Blocked){phase="已隔离损坏的历史记录，保留原件，自动回填已暂停";stage="saved";}
         if(historyFile.Recovered){phase="已从备份恢复历史，未自动回填，请核对结果。";stage="saved";}
+        if(stopWriteFailed)phase="已暂停可疑回填，但未能保存暂停状态，请检查历史目录写入权限。";
         if(configFile.Recovered)phase="已从备份恢复设置，请核对接口地址并重新填写密钥。";
         if(configFile.Blocked || historyFile.Blocked){phase=(configFile.Blocked?"设置":"历史记录")+"无法读取，已保留原文件。请检查权限或恢复备份后重启插件。";stage="error";}
     }
@@ -679,7 +731,7 @@ public sealed partial class FillBar : Form {
         return chat;
     }
     internal bool UpdateIdle {
-        get{return !closing && job==null && !capturingReference && !placing && !PhotoshopScriptGate.Executing &&
+        get{return !closing && referenceIO.IsCompleted && job==null && !capturingReference && !placing && !PhotoshopScriptGate.Executing &&
             !results.Any(r=>r.Pending) && normalizers.Count==0 && chatGenerationRequest==null && !panelSetupBusy &&
             (chat==null || chat.IsDisposed || !chat.Busy);}
     }
@@ -709,7 +761,7 @@ public sealed partial class FillBar : Form {
             if(Json.Bool(draft,"busy"))throw new Exception("输入框仍在导入或处理图片，请完成后再更新。");
             if(Json.Bool(draft,"unsavedSettings"))throw new Exception("API 设置页有尚未保存的修改，请先保存设置后再安装更新。");
             AtomicWrite(FilePath("taskbar.json"),Json.Encode(MoveRepairDraft(draft)));
-            if(draft.ContainsKey("references"))ReferenceDraft.Save(folder,draft);
+            if(draft.ContainsKey("references"))await SaveReferences(draft);
         }
         if(chat!=null && !chat.IsDisposed)await chat.SaveForUpdate();
     }
@@ -896,10 +948,10 @@ public sealed partial class FillBar : Form {
         // also counts. Never require a particular Photoshop canvas class.
         IntPtr front=GetForegroundWindow();bool foreground=front==photoshop || front==Handle;
         bool inside=foreground && RectangleToScreen(ClientRectangle).Contains(Cursor.Position);
-        bool interacting=popupPointerInteraction && (optionsExpanded || modelMenuExpanded) ||
-            foreground && (taskbarClose.Visible || (referencePopup!=null && referencePopup.Visible));
+        bool interacting=foreground && composingText || popupPointerInteraction && (optionsExpanded || modelMenuExpanded) ||
+            foreground && taskbarClose.Visible || (referencePopup!=null && referencePopup.Visible);
         bool focused=foreground && focusGuard.IsFocused;
-        if(taskbarRestPolicy.Observe(TaskbarRestPolicy.Protect(inside,interacting,focused,focused?IdleMilliseconds():0)))SetTaskbarResting(true);
+        if(taskbarRestPolicy.Observe(TaskbarRestPolicy.Protect(inside,interacting,focused,IdleMilliseconds())))SetTaskbarResting(true);
     }
     void HideTaskbar(){CloseOptionsViewportForWindowAction();userHidden=true;taskbarClose.Hide();Hide();}
     void ObserveTaskbarClose(){
@@ -1028,6 +1080,18 @@ public sealed partial class FillBar : Form {
     }
     CancellationTokenSource publishedJob;
     string publishedJobId="";
+    string placingBatch="";
+    string VisibleBatch(){
+        string id=DisplayRun.currentBatchId;
+        if(id.Length>0 || job!=null || stage=="error" || stage=="cancelled")return id;
+        var last=results.LastOrDefault(r=>r.Pending);
+        return last==null?"":VariantGallery.BatchKey(last);
+    }
+    // A background return can update the queue but never replace the selected run's message.
+    void ReturnStatus(string text,string nextStage){
+        if(job!=null || (placingBatch.Length>0 && VisibleBatch().Length>0 && placingBatch!=VisibleBatch()) || stage=="error" || stage=="cancelled")Status();
+        else Status(text,nextStage);
+    }
     void Status(string text=null,string nextStage=null) {
         if(!Object.ReferenceEquals(job,publishedJob)){
             publishedJob=job;publishedJobId=job==null?"":Guid.NewGuid().ToString("N");
@@ -1040,8 +1104,15 @@ public sealed partial class FillBar : Form {
         if(runs.Count>0){phase=visible.label;stage=visible.step;}
         else {if(text!=null)phase=text;if(nextStage!=null)stage=nextStage;}
         UpdateBridgeActivity();
-        Post(new { acceptsNext=AcceptsNext,taskList=runs.Select(r=>new{client=r.client,id=r.key,document=r.document,waiting=r.waiting,percent=r.generationProgress.Percent}).ToArray(),status=phase,stage=stage,placementQueued=placementPolling.Requested,placementRunning=placing && stage=="place",batchId=visible.currentBatchId,jobId=publishedJobId,taskbarResting=taskbarResting,chatVisible=chat!=null && !chat.IsDisposed && chat.Visible,resolutionInfo=visible.resolutionInfo,batchCurrent=visible.batchCurrent,batchTotal=visible.batchTotal,batchSaved=visible.batchSaved,batchFailed=visible.generationProgress.Failed,batchLoaded=visible.currentBatchId.Length==0?0:results.Count(r=>PendingPlacement.Loaded(r) && Json.Str(r.Meta,"batchId")==visible.currentBatchId),progressId=visible.generationProgress.Id,progressDone=visible.generationProgress.Done,progressTotal=visible.generationProgress.Total,progressPercent=visible.generationProgress.Percent,elapsedSeconds=(int)visible.jobClock.Elapsed.TotalSeconds,busy=job!=null,pending=results.Count(r=>r.Pending),saved=results.Count });
-        if(chat!=null && !chat.IsDisposed)chat.UpdateGeneration(new{status=phase,stage=stage,busy=job!=null,pending=results.Count(r=>r.Pending)});
+        string batch=VisibleBatch();
+        var waiting=results.Where(r=>r.Pending).ToArray();
+        var local=waiting.Where(r=>VariantGallery.BatchKey(r)==batch).ToArray();
+        var returns=waiting.GroupBy(VariantGallery.BatchKey).Select(g=>new{
+            id=g.Key,document=Json.Str(g.First().Meta,"docName"),count=g.Count(),created=g.First().Created,
+            running=placing && placingBatch==g.Key,queued=g.Any(r=>placementPolling.Includes(r.Id))
+        }).ToArray();
+        Post(new { placementComplete=stage=="complete" && local.Length==0 && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Loaded(r)),placementStopped=stage=="saved" && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Detached(r)),returnList=returns,acceptsNext=AcceptsNext,taskList=runs.Select(r=>new{client=r.client,id=r.key,document=r.document,waiting=r.waiting,percent=r.generationProgress.Percent}).ToArray(),status=phase,stage=stage,placementQueued=local.Any(r=>placementPolling.Includes(r.Id)),placementRunning=placing && placingBatch==batch && local.Length>0,batchId=batch,jobId=publishedJobId,taskbarResting=taskbarResting,chatVisible=chat!=null && !chat.IsDisposed && chat.Visible,resolutionInfo=visible.resolutionInfo,batchCurrent=visible.batchCurrent,batchTotal=visible.batchTotal,batchSaved=visible.batchSaved,batchFailed=visible.generationProgress.Failed,batchLoaded=visible.currentBatchId.Length==0?0:results.Count(r=>PendingPlacement.Loaded(r) && Json.Str(r.Meta,"batchId")==visible.currentBatchId),progressId=visible.generationProgress.Id,progressDone=visible.generationProgress.Done,progressTotal=visible.generationProgress.Total,progressPercent=visible.generationProgress.Percent,elapsedSeconds=(int)visible.jobClock.Elapsed.TotalSeconds,busy=job!=null,pending=local.Length,saved=results.Count });
+        if(chat!=null && !chat.IsDisposed)chat.UpdateGeneration(new{status=phase,stage=stage,busy=job!=null,pending=local.Length});
     }
     uint IdleMilliseconds() { var input=new LastInput {Size=(uint)Marshal.SizeOf(typeof(LastInput))};return GetLastInputInfo(ref input)?unchecked((uint)Environment.TickCount-input.Time):0; }
     static string DocumentTitleKey(string title) {
@@ -1055,11 +1126,15 @@ public sealed partial class FillBar : Form {
             if(offer!=null && Json.Str(offer,"lease")==pair.Value.lease)offer=null;
             slotsByMarker.Remove(pair.Key);
         }
+        string batch=VisibleBatch();
+        var before=results.Where(r=>r.Pending && VariantGallery.BatchKey(r)==batch).ToArray();
         if(PendingPlacement.Reconcile(results,documents,session)==0)return;
-        SaveResults();
-        if(results.Any(r=>r.Pending))return;
-        placementPolling.ClearRequest();
-        if(job==null)Status("原文档已关闭 · 已停止回填，图片保存在“结果”目录","saved");
+        placementPolling.Prune(results.Where(r=>r.Pending).Select(r=>r.Id));
+        try{SaveResults();}catch(Exception e){WindowStateLog("placement reconciliation: "+SafeLog.Error(e));}
+        if(job==null && before.Any(r=>!r.Pending) && !before.Any(r=>r.Pending)){
+            bool resized=before.Any(r=>Json.Str(r.Meta,"placementState")=="size-changed");
+            Status((resized?"画布尺寸已变化":"原文档已关闭")+" · 已停止回填，图片保存在“结果”目录","saved");
+        }else Status();
     }
     CaptureAccess CaptureAccessNow(string originalTitle) {
         if(verificationCapture!=null)return verificationCapture();
@@ -1080,8 +1155,8 @@ public sealed partial class FillBar : Form {
     readonly CanvasIndicatorVisit indicatorVisit=new CanvasIndicatorVisit();
     string canvasTitle,canvasFlags;
     DateTime canvasObservedAt;
-    bool CanvasEditing(bool allowTaskbar=false){
-        if(PhotoshopEditingState.Inspect((uint)photoshopPid,allowTaskbar?Handle:IntPtr.Zero)!=PropertiesInteraction.Idle)return true;
+    bool CanvasEditing(bool allowTaskbar=false,uint placementIdle=0){
+        if(PhotoshopEditingState.Inspect((uint)photoshopPid,allowTaskbar?Handle:IntPtr.Zero,placementIdle)!=PropertiesInteraction.Idle)return true;
         string caption=PhotoshopWindow.Title(photoshop);
         return CropCommit.IsPreview(caption,DocumentTitleKey(caption));
     }
@@ -1250,13 +1325,20 @@ public sealed partial class FillBar : Form {
         // results, so placement cannot race the taskbar's first show/attachment.
         if(startupMode.AllowPhotoshopReads && initialized && !capturingReference && !placing && results.Any(r=>r.Pending)){
             if(!PlacementPolicy.CanPlace(focus,inputHeld,IdleMilliseconds()))returnWait=focus==FillForeground.Other?"other-app":focus==FillForeground.Dialog?"dialog":"input";
-            else if(placementPolling.Requested || (DateTime.UtcNow-lastPlacement).TotalSeconds>1)TryPlace();
+            else if((DateTime.UtcNow-lastPlacement).TotalSeconds>1)TryPlace();
         }
     }
-    void RequestPlacement(){
-        if(placing || !results.Any(r=>r.Pending)){Status();return;}
-        placementPolling.Request(results.Where(r=>r.Pending).Select(r=>r.Id));
-        Status("已安排回填 · 等待 PS 空闲","waiting");
+    bool RequestPlacement(string batch,bool stop){
+        var group=results.Where(r=>r.Pending && VariantGallery.BatchKey(r)==batch).ToArray();
+        if(placing || group.Length==0){Status();return false;}
+        if(stop){
+            foreach(var r in group)PendingPlacement.Stop(r,"user-stopped");
+            placementPolling.Prune(results.Where(r=>r.Pending).Select(r=>r.Id));
+            SaveResults();
+        }else {placementPolling.Request(group.Select(r=>r.Id));placementPolling.Ready();lastPlacement=DateTime.MinValue;}
+        if(job==null && batch==DisplayRun.currentBatchId)Status(stop?"已停止此组回填 · 图片仍保存在结果目录":"已安排回填 · 等待 PS 空闲",stop?"saved":"waiting");
+        else Status();
+        return true;
     }
     string returnWait="";
     static readonly uint HostProcessId=(uint)Process.GetCurrentProcess().Id;
@@ -1266,21 +1348,23 @@ public sealed partial class FillBar : Form {
             owner!=HostProcessId && IsWindowEnabled(front);
     }
     bool SafeReturnNow(bool manual){
-        if(ReturnInFlight || sceneModal || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
+        if(composingText || ReturnInFlight || sceneModal || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
         IntPtr front=GetForegroundWindow();
         bool external=ExternalWindow(front);
         if(external){
-            if(!PhotoshopEditingState.BackgroundIdle(photoshop,(uint)photoshopPid))return false;
+            if(!PhotoshopEditingState.BackgroundIdle(photoshop,(uint)photoshopPid,IdleMilliseconds()))return false;
         }else if(front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return false;
         if(dragging || resizing || settingsExpanded || optionsExpanded || modelMenuExpanded || popupPointerInteraction || studioOpen)return false;
-        if(CanvasEditing(manual || taskbarResting))return false;
+        if(CanvasEditing(manual || taskbarResting,IdleMilliseconds()))return false;
         return PlacementPolicy.CanPlace(external?FillForeground.Other:front==Handle?FillForeground.Taskbar:FillForeground.Photoshop,
             new[]{1,2,4,16,17,18,32}.Any(key=>GetAsyncKeyState(key)<0),IdleMilliseconds());
     }
     async void TryPlace() {
+        if(placing || closing || IsDisposed || !results.Any(r=>r.Pending))return;
+        lastPlacement=DateTime.UtcNow;
         if(!SafeReturnNow(placementPolling.Requested)){
             returnWait=sceneModal?"modal":previewIndicator?"crop":canvasRead!=null?"canvas-read":PhotoshopEditingState.Inspect((uint)photoshopPid,Handle)!=PropertiesInteraction.Idle?"editing":"interaction";
-            if(placementPolling.Requested && previewIndicator && job==null)Status("请先完成或取消裁剪，再自动回填","waiting");
+            if(placementPolling.Requested && previewIndicator && job==null && returnWait=="crop" && stage!="waiting")ReturnStatus("请先完成或取消裁剪，再自动回填","waiting");
             return;
         }
         var stamp=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
@@ -1289,10 +1373,10 @@ public sealed partial class FillBar : Form {
         bool sampled=GetLastInputInfo(ref stamp);
         Func<bool> quietNow=()=>{
             var now=new LastInput{Size=stamp.Size};
-            return sampled && GetLastInputInfo(ref now) && IsWindowEnabled(main) && (external ? ExternalWindow(front) && PhotoshopEditingState.BackgroundIdle(main,pid) : !IsIconic(main)) &&
+            return sampled && GetLastInputInfo(ref now) && IsWindowEnabled(main) && (external ? ExternalWindow(front) && PhotoshopEditingState.BackgroundIdle(main,pid,IdleMilliseconds()) : !IsIconic(main)) &&
                 PlacementPolicy.CrossCanvas(unchecked((uint)Environment.TickCount-now.Time),stamp.Time==now.Time,front==GetForegroundWindow(),
                     new[]{1,2,4,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0)) &&
-                PhotoshopEditingState.Inspect(pid,bar)==PropertiesInteraction.Idle && !sceneModal && !closing && !preparingUpdate;
+                PhotoshopEditingState.Inspect(pid,bar,IdleMilliseconds())==PropertiesInteraction.Idle && !sceneModal && !closing && !preparingUpdate;
         };
         bool quiet=quietNow();
         returnWait=quiet?"checking":"quiet-gap";
@@ -1300,10 +1384,13 @@ public sealed partial class FillBar : Form {
         placementPolling.WakeOnIdle(quiet);
         if(preparingUpdate)return;
         if(capturingReference || placing || !results.Any(r=>r.Pending))return;
-        string generationPhase=phase,generationStage=stage;
-        bool explicitRequest=placementPolling.Consume(results.Where(r=>r.Pending).Select(r=>r.Id));
+        placementPolling.Prune(results.Where(r=>r.Pending).Select(r=>r.Id));
+        bool explicitRequest=placementPolling.Requested;
+        var target=results.FirstOrDefault(r=>r.Pending && placementPolling.Includes(r.Id));
+        string targetBatch=target==null?"":VariantGallery.BatchKey(target);
         string pendingKey=PendingPlacementKey();
-        if(!placementPolling.Due(pendingKey,DateTime.UtcNow,explicitRequest))return;
+        if(!placementPolling.Due(pendingKey,DateTime.UtcNow))return;
+        placingBatch=explicitRequest?targetBatch:VariantGallery.BatchKey(results.First(r=>r.Pending));
         placing=true;lastPlacement=DateTime.UtcNow;
         PhotoshopDiagnostics timing=null;FillResult attempted=null;
         try {
@@ -1321,18 +1408,23 @@ public sealed partial class FillBar : Form {
                     if(closing || IsDisposed)return;
                     if(offer==null || Convert.ToInt32(offer["active"])!=observed)continue;
                     if(lastSceneDocument==observed)placementPolling.Park(pendingKey,observed,DateTime.UtcNow);
-                    Status("结果已保存 · 等待操作间隙自动回填","waiting");return;
+                    ReturnStatus("结果已保存 · 等待操作间隙自动回填","waiting");return;
                 }
             }
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
             if(front!=GetForegroundWindow())throw new OperationCanceledException();
             if(external)Photoshop.ReturnPermit.Value=quietNow;
-            else Photoshop.ReturnPermit.Value=()=>front==GetForegroundWindow() && IsWindowEnabled(main) && !closing && !preparingUpdate && !sceneModal;
-            var documents=FillCapture.DocumentsInfo();
+            else Photoshop.ReturnPermit.Value=()=>front==GetForegroundWindow() && IsWindowEnabled(main) && !closing && !preparingUpdate && !sceneModal &&
+                !new[]{1,2,4,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0) && PhotoshopEditingState.Inspect(pid,bar,IdleMilliseconds())==PropertiesInteraction.Idle;
+            // Even read-only DoJavaScript temporarily hides PS's contextual
+            // taskbar. Shield just the live query, never the wait between polls.
+            Dictionary<string,object>[] documents;
+            using(var snapshot=external?null:PhotoshopRedrawScope.Begin())documents=FillCapture.DocumentsInfo();
             ReconcilePending(documents,PhotoshopSession(process));
             if(!results.Any(r=>r.Pending))return;
-            var matching=results.Where(r=>r.Pending && documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && Json.Str(r.Meta,"docName")==Json.Str(d,"docName"))).ToList();
-            if(matching.Count==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("结果已保存 · 等待原文档可用后自动载入","waiting");return;}
+            if(explicitRequest && !placementPolling.Requested)return;
+            var matching=results.Where(r=>r.Pending && (!explicitRequest || placementPolling.Includes(r.Id)) && documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && Json.Str(r.Meta,"docName")==Json.Str(d,"docName"))).ToList();
+            if(matching.Count==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);ReturnStatus("结果已保存 · 等待原文档可用后自动载入","waiting");return;}
             var active=PendingPlacement.Eligible(matching,documents,PhotoshopSession(process),quiet);
             if(active.Length==0){
                 var current=documents.FirstOrDefault(d=>Json.Bool(d,"active"));
@@ -1346,15 +1438,17 @@ public sealed partial class FillBar : Form {
                     }
                 }
                 var shown=matching.FirstOrDefault(r=>slotsByMarker.Values.Any(s=>s.shown && s.result==r));
-                if(shown!=null)Status("预览已写入「"+Json.Str(shown.Meta,"docName")+"」· 智能对象待整理","waiting");
-                else if(offer!=null)Status("结果已保存 · 等待操作间隙自动回填","waiting");
-                else Status("结果已保存 · 等待 PS 空闲后自动回填","waiting");return;
+                if(shown!=null)ReturnStatus("预览已写入「"+Json.Str(shown.Meta,"docName")+"」· 智能对象待整理","waiting");
+                else if(offer!=null)ReturnStatus("结果已保存 · 等待操作间隙自动回填","waiting");
+                else ReturnStatus("结果已保存 · 等待 PS 空闲后自动回填","waiting");return;
             }
             var compatible=active.Where(r=>documents.Any(d=>Convert.ToInt32(r.Meta["docId"])==Convert.ToInt32(d["docId"]) && (!r.Meta.ContainsKey("docWidth") || (Convert.ToInt32(r.Meta["docWidth"])==Convert.ToInt32(d["docWidth"]) && Convert.ToInt32(r.Meta["docHeight"])==Convert.ToInt32(d["docHeight"]))))).ToArray();
-            if(compatible.Length==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);Status("画布尺寸已变化，恢复原尺寸后自动回填","waiting");return;}
+            if(compatible.Length==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);ReturnStatus("画布尺寸已变化，恢复原尺寸后自动回填","waiting");return;}
+            if(quiet && !explicitRequest)compatible=compatible.OrderBy(r=>r.Created,StringComparer.Ordinal).ToArray();
             string nextResult=placementPolling.Next(compatible.Select(r=>r.Id),DateTime.UtcNow,explicitRequest);
-            if(nextResult==null){Status("结果已保存 · 暂不可用的方案稍后重试载入","waiting");return;}
+            if(nextResult==null){ReturnStatus("结果已保存 · 暂不可用的方案稍后重试载入","waiting");return;}
             var result=attempted=compatible.First(r=>r.Id==nextResult);
+            placingBatch=VariantGallery.BatchKey(result);
             var focused=documents.First(d=>Json.Bool(d,"active"));
             bool background=!PendingPlacement.ActiveTarget(result,focused);
             returnWait=external?"external-idle":background?"cross-canvas":"active-canvas";
@@ -1370,7 +1464,7 @@ public sealed partial class FillBar : Form {
             // protect the transaction once an actual placement can start.
             timing.Stage(PhotoshopDiagnosticStage.PreparationBegin);
             if(ColorPreset.Required(result.Meta)) {
-                Status("正在应用我的调色预设…","compose");
+                ReturnStatus("正在应用我的调色预设…","compose");
                 string preparedPath=ResultPath(result);int presetDocument=Convert.ToInt32(focused["docId"]);
                 if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
                 await Task.Run(()=>ColorPreset.ApplyFile(preparedPath,presetDocument));result.Meta["colorPresetApplied"]=true;
@@ -1383,7 +1477,7 @@ public sealed partial class FillBar : Form {
             var currentProcess=process;
             if(currentProcess.HasExited || currentProcess.Id!=photoshopPid ||
                 Json.Str(result.Meta,"photoshopSession").Length>0 && Json.Str(result.Meta,"photoshopSession")!=PhotoshopSession(currentProcess)){
-                Status("结果已保存 · 原Photoshop会话已结束，未载入其它会话","waiting");return;
+                ReturnStatus("结果已保存 · 原Photoshop会话已结束，未载入其它会话","waiting");return;
             }
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
             var displayProof=DisplayProof(result);
@@ -1395,38 +1489,63 @@ public sealed partial class FillBar : Form {
             bool sharedAsync=BatchLayer.Single(result.Meta) && BatchLayer.Shared(result.Meta);
             using(var returnFrame=sharedAsync?null:PhotoshopRedrawScope.Begin()) {
             if(!sharedAsync)timing.Stage(PhotoshopDiagnosticStage.GuardReady);
-            Status("正在自动载入结果图层…","place");
+            ReturnStatus("正在自动载入结果图层…","place");
             string batchId=Json.Str(result.Meta,"batchId");
             var siblings=results.Where(r=>VariantGallery.BatchKey(r)==VariantGallery.BatchKey(result)).ToArray();
             timing.Stage(PhotoshopDiagnosticStage.PlacementBegin);
+            // A crash or failed history write after a successful PS operation must
+            // not cause an automatic second placement on the next host start.
+            result.Meta["placementStarted"]=true;
+            SaveResults();
             if(BatchLayer.Single(result.Meta)) {
                 var binding=siblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
                 int layerId=binding==null?0:Convert.ToInt32(binding.Meta["layerId"]);
                 var preferred=LayerProperties.PlacementChoice(siblings,result,layerId);
                 layerId=await BatchLayer.ApplyAsync(ResultPath(result),result.Meta,layerId,LayerProperties.AllowedFiles(siblings),background,LayerProperties.PreferredComp(preferred,result,layerId),CancellationToken.None,()=>!closing && !IsDisposed && !preparingUpdate && result.Pending && !currentProcess.HasExited && SafeReturnNow(explicitRequest),displayProof);
-                if(preferred!=null && !BatchLayer.Shared(result.Meta))BatchLayer.Apply(ResultPath(preferred),new Dictionary<string,object>(preferred.Meta),layerId,LayerProperties.AllowedFiles(siblings),background);
+                if(preferred!=null && !BatchLayer.Shared(result.Meta)){
+                    try{BatchLayer.Apply(ResultPath(preferred),new Dictionary<string,object>(preferred.Meta),layerId,LayerProperties.AllowedFiles(siblings),background);}
+                    catch(Exception e){preferred=null;WindowStateLog("selection after placement: "+SafeLog.Error(e));}
+                }
                 foreach(var sibling in siblings){sibling.Selected=sibling.Id==(preferred??result).Id;sibling.Meta["layerId"]=layerId;}
             }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background,displayProof);result.Selected=VariantGallery.Number(result)==1;}
             lastPropertiesContext=null;propertiesContextReadAt=DateTime.MinValue;
-            CompleteDisplay(result,displayProof);
+            result.Pending=false;result.Meta.Remove("placementStarted");placementPolling.Complete(result.Id);
             timing.Stage(PhotoshopDiagnosticStage.PlacementComplete);
-            result.Pending=false;placementPolling.Complete(result.Id);SaveResults();timing.Stage(PhotoshopDiagnosticStage.ResultSaved);
-            if(batchId.Length>0 && batchId==currentBatchId)generationProgress.Complete("load",VariantGallery.Number(result));
-            if(result.Meta.ContainsKey("nativeWidth"))resolutionInfo=ResolutionText(result.Meta);
+            try{SaveResults();CompleteDisplay(result,displayProof);}
+            catch(Exception persist){
+                WindowStateLog("post-placement: "+SafeLog.Error(persist));
+                ReturnStatus("已回填 · 历史或预览更新失败，请勿重复载入","partial");return;
+            }
+            timing.Stage(PhotoshopDiagnosticStage.ResultSaved);
+            int variant=VariantGallery.Number(result);
+            if(batchId.Length>0 && batchId==currentBatchId && variant>=1 && variant<=(generationProgress.Total-2)/4)
+                generationProgress.Complete("load",variant);
+            if(batchId==currentBatchId && result.Meta.ContainsKey("nativeWidth"))resolutionInfo=ResolutionText(result.Meta);
             string returnedWarning=Json.Str(result.Meta,"resolutionWarning");
-            if(batchId==currentBatchId && batchFailure.Length>0)Status(BatchFailureStatus(),"partial");
-            else if(siblings.Any(r=>r.Pending))Status("已回填 "+siblings.Count(PendingPlacement.Loaded)+"/"+siblings.Length+" 张 · 其余方案自动回填中","waiting");
-            else Status(returnedWarning.Length>0?returnedWarning+" · 已保留并载入结果":batchId.Length>0 && Convert.ToInt32(result.Meta["variantCount"])>1?"已逐张载入 · 在 RECAST 属性中切换方案":"已自动载入独立图层 · 原图保留","complete");
+            if(batchId==currentBatchId && batchFailure.Length>0)ReturnStatus(BatchFailureStatus(),"partial");
+            else if(siblings.Any(r=>r.Pending))ReturnStatus("已回填 "+siblings.Count(PendingPlacement.Loaded)+"/"+siblings.Length+" 张 · 其余方案自动回填中","waiting");
+            else ReturnStatus(returnedWarning.Length>0?returnedWarning+" · 已保留并载入结果":batchId.Length>0 && Convert.ToInt32(result.Meta["variantCount"])>1?"已逐张载入 · 在 RECAST 属性中切换方案":"已自动载入独立图层 · 原图保留","complete");
         }if(!sharedAsync)timing.Stage(PhotoshopDiagnosticStage.GuardLeaseReleased);timing.Complete();}
         catch(OperationCanceledException){
             if(timing!=null)timing.Deferred();
             if(closing || IsDisposed || preparingUpdate)return;
-            if(explicitRequest && attempted!=null && attempted.Pending)placementPolling.Request(new[]{attempted.Id});
-            Status("等待操作结束后自动回填","waiting");
+            if(explicitRequest)placementPolling.Wait(pendingKey,DateTime.UtcNow);
+            ReturnStatus("等待操作结束后自动回填","waiting");
         }
-        catch(PhotoshopBusyException){placementPolling.Wait(pendingKey,DateTime.UtcNow);if(timing!=null)timing.Deferred();Status("结果已保存 · PS 忙碌，稍后自动重试载入","waiting");}
-        catch(Exception ex){returnWait="placement-error";if(attempted==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);else placementPolling.Failed(attempted.Id,DateTime.UtcNow);if(timing!=null)timing.Failed();Status("回填未完成 · "+ex.Message,"waiting");}
-        finally{Photoshop.ReturnPermit.Value=null;if(timing!=null)timing.Dispose();placing=false;if(job!=null)Status(generationPhase,generationStage);else UpdateBridgeActivity();}
+        catch(PhotoshopBusyException){placementPolling.Wait(pendingKey,DateTime.UtcNow);if(timing!=null)timing.Deferred();ReturnStatus("结果已保存 · PS 忙碌，稍后自动重试载入","waiting");}
+        catch(Exception ex){
+            if(attempted!=null && !attempted.Pending && !PendingPlacement.Detached(attempted)){
+                WindowStateLog("placement display: "+SafeLog.Error(ex));
+                ReturnStatus("已回填 · 进度显示暂未更新","partial");return;
+            }
+            returnWait="placement-error";if(attempted!=null && explicitRequest)placementPolling.ClearRequest();if(attempted==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);else placementPolling.Failed(attempted.Id,DateTime.UtcNow);if(timing!=null)timing.Failed();ReturnStatus("回填未完成 · "+ex.Message,"waiting");}
+        finally{
+            Photoshop.ReturnPermit.Value=null;
+            if(attempted!=null && attempted.Pending && attempted.Meta.Remove("placementStarted")){
+                try{SaveResults();}catch(Exception e){WindowStateLog("placement lease: "+SafeLog.Error(e));}
+            }
+            if(timing!=null)timing.Dispose();placing=false;placingBatch="";Status();
+        }
     }
     string BatchFailureStatus() {
         var batch=results.Where(r=>Json.Str(r.Meta,"batchId")==currentBatchId).ToArray();
@@ -1564,7 +1683,7 @@ public sealed partial class FillBar : Form {
             if(command=="settings")settingsOperationId=Json.Str(data,"operationId");
             if(command=="normalize-trace")NormalizationLog(Json.Str(data,"normalizeId"),Json.Str(data,"phase"),data);
             if(command=="normalize-trace")return;
-            if(preparingUpdate && command!="update-state" && command!="ui-taskbar" && command!="reference-draft")throw new Exception("插件正在准备更新，请稍后重试。");
+            if(preparingUpdate && command!="taskbar-rest-ready" && command!="update-state" && command!="ui-taskbar" && command!="reference-draft")throw new Exception("插件正在准备更新，请稍后重试。");
             if(canvasRead!=null && UsesPhotoshop(command)){
                 // Let a read-only probe release the shared script gate before a user action.
                 var probe=canvasRead;canvasActions++;
@@ -1588,12 +1707,14 @@ public sealed partial class FillBar : Form {
             case "settings-read":
                 // Recovery reads do not repeat init's popup disposal, UPI
                 // registration, or startup status side effects.
-                value=new {settings=settings,autostartEnabled=AutostartPreferences.Enabled(folder),defaultOutputDirectory=FilePath("outputs"),apiKey=apiKey,models=ModelCatalog.For(settings),panel=new{pinned=pinned,autoRest=autoRest},interrupted=Interrupted(),references=ReferenceDraft.Load(folder),pluginUpdate=PluginUpdateView(),referencePopup=true};break;
+                var readReferences=await LoadReferences();if(closing || IsDisposed)return;
+                value=new {settings=settings,autostartEnabled=AutostartPreferences.Enabled(folder),defaultOutputDirectory=FilePath("outputs"),apiKey=apiKey,models=ModelCatalog.For(settings),panel=new{pinned=pinned,autoRest=autoRest},interrupted=Interrupted(),references=readReferences,pluginUpdate=PluginUpdateView(),referencePopup=true};break;
             case "init":
                 if(referencePopup!=null){referencePopup.Dispose();referencePopup=null;}
                 bool currentTaskbar=Json.Str(data,"pageRelease")==BuildInfo.Version && Json.Str(data,"taskbarStyle")=="current";
                 WindowStateLog("startup page init received; taskbar release="+(currentTaskbar?BuildInfo.Version:"unverified"));
-                initialized=true;value=new {settings=settings,autostartEnabled=AutostartPreferences.Enabled(folder),defaultOutputDirectory=FilePath("outputs"),apiKey=apiKey,models=ModelCatalog.For(settings),panel=new{pinned=pinned,autoRest=autoRest},interrupted=Interrupted(),references=ReferenceDraft.Load(folder),pluginUpdate=PluginUpdateView(),referencePopup=true};Status();PostPluginUpdate();break;
+                var initialReferences=await LoadReferences();if(closing || IsDisposed)return;
+                initialized=true;value=new {settings=settings,autostartEnabled=AutostartPreferences.Enabled(folder),defaultOutputDirectory=FilePath("outputs"),apiKey=apiKey,models=ModelCatalog.For(settings),panel=new{pinned=pinned,autoRest=autoRest},interrupted=Interrupted(),references=initialReferences,pluginUpdate=PluginUpdateView(),referencePopup=true};Status();PostPluginUpdate();break;
             case "cloud-api-import":
                 if(job!=null || capturingReference || placing)throw new Exception("请等待当前任务结束后更新云端模型目录。");
                 var directInput=new Dictionary<string,object>(settings);
@@ -1686,21 +1807,28 @@ public sealed partial class FillBar : Form {
                 break;
             case "api-responses":
                 var responseStore=new ApiResponseJournal(folder);
-                var availableApiResults=results.Where(ResultAvailable).Select(r=>Json.Str(r.Meta,"batchId")+":"+Json.Str(r.Meta,"variant")).Distinct().ToArray();
-                value=await Task.Run(()=>{var warnings=new List<string>();var batches=responseStore.Batches(warnings).Where(b=>b.deliveries.All(d=>Json.Str(CodexRpc.GetObject(d,"meta"),"creationId").Length==0)).Select(b=>responseStore.View(b,availableApiResults)).ToArray();return new{batches=batches,warnings=warnings};});break;
+                var apiHistory=results.Select(r=>new{key=Json.Str(r.Meta,"batchId")+":"+Json.Str(r.Meta,"variant"),path=ResultPath(r)}).ToArray();
+                value=await Task.Run(()=>{
+                    var warnings=new List<string>();
+                    var available=apiHistory.Where(r=>File.Exists(r.path)).Select(r=>r.key).Distinct().ToArray();
+                    var records=responseStore.Batches(warnings).Where(b=>b.deliveries.All(d=>Json.Str(CodexRpc.GetObject(d,"meta"),"creationId").Length==0)).ToArray();
+                    var batches=records.Where(b=>Enumerable.Range(1,b.deliveries.Length).Any(i=>!available.Contains(b.batchId+":"+i))).Select(b=>responseStore.View(b,available)).ToArray();
+                    return new{batches=batches,warnings=warnings,cacheBytes=records.Sum(record=>responseStore.LocalBytes(record))};
+                });break;
             case "api-response-recover":
                 historyFile.RequireWritable();
                 if(job!=null || capturingReference || placing)throw new Exception("请先等待当前任务结束。");
                 var localStore=new ApiResponseJournal(folder);var localBatch=localStore.Load(Json.Str(data,"requestId"));
                 if(localBatch.deliveries.Any(d=>Json.Str(CodexRpc.GetObject(d,"meta"),"creationId").Length>0))throw new Exception("请在原创作对话中恢复此结果。");
-                if(localStore.Received(localBatch).Length==0)throw new Exception("原请求尚无已返回的本地图片，未重新提交。");
                 job=new CancellationTokenSource(TimeSpan.FromMinutes(10));
                 try{
+                    Status("正在核对原请求，不会重新生图","prepare");
+                    if(!await Task.Run(()=>localStore.Downloads(localBatch).Length>0 || localStore.Received(localBatch).Length>0))throw new Exception("缺少可用原图或回执，已保留原记录。未重新提交。");
                     var errors=new List<string>();await RecoverApiResponses(localStore,localBatch,job.Token,errors);
                     var savedKeys=results.Where(ResultAvailable).Select(r=>Json.Str(r.Meta,"batchId")+":"+Json.Str(r.Meta,"variant")).Distinct().ToArray();
-                    var localView=localStore.View(localBatch,savedKeys);int saved=Convert.ToInt32(localView["saved"]);
+                    var localView=await Task.Run(()=>localStore.View(localBatch,savedKeys));int saved=Convert.ToInt32(localView["saved"]);
                     string responseMessage="原请求已保存 "+saved+"/"+localBatch.deliveries.Length+" 张；"+(saved<localBatch.deliveries.Length?"未返回或未能合成的方案仍保留未完成状态；":"")+"未重新生图。"+(errors.Count>0?string.Join("；",errors):"");
-                    Status(responseMessage,"saved");localView["message"]=responseMessage;value=localView;
+                    Status(responseMessage,results.Any(r=>r.Pending && VariantGallery.BatchKey(r)==localBatch.batchId)?"waiting":"saved");localView["message"]=responseMessage;value=localView;
                 }
                 finally{job.Dispose();job=null;Status();}break;
             case "flowith-jobs":value=new FlowithJobs(folder).List();break;
@@ -1727,7 +1855,7 @@ public sealed partial class FillBar : Form {
             case "update-download":if(pluginUpdates==null)throw new Exception("更新服务尚未就绪。");await pluginUpdates.Download();value=PluginUpdateView();break;
             case "update-install":value=await PreparePluginUpdate(false);break;
             case "update-rollback":value=await PreparePluginUpdate(true);break;
-            case "reference-draft":ReferenceDraft.Save(folder,data);value=true;break;
+            case "reference-draft":await SaveReferences(data);value=true;break;
             case "layer-studio":OpenLayerStudio();value=true;break;
             case "capture-current-reference":value=await CaptureCurrentReference();break;
             case "preview-current-canvas":value=await PreviewCurrentCanvas();break;
@@ -1759,7 +1887,8 @@ public sealed partial class FillBar : Form {
                 }value=true;break;
             case "resize-reset":CloseOptionsViewportForWindowAction();editorExpanded=false;Post(new{editorExpanded=false});composerWidth=TaskbarSizing.DefaultWidth;composerHeight=TaskbarSizing.DefaultHeight;ResizeTaskbar();SavePanelState();value=true;break;
             case "resize-step":CloseOptionsViewportForWindowAction();if(Json.Str(data,"axis")=="y")composerHeight=TaskbarSizing.Height(composerHeight+Math.Sign(Convert.ToInt32(data["direction"]))*20);else{int oldWidth=composerWidth;composerWidth=TaskbarSizing.Width(composerWidth+Math.Sign(Convert.ToInt32(data["direction"]))*20);composerHeight=TaskbarSizing.LinkedHeight(oldWidth,composerHeight,composerWidth);}ResizeTaskbar();SavePanelState();value=true;break;
-            case "ui-init":canvasFlags=null;indicatorVisit.Reset();nextCanvasPoll=DateTime.MinValue;PostMaterialOrigin();object taskbar=null;try{if(File.Exists(FilePath("taskbar.json")))taskbar=Json.Object(File.ReadAllText(FilePath("taskbar.json")));}catch(Exception ex){WindowStateLog("taskbar draft read failed: "+SafeLog.Error(ex));}taskbar=RestoreMoveRepairDraft(taskbar);value=new{appearance=InterfacePreferences.Get(folder),theme=InterfacePreferences.GetTheme(folder),panelSetupStatus=panelSetupStatus,editorExpanded=editorExpanded,taskbarResting=taskbarResting,taskbar=taskbar};break;
+            case "ui-composing":composingText=Json.Bool(data,"active");taskbarRestPolicy.Reset();value=true;break;
+            case "ui-init":composingText=false;canvasFlags=null;indicatorVisit.Reset();nextCanvasPoll=DateTime.MinValue;PostMaterialOrigin();object taskbar=null;try{if(File.Exists(FilePath("taskbar.json")))taskbar=Json.Object(File.ReadAllText(FilePath("taskbar.json")));}catch(Exception ex){WindowStateLog("taskbar draft read failed: "+SafeLog.Error(ex));}taskbar=RestoreMoveRepairDraft(taskbar);value=new{appearance=InterfacePreferences.Get(folder),theme=InterfacePreferences.GetTheme(folder),panelSetupStatus=panelSetupStatus,editorExpanded=editorExpanded,taskbarResting=taskbarResting,taskbar=taskbar};break;
             case "ui-appearance":ChangeAppearance(Json.Str(data,"appearance"));value=true;break;
             case "ui-theme":ChangeTheme(Json.Str(data,"theme"));value=true;break;
             case "ui-taskbar":AtomicWrite(FilePath("taskbar.json"),Json.Encode(MoveRepairDraft(data)));value=true;break;
@@ -1872,12 +2001,12 @@ public sealed partial class FillBar : Form {
             case "outputs":
                 string outputDirectory=ResultStorage.DirectoryFor(settings,folder);Directory.CreateDirectory(outputDirectory);
                 Process.Start(new ProcessStartInfo(outputDirectory){UseShellExecute=true});value=true;break;
-            case "place":if(!startupMode.AllowPhotoshopReads)throw new Exception("启动隔离测试不访问 Photoshop 文档。");RequestPlacement();value=true;break;
+            case "place":if(!startupMode.AllowPhotoshopReads)throw new Exception("启动隔离测试不访问 Photoshop 文档。");value=RequestPlacement(Json.Str(data,"batchId",VisibleBatch()),Json.Bool(data,"stop"));break;
             case "cancel":
                 if(data.ContainsKey("jobId") && (!Object.ReferenceEquals(job,publishedJob) || Json.Str(data,"jobId")!=publishedJobId)){
                     Status();value=false;break;
                 }
-                if(job!=null)job.Cancel();StopMoveRepair();Status();value=true;break;
+                if(job==null){Status();value=false;break;}if(runs.Count>0)runs[0].userStopped=true;job.Cancel();StopMoveRepair();Status();value=true;break;
             case "move-repair-begin":value=await BeginMoveRepair();break;
             case "move-repair-leave":LeaveMoveRepair();value=true;break;
             case "normalized":
@@ -1887,13 +2016,17 @@ public sealed partial class FillBar : Form {
                     string error=Json.Str(data,"error");
                     if(error.Length>0)task.TrySetException(new Exception(error));else task.TrySetResult(new ProcessedImages {Images=Json.Array(data,"images").Select(Convert.ToString).ToArray(),Mask=Json.Str(data,"mask"),DetailAnchor=Json.Str(data,"detailAnchor"),SelectionContext=Json.Str(data,"selectionContext"),Context=data.ContainsKey("context")?data["context"] as Dictionary<string,object>:null,Corrections=Json.Array(data,"corrections"),ColorStages=Json.Array(data,"colorStages"),Width=Convert.ToInt32(data["width"]),Height=Convert.ToInt32(data["height"]),EffectiveWidth=Convert.ToInt32(data["effectiveWidth"]),EffectiveHeight=Convert.ToInt32(data["effectiveHeight"])});
                 }value=true;break;
+            case "restore-references":
+                string referenceReceipt=Json.Str(data,"receipt");
+                if(!recoveryDrafts.ContainsKey(referenceReceipt) || runs.Any(r=>r.key==referenceReceipt))throw new Exception("任务已变化，请重新选择。");
+                value=await Task.Run(()=>Json.Serializer().Deserialize<object[]>(Encoding.UTF8.GetString(ProtectedData.Unprotect(File.ReadAllBytes(ReferenceSnapshot(referenceReceipt)),Encoding.UTF8.GetBytes(referenceReceipt),DataProtectionScope.CurrentUser))));break;
             case "forget-interrupted":
                 string receipt=Json.Str(data,"receipt");
-                if(!runs.Any(r=>r.key==receipt) && recoveryDrafts.Remove(receipt))SaveRunDrafts();
+                if(!runs.Any(r=>r.key==receipt))ForgetDraft(receipt);
                 value=true;break;
             case "cancel-queued":
                 var targetRun=runs.FirstOrDefault(r=>r.key==Json.Str(data,"idRun"));
-                if(targetRun!=null)targetRun.source.Cancel();value=targetRun!=null;break;
+                if(targetRun!=null){targetRun.userStopped=true;targetRun.source.Cancel();}value=targetRun!=null;break;
             case "generate":value=Json.Str(data,"workflow")==MoveRepairSession.WorkflowId?await RunMoveRepair(data):await RunGeneration(data);
                 break;
             default:throw new Exception("未知操作。");

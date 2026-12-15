@@ -1,7 +1,7 @@
 from pathlib import Path
 import subprocess,hashlib,json
 root=Path(__file__).resolve().parents[1]
-out=Path('D:/AI-Fill-build-cache/move-target-0177');out.mkdir(exist_ok=True,parents=True)
+out=root/'test-results'/'move-target';out.mkdir(exist_ok=True,parents=True)
 sources=[root/'host/MoveRepairCapture.cs',root/'tests/MoveRepairTargetScriptTests.cs']
 exe=out/'MoveRepairTargetScriptTests.exe'
 r=subprocess.run(['C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe','/nologo','/r:System.Web.Extensions.dll','/out:'+str(exe)]+list(map(str,sources)),capture_output=True)

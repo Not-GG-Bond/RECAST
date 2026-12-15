@@ -17,6 +17,10 @@ class PropertiesReadPolicyTests {
         Check(PropertiesReadPolicy.Defer(true,60000,PropertiesInteraction.Unknown),"Unknown native editing state defers unsolicited COM");
         Check(!PropertiesReadPolicy.Defer(false,0,PropertiesInteraction.Editing),"Explicit target validation is not replaced by a stale cache");
         Check(!PropertiesReadPolicy.Defer(false,60000,PropertiesInteraction.Unknown),"Unknown passive state cannot suppress explicit target validation");
+        Check(PhotoshopEditingState.ReleasedOptionsBar("PSViewC","OWL.ControlBar",2500),"a released PS options bar can resume returns after a quiet gap");
+        Check(!PhotoshopEditingState.ReleasedOptionsBar("PSViewC","OWL.ControlBar",2499),"recent input in a custom control remains protected");
+        Check(!PhotoshopEditingState.ReleasedOptionsBar("Edit","OWL.ControlBar",60000),"a numeric input never times out into an automatic return");
+        Check(!PhotoshopEditingState.ReleasedOptionsBar("PSViewC","OWL.Palette",60000),"other panels do not qualify as a released options bar");
         Check(PhotoshopEditingState.Classify(true,true,"Edit",true,false,false)==PropertiesInteraction.Editing,"Selected numeric field remains editing while caret blink is off");
         Check(PhotoshopEditingState.Classify(true,true,"RICHEDIT50W",true,false,false)==PropertiesInteraction.Editing,"Rich text editing is protected");
         Check(PhotoshopEditingState.Classify(true,true,"PSViewC",true,true,false)==PropertiesInteraction.Editing,"Photoshop custom caret also counts as active editing");
