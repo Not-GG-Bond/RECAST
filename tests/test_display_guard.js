@@ -25,6 +25,4 @@ history++;assert.throws(validate);assert.equal(discard(),'changed');proof.writte
 history--;layer.bounds[2].as=()=>2;layer.bounds[3].as=()=>3;assert.equal(discard(),'changed');assert.equal(removed,0);
 layer.bounds[2].as=()=>0;assert.equal(discard(),'removed');assert.equal(removed,1);
 doc.artLayers=[];assert.equal(discard(),'absent');assert.equal(validate(),null);assert.equal(removed,1);
-const scene=source('ContextTools');
-for(const k of ['SceneRead','SceneWrite'])vm.compileFunction(scene.split(`const string ${k}=@"`)[1].split('";')[0]);
 console.log('PASS actual JSX guards, user edits, changed history, missing/empty slots and syntax');

@@ -14,11 +14,9 @@ class ContextPlacementTests {
         q.Park("B",11,now);Check(q.Due("B|C",now)&&q.Due("B",now,true),"New results and explicit retry bypass a parked batch");
         q.Wait("B",now);Check(!q.ObserveDocument(12,false)&&!q.Due("B",now),"Tool events don't bypass host busy backoff");
         foreach(int dpi in new[]{96,120,144,192}){
-            var normal=new Size(900,400);int previous=0;
-            for(int rows=0;rows<3;rows++){
-                var size=TaskbarSizing.RestingSize(dpi,rows);var shift=TaskbarSizing.RestingShift(normal,size);
-                Check(size.Height>previous && shift.Y+size.Height==normal.Height && size.Width==500*dpi/96,"Fixed bottom @"+dpi+" rows="+rows);previous=size.Height;
-            }
+            var normal=new Size(900,400);var size=TaskbarSizing.RestingSize(dpi);
+            var shift=TaskbarSizing.RestingShift(normal,size);
+            Check(size.Height==40*dpi/96 && shift.Y+size.Height==normal.Height && size.Width==500*dpi/96,"Single row fixed bottom @"+dpi);
         }
     }
 }

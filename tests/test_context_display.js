@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {display}=require('../uxp/background-display');
-const subscribe=require('../uxp/context-events');
+const subscribe=require('../uxp/canvas-events');
 async function test(fault,regular=false){
   const s={name:'RECAST fixture B 115',document:20,active:11,width:40,height:50,layer:3,history:32,lease:'lease'};
   const a={id:11,name:'RECAST fixture A 115',width:128,height:128},b={id:20,name:fault==='real'?'user.psd':'RECAST fixture B 115',width:40,height:50};
@@ -34,27 +34,19 @@ async function test(fault,regular=false){
 }
 async function events(){
   const sent=[];let listener,reads=0;
-  const doc={id:8,name:'fixture',activeLayers:[{id:4}]};
-  const ps={app:{documents:[doc],activeDocument:doc,currentTool:{id:'moveTool'}},action:{addNotificationListener(events,fn){listener=fn;},removeNotificationListener(){listener=null;},async batchPlay(cmds){reads++;assert(cmds.every(c=>c._obj==='get'));return [{layerID:4,textKey:{textStyleRange:[{textStyle:{verticalScale:85,tracking:22,color:{red:0,grain:10,blue:255}}}]}},{},{}];}}};
+  const doc={id:8,name:'fixture',get activeLayers(){throw Error('unexpected layer inspection');}};
+  const ps={app:{documents:[doc],activeDocument:doc,currentTool:{id:'moveTool'}},action:{addNotificationListener(events,fn){listener=fn;},removeNotificationListener(){listener=null;},async batchPlay(cmds){reads++;assert.equal(cmds.length,1);assert.deepEqual(cmds[0]._target,[{_property:'selection'},{_ref:'document',_id:8}]);return [{selection:{}}];}}};
   const stop=subscribe(ps,async(path,data)=>{if(data.displayRequest)return {disabled:true};sent.push(data);});
   const wait=()=>new Promise(resolve=>setTimeout(resolve,245));
-  listener('select');listener('select');listener('select');await wait();assert.equal(reads,1);assert.equal(sent[0].scene.vertical,85);assert.equal(sent[0].scene.color,'#000aff');
+  listener('select');listener('select');listener('select');await wait();assert.equal(reads,1);assert.equal(sent[0].flags,'10');assert.equal(sent[0].canvasSignal,true);assert(!('scene' in sent[0]));
   listener('toolModalStateChanged',{tool:{ID:'crop'},state:{_value:'enter'}});listener('modalStateChanged',{level:1});listener('modalStateChanged',{level:0});await wait();assert.equal(reads,1);assert.equal(sent.at(-1).modal,true);
-  listener('toolModalStateChanged',{state:{_value:'exit'}});listener('close');await wait();assert.equal(reads,2);assert.equal(sent.at(-1).topologyChanged,true);assert.equal(sent.at(-1).activeId,8);assert.equal(sent.at(-1).scene.kind,'text');
-  let index=4;
-  ps.action.batchPlay=async cmds=>{
-    assert(cmds.every(c=>c._obj==='get'));
-    if(cmds.length===1){assert.equal(cmds[0]._target[1]._value,'mask');return [{itemIndex:4}];}
-    return [{layerID:4,layerKind:1,hasUserMask:true,targetChannels:[{_index:index}],userMaskDensity:178,userMaskFeather:3},{}];
-  };
-  listener('historyStateChanged');await wait();assert.equal(sent.at(-1).scene.kind,'mask');assert.equal(sent.at(-1).scene.density,70);assert.equal(sent.at(-1).scene.feather,3);
-  index=1;listener('select');await wait();assert.equal(sent.at(-1).scene.kind,'pixel');
-  const h={contextToolsProtocol:1,materialSession:'one',activity:{materialViewRevision:1}};
+  ps.app.currentTool.id='cropTool';listener('toolModalStateChanged',{state:{_value:'exit'}});listener('close');await wait();assert.equal(reads,2);assert.equal(sent.at(-1).topologyChanged,true);assert.equal(sent.at(-1).activeId,8);assert.equal(sent.at(-1).flags,'11');
+  const h={canvasEventsProtocol:1,materialSession:'one',activity:{materialViewRevision:1}};
   const before=sent.length;
   stop.observeHost(h);stop.observeHost(h);await wait();assert.equal(sent.length,before+1);
   stop.observeHost(h);await wait();assert.equal(sent.length,before+1);
   h.activity.materialViewRevision++;h.activity.placing=true;stop.observeHost(h);await wait();assert.equal(sent.length,before+1);
   h.activity.placing=false;stop.observeHost(h);await wait();assert.equal(sent.length,before+2);
-  stop();assert(!listener);console.log('PASS merged notifications, nested modal, close, indexed mask, caption refresh and cleanup');
+  stop();assert(!listener);console.log('PASS merged notifications, nested modal, close, selection and crop flags, caption refresh and cleanup');
 }
 (async()=>{for(const f of ['','changed','busy','renamed','mask','cancel','duplicate','layerChanged','unknown','real','large','interrupted','offset','mismatch'])await test(f);await test('',true);await test('interrupted',true);await events();})().catch(e=>{console.error(e);process.exitCode=1;});

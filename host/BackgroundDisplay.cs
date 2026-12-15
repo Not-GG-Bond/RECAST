@@ -19,7 +19,7 @@ public sealed partial class FillBar {
 #endif
     }}
     // Only use the event-capable panel that negotiated the display protocol.
-    bool CanReserveDisplay {get{return DisplayEnabled && (DateTime.UtcNow-listenerAt).TotalSeconds<=15 && lastSceneCount>=2 && !sceneModal && !contextInput && !placing && !closing;}}
+    bool CanReserveDisplay {get{return DisplayEnabled && (DateTime.UtcNow-listenerAt).TotalSeconds<=15 && lastSceneCount>=2 && !sceneModal && !placing && !closing;}}
     sealed class DisplaySlot {
         public Map proof;
         public FillResult result;

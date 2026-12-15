@@ -37,6 +37,7 @@ internal static class ReturnPixels {
     }
 }
 public static partial class Photoshop {
+    static string QuoteRequest(object data){return Json.Encode(data).Replace("\u2028","\\u2028").Replace("\u2029","\\u2029");}
     // Reserve only at explicit capture, never by activating an inactive target.
     internal static Map ReserveSlot(Map meta,bool fixtureOnly){
         var request=new {fixture=fixtureOnly,doc=meta["docId"],layer=meta["sourceLayerId"],name=meta["docName"],marker="RECAST · "+Guid.NewGuid().ToString("N")};

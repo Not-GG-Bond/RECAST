@@ -57,7 +57,6 @@ class PanelFocusTests : Form {
     async Task EditorFocus(IntPtr editor){await HostFocus();SetFocus(editor);await Wait(()=>NativeFocus()==editor || (editor==web.Handle && IsChild(web.Handle,NativeFocus())),"panel editor focus");}
     async Task Run(){
         Check(true,"test thread is confined to a private desktop");
-        await ContextModalTests.Run();
         string metadata=Path.Combine(output,"fixture-"+Guid.NewGuid().ToString("N")+".txt");
         var start=new ProcessStartInfo(Application.ExecutablePath,"--fixture \""+metadata+"\" "+desktop) {UseShellExecute=false,CreateNoWindow=true,WorkingDirectory=output};
         fixture=Process.Start(start);await Wait(()=>File.Exists(metadata),"private native host process");

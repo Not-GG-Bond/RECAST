@@ -497,7 +497,7 @@ public sealed partial class FillBar : Form {
         // foreground-only read/cache rule while its immutable input is in flight.
         IntPtr foreground=GetForegroundWindow();
         if(PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid) || (nativeProperties!=null && nativeProperties.OwnsForeground(foreground))){
-            if(passive && (contextInput || sceneModal || sceneWriting || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
+            if(passive && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
             try{if(force || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
             catch(PhotoshopBusyException){return new{contextPending=true};}
             return lastPropertiesContext;
@@ -523,8 +523,8 @@ public sealed partial class FillBar : Form {
             if(path=="/v1/context" && data.ContainsKey("displayRequest")){
                 task.TrySetResult(await DisplayRequest(data));return;
             }
-            if(path=="/v1/context" && data.ContainsKey("sceneSignal")){
-                ReceiveScene(data);task.TrySetResult(true);return;
+            if(path=="/v1/context" && data.ContainsKey("canvasSignal")){
+                ReceiveCanvasSignal(data);task.TrySetResult(true);return;
             }
             if(path=="/v1/context"){
                 bool native=Json.Str(data,"panelRevision")==PropertiesBridge.NativeCandidateRuntime;
@@ -645,7 +645,7 @@ public sealed partial class FillBar : Form {
     }
     void PostMaterialOrigin(){
         if(!initialized || !web.IsHandleCreated)return;
-        var p=web.PointToScreen(Point.Empty);Post(new{glassOrigin=new[]{p.X,p.Y},taskbarRenderPlane=taskbarRenderPlane,taskbarRenderContentTop=taskbarRenderTop,taskbarRenderContentHeight=taskbarRenderContentHeight,taskbarRenderRestLeft=(normalTaskbarSize.Width-TaskbarSizing.RestingSize(DeviceDpi,contextRows).Width)/2,taskbarRenderRestTop=taskbarRenderTop+taskbarRenderContentHeight-TaskbarSizing.RestingSize(DeviceDpi,contextRows).Height,taskbarRenderRestWidth=TaskbarSizing.RestingSize(DeviceDpi,contextRows).Width,taskbarRenderRestHeight=TaskbarSizing.RestingSize(DeviceDpi,contextRows).Height});
+        var p=web.PointToScreen(Point.Empty);Post(new{glassOrigin=new[]{p.X,p.Y},taskbarRenderPlane=taskbarRenderPlane,taskbarRenderContentTop=taskbarRenderTop,taskbarRenderContentHeight=taskbarRenderContentHeight,taskbarRenderRestLeft=(normalTaskbarSize.Width-TaskbarSizing.RestingSize(DeviceDpi).Width)/2,taskbarRenderRestTop=taskbarRenderTop+taskbarRenderContentHeight-TaskbarSizing.RestingSize(DeviceDpi).Height,taskbarRenderRestWidth=TaskbarSizing.RestingSize(DeviceDpi).Width,taskbarRenderRestHeight=TaskbarSizing.RestingSize(DeviceDpi).Height});
     }
     void Post(object value) {
         if(closing || IsDisposed)return;
@@ -805,7 +805,7 @@ public sealed partial class FillBar : Form {
             // The composer is native geometry, never an optional asynchronous DOM
             // measurement. A late portal measurement must not clip it out.
             var surfaces=new List<RectangleF>();var radii=new List<float>();
-            surfaces.Add(new RectangleF(0,taskbarResting?0:optionsTopExtension,ClientSize.Width,taskbarResting?ClientSize.Height:taskbarRenderContentHeight));radii.Add((taskbarResting && contextRows>0?19f:25f)*DeviceDpi/96f);
+            surfaces.Add(new RectangleF(0,taskbarResting?0:optionsTopExtension,ClientSize.Width,taskbarResting?ClientSize.Height:taskbarRenderContentHeight));radii.Add(25f*DeviceDpi/96f);
             if(!taskbarResting && optionsViewportHeight>0 && popupSurfaces!=null){surfaces.AddRange(popupSurfaces);radii.AddRange(popupSurfaceRadii);}
             // Keep Chromium's child clip fixed. Only the containing HWND owns
             // hit-test surfaces. Changing both regions invalidates the whole
@@ -827,7 +827,7 @@ public sealed partial class FillBar : Form {
         if(editorExpanded && composer && !settingsExpanded){var work=Screen.FromHandle(photoshop).WorkingArea;var visible=Rectangle.Intersect(PhotoshopPanelHost.ClientScreenBounds(photoshop),work);if(visible.IsEmpty)visible=work;size=TaskbarSizing.Expanded(composerWidth,composerHeight,visible.Width-16,visible.Height-16);}
         normalTaskbarSize=size;
         var minimumSize=taskbarResting?Size.Empty:new Size(composer?TaskbarSizing.MinimumWidth:620,100);
-        var windowSize=taskbarResting?TaskbarSizing.RestingSize(DeviceDpi,contextRows):size;
+        var windowSize=taskbarResting?TaskbarSizing.RestingSize(DeviceDpi):size;
         // A popup changes BOTH the top and the height. Setting Size here and
         // Location in the next Tick exposes a short window at the old popup
         // top (and synchronously paints its empty background). Commit one
@@ -922,10 +922,10 @@ public sealed partial class FillBar : Form {
         CommitTaskbarResting(resting);
     }
     void CommitTaskbarResting(bool resting){
-        pendingResting=null;taskbarResting=resting;contextRows=0;contextInput=false;taskbarRestPolicy.Reset();
+        pendingResting=null;taskbarResting=resting;taskbarRestPolicy.Reset();
         if(resting){if(referencePopup!=null)referencePopup.Dismiss();Post(new{taskbarFocused=false});}
         ResizeTaskbar();Post(new{taskbarResting=resting,taskbarRestCommitted=restTransitionSerial});
-        if(resting){indicatorVisit.Reset();PublishTools();}
+        if(resting)indicatorVisit.Reset();
         if(!resting && (optionsExpanded || modelMenuExpanded))SetPopupViewport(true);
         if(initialized)Tick(null,EventArgs.Empty);
     }
@@ -1093,7 +1093,24 @@ public sealed partial class FillBar : Form {
         canvasFlags=flags;
         Post(new{canvasDocument=flags==null?(bool?)null:flags!="--",canvasSelection=flags==null?(bool?)null:flags[0]=='1',canvasCrop=flags!=null && flags[1]=='1'});
     }
-    bool previewIndicator;
+    bool previewIndicator,sceneModal;
+    int canvasRevision,lastSceneDocument,lastSceneCount;
+    DateTime lastSceneAt;
+    // Only document identity, interaction safety and the two generation flags.
+    void ReceiveCanvasSignal(Dictionary<string,object> data){
+        bool wasModal=sceneModal;
+        sceneModal=Json.Bool(data,"modal");
+        canvasRevision++;
+        if(wasModal && !sceneModal)indicatorVisit.Reset();
+        int activeId;
+        if(sceneModal || !Int32.TryParse(Json.Str(data,"activeId"),out activeId) || activeId<0)return;
+        lastSceneAt=DateTime.UtcNow;lastSceneDocument=activeId;
+        int count;if(Int32.TryParse(Json.Str(data,"docCount"),out count))lastSceneCount=count;
+        if(placementPolling.ObserveDocument(activeId,Json.Bool(data,"topologyChanged")))lastPlacement=DateTime.MinValue;
+        if(placing || capturingReference || previewIndicator || activeId==0 || Json.Str(data,"docName")!=canvasTitle)return;
+        string flags=Json.Str(data,"flags");
+        if(flags=="00" || flags=="10" || flags=="01" || flags=="11")PublishCanvasFlags(flags);
+    }
     DateTime nextIndicatorCheck;
     // The existing UI timer watches the native caption. Never run a Photoshop
     // script to detect a visible crop preview: Photoshop rejects COM there.
@@ -1110,7 +1127,7 @@ public sealed partial class FillBar : Form {
         // The native title is safe to observe on the canvas. DoJavaScript is
         // not: even a read can make Photoshop dismiss its contextual taskbar.
         var taskbar=Handle;
-        if(!indicatorVisit.Observe(CanvasIndicatorVisit.PointerOver(taskbar)) || contextInput || sceneModal || sceneWriting)return;
+        if(!indicatorVisit.Observe(CanvasIndicatorVisit.PointerOver(taskbar)) || sceneModal)return;
         if(canvasRead!=null || DateTime.UtcNow<nextCanvasPoll || GetAsyncKeyState(1)<0)return;
         var input=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
         if(!GetLastInputInfo(ref input) || IdleMilliseconds()<350)return;
@@ -1125,12 +1142,12 @@ public sealed partial class FillBar : Form {
         if(CropCommit.IsPreview(caption,title)){
             // Caption evidence is display-only. Do not let it become stale
             // tool proof for a later transform or an unrelated COM rejection.
-            indicatorVisit.Reset();ChangePreview(true);canvasObservedAt=DateTime.MinValue;
+            indicatorVisit.Reset();previewIndicator=true;canvasObservedAt=DateTime.MinValue;
             PublishCanvasFlags("01");return true;
         }
         if(changed || previewIndicator){
-            if(changed){InvalidateSceneTitle(title);placementPolling.Ready();lastPlacement=DateTime.MinValue;}
-            ChangePreview(false);indicatorVisit.Reset();nextCanvasPoll=DateTime.MinValue;
+            if(changed){lastSceneDocument=0;canvasRevision++;placementPolling.Ready();lastPlacement=DateTime.MinValue;}
+            previewIndicator=false;indicatorVisit.Reset();nextCanvasPoll=DateTime.MinValue;
             canvasObservedAt=DateTime.MinValue;PublishCanvasFlags(null);
         }
         return false;
@@ -1145,26 +1162,20 @@ public sealed partial class FillBar : Form {
         };
         try {
             nextCanvasPoll=DateTime.UtcNow.AddMilliseconds(500);
-            Dictionary<string,object> info=null;int observed=sceneRevision;
-            bool inspectTools=taskbarResting && !contextInput && !sceneModal;
-            canvasRead=Task.Run(()=>{
-                if(!inspectTools)return Photoshop.InspectCanvasState(window,current);
-                info=Photoshop.InspectTools(window,current);
-                return info==null?null:Json.Str(info,"flags");
-            });
+            int observed=canvasRevision;
+            canvasRead=Task.Run(()=>Photoshop.InspectCanvasState(window,current));
             string flags=await canvasRead;
             if(closing || IsDisposed || preparingUpdate || previewIndicator || window!=canvasWindow || title!=canvasTitle ||
                 (flags!="00" && flags!="01" && flags!="10" && flags!="11" && flags!="--") || !current())return;
-            if(observed!=sceneRevision)return;
+            if(observed!=canvasRevision || sceneModal)return;
             canvasObservedAt=DateTime.UtcNow;PublishCanvasFlags(flags);
-            if(info!=null)SetScene(info);
         } catch(Exception){
             nextCanvasPoll=DateTime.UtcNow.AddSeconds(2);
         } finally {canvasRead=null;}
     }
     static bool UsesPhotoshop(string command){
         switch(command){
-            case "scene-command":case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
+            case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
             case "layer-studio":case "properties-open":case "properties-docked-open":return true;
             default:return false;
         }
@@ -1245,7 +1256,7 @@ public sealed partial class FillBar : Form {
         Status("已安排回填 · 等待 PS 空闲","waiting");
     }
     bool SafeReturnNow(bool manual){
-        if(ReturnInFlight || contextInput || sceneModal || sceneWriting || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
+        if(ReturnInFlight || sceneModal || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
         IntPtr front=GetForegroundWindow();
         if(front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return false;
         if(dragging || resizing || settingsExpanded || optionsExpanded || modelMenuExpanded || popupPointerInteraction || studioOpen)return false;
@@ -1682,18 +1693,6 @@ public sealed partial class FillBar : Form {
             case "capture-current-reference":value=await CaptureCurrentReference();break;
             case "preview-current-canvas":value=await PreviewCurrentCanvas();break;
             case "reference-mentions":PresentReferenceMentions(data);return;
-            case "scene-rows":
-                if(taskbarResting && !pendingResting.HasValue && !dragging && !resizing && !studioOpen){
-                    int rows=Convert.ToInt32(data["rows"]);
-                    if(rows<0 || rows>2)throw new ArgumentException("无效的工具栏高度");
-                    if(rows!=contextRows){contextRows=rows;ResizeTaskbar();PostMaterialOrigin();}
-                }
-                value=true;break;
-            case "scene-focus":contextInput=taskbarResting && Json.Bool(data,"editing");value=true;break;
-            case "scene-command":
-                try{value=await RunSceneCommandAsync(data);}
-                catch(Exception sceneError){Post(new{id=id,ok=false,error=SceneError(sceneError)});return;}
-                break;
             case "taskbar-rest-ready":
                 CompleteTaskbarRest(Convert.ToInt32(data["serial"]));
                 value=true;break;

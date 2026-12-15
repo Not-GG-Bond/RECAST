@@ -17,9 +17,8 @@ refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.F
         str(DIST/'RECAST.exe'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.Core.dll'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.WinForms.dll')]
-refs.extend([str(CSC.parent/'WPF'/lib) for lib in ['WindowsBase.dll','UIAutomationClient.dll','UIAutomationTypes.dll']])
 EXE = OUT / 'PanelFocusTests.exe'
-sources = [ROOT / 'host/PhotoshopFocusGuard.cs', ROOT / 'host/PropertiesReadPolicy.cs', ROOT / 'host/PhotoshopPanelHost.cs', ROOT / 'host/ContextModal.cs', ROOT / 'tests/ContextModalTests.cs', ROOT / 'tests/PanelFocusTests.cs']
+sources = [ROOT / 'host/PhotoshopFocusGuard.cs', ROOT / 'host/PropertiesReadPolicy.cs', ROOT / 'host/PhotoshopPanelHost.cs', ROOT / 'tests/PanelFocusTests.cs']
 subprocess.run([str(CSC), '/nologo', '/platform:x64', '/out:' + str(EXE)] +
                ['/r:' + str(x) for x in refs] + [str(x) for x in sources], check=True)
 for name in ['Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll']:
