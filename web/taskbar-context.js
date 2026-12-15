@@ -15,6 +15,8 @@
   function node(parent,tag,text,cls){const el=document.createElement(tag);if(cls)el.className=cls;if(text!=null)el.textContent=text;parent.append(el);return el;}
   function message(text){clearTimeout(noticeTimer);notice=text;draw();noticeTimer=setTimeout(()=>{notice='';draw();},2900);}
   function setFocus(value){if(focus===value)return;focus=value;send('scene-focus',{editing:focus}).catch(()=>{});}
+  // Points are a temporary view for this canvas only.
+  let typeUnit='px';
   let modalTool='',repaint=false, generation=0;
   const pending=[];
   const same=(a,b)=>a && b && a.docId===b.docId && a.layerId===b.layerId && a.kind===b.kind;
@@ -30,6 +32,7 @@
       delayed=data;return;
     }
     const next=data.contextTools;
+    if(next?.docId!==scene?.docId)typeUnit='px';
     if(!same(scene,next) || next?.mixed || data.sceneModal){mode='';notice='';}
     version=data.sceneRevision;scene=next;modal=!!data.sceneModal;modalTool=data.modalTool||'';draw();
   }
@@ -60,32 +63,29 @@
   function button(row,label,click,cls,tip=label){const b=node(row,'button',label,cls);b.type='button';b.title=tip;b.setAttribute('aria-label',tip);b.onclick=click;return b;}
   function action(row,label,key,value,cls,tip){return button(row,label,()=>act(key,value),cls,tip);}
   function toggle(row,label,key,tip){const b=button(row,label,async()=>{mode=mode===key?'':key;if((mode==='font'||mode==='face')&&!fonts.length)await act('fonts');else draw();},'ct-toggle',tip||label);b.setAttribute('aria-expanded',mode===key);return b;}
-  const typeUnitKey='recast.context.typeUnit';
-  let typeUnit='px';
-  try{if(localStorage.getItem(typeUnitKey)==='pt')typeUnit='pt';}catch(_){}
   function switchTypeUnit(){
     typeUnit=typeUnit==='px'?'pt':'px';
-    try{localStorage.setItem(typeUnitKey,typeUnit);}catch(_){}
     draw(); // Changing the view must never send a Photoshop command.
   }
   function typeField(row,title,key,raw,min,max){
     const ppi=Number(scene.ppi),known=Number.isFinite(ppi)&&ppi>0;
-    const unit=known?typeUnit:'pt';
-    const format=(points,u)=>Number((u==='px'?points*ppi/72:points).toFixed(2));
-    const initial=Number.isFinite(raw)?String(format(raw,unit)):String(raw??'');
+    const unit=known?typeUnit:'px';
+    const scale=unit==='px'?ppi/72:1;
+    const initial=raw==='自动'?'自动':known && Number.isFinite(raw)?String(Number((raw*scale).toFixed(2))):'';
     const input=field(row,title,key,initial,'',min,max,commit);
     const wrap=input.parentElement;wrap.classList.add('ct-type-field');
-    const tip=known?'切换为 '+(unit==='px'?'pt':'px'):'未读取到画布分辨率，暂用 pt';
+    const tip=known?'切换为 '+(unit==='px'?'pt':'px'):'等待读取画布分辨率';
     const suffix=button(wrap,unit,switchTypeUnit,'ct-unit',tip);
     suffix.disabled=!known||!!scene.mixed;
-    input.title=title+' · 可输入 px 或 pt';
+    input.disabled=!known;
+    input.title=known?title+' · 可输入 px 或 pt':tip;
     function commit(){
       const text=input.value.trim();
       if(text===initial)return;
       const m=/^([+]?(?:\d+\.?\d*|\.\d+))\s*(px|pt)?$/i.exec(text);
       const u=m?.[2]?.toLowerCase()||unit;
       const n=m?Number(m[1]):NaN,points=u==='px'?n*72/ppi:n;
-      if(u==='px'&&!known){input.value=initial;message(tip);return;}
+      if(!known){input.value=initial;return;}
       if(!Number.isFinite(n) || !Number.isFinite(points) || points<min || points>max){
         const scale=u==='px'?ppi/72:1;
         const low=Math.ceil(min*scale*1000)/1000,high=Math.floor(max*scale*1000)/1000;
