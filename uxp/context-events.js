@@ -41,8 +41,17 @@ module.exports = function subscribe(ps, request) {
       const scene={docId,layerId,docName:doc.name,kind,flags:(selected?'1':'0')+(crop?'1':'0')};
       if(kind==='text'){
         const t=q.textKey,style=t.textStyleRange?.[0]?.textStyle||{},para=t.paragraphStyleRange?.[0]?.paragraphStyle;
-        Object.assign(scene,{font:style.fontName,face:style.fontStyleName,fontId:style.fontPostScriptName,size:num(style.size,null),color:rgb(style.color),align:para?.align?._value,
-          leading:style.autoLeading?'自动':num(style.leading,'自动'),tracking:num(style.tracking,0),vertical:num(style.verticalScale,100),mixed:t.textStyleRange?.length>1});
+        // Match the host snapshot: text metrics in points, document resolution in pixels/inch.
+        let ppi;
+        try{ppi=num(doc.resolution,null);}catch(_){}
+        if(ppi>0)scene.ppi=ppi;
+        function points(value,fallback){
+          const n=num(value,fallback);
+          if(value?._unit!=='pixelsUnit')return n;
+          return scene.ppi && Number.isFinite(n)?n*72/scene.ppi:fallback;
+        }
+        Object.assign(scene,{font:style.fontName,face:style.fontStyleName,fontId:style.fontPostScriptName,size:points(style.size,null),color:rgb(style.color),align:para?.align?._value,
+          leading:style.autoLeading?'自动':points(style.leading,'自动'),tracking:num(style.tracking,0),vertical:num(style.verticalScale,100),mixed:t.textStyleRange?.length>1});
       }else if(kind==='shape'){
         const stroke=q.AGMStrokeStyleInfo||{};
         const corners=q.keyOriginType?.length===1 && q.keyOriginType[0]?.keyOriginRRectRadii;
@@ -73,7 +82,7 @@ module.exports = function subscribe(ps, request) {
     }
     if(!modal)timer=setTimeout(()=>read(id),190);
   }
-  const events=['select','make','delete','close','open','set','deselect','inverse','undo','redo','historyStateChanged','modalStateChanged','toolModalStateChanged','crop','transform','placedLayerReplaceContents'];
+  const events=['select','make','delete','close','open','set','deselect','inverse','undo','redo','historyStateChanged','imageSize','modalStateChanged','toolModalStateChanged','crop','transform','placedLayerReplaceContents'];
   ps.action.addNotificationListener(events,changed);changed();
   const stopDisplay=require('./background-display.js').subscribe(ps,request,inside=>!toolSession && (inside || !dialog));
   const stop=()=>{stopped=true;stopDisplay();++ticket;clearTimeout(timer);ps.action.removeNotificationListener(events,changed);};

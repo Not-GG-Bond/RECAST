@@ -162,11 +162,11 @@ function read(){
  }}catch(e){}
  if(crop)out.kind='crop';else if(selected)out.kind='selection';else if(mask){out.kind='mask';
   try{out.density=Math.round(q.getInteger(s('userMaskDensity'))*100/255);out.feather=q.getDouble(s('userMaskFeather'));}catch(e){}
- }else if(q.hasKey(s('textKey'))){out.kind='text';var t=l.textItem;
+ }else if(q.hasKey(s('textKey'))){out.kind='text';out.ppi=Number(doc.resolution);var t=l.textItem;
   try{var key=q.getObjectValue(s('textKey'));out.mixed=key.getList(s('textStyleRange')).count>1;}catch(e){out.mixed=true;}
   try{out.fontId=t.font;var f=app.fonts.getByName(t.font);out.font=f.family;out.face=f.style;}catch(e){}
-  try{out.size=Number(t.size.as('pt').toFixed(2));out.color='#'+t.color.rgb.hexValue;}catch(e){}
-  try{out.vertical=Number(t.verticalScale);out.tracking=Number(t.tracking);out.leading=t.useAutoLeading?'自动':Number(t.leading.as('pt').toFixed(2));}catch(e){}
+  try{out.size=Number(t.size.as('pt'));out.color='#'+t.color.rgb.hexValue;}catch(e){}
+  try{out.vertical=Number(t.verticalScale);out.tracking=Number(t.tracking);out.leading=t.useAutoLeading?'自动':Number(t.leading.as('pt'));}catch(e){}
   try{var alignment=t.justification;out.align='other';if(alignment===Justification.LEFT)out.align='left';else if(alignment===Justification.RIGHT)out.align='right';else if(alignment===Justification.CENTER)out.align='center';}catch(e){}
  }else if(q.getInteger(s('layerKind'))===4){out.kind='shape';
   try{out.fill=rgb(q.getList(s('adjustment')).getObjectValue(0).getObjectValue(s('color')));}catch(e){}
@@ -181,6 +181,15 @@ function read(){
 var now=read(),a=req.action,v=req.value,doc=app.activeDocument,l=doc.activeLayer,selection=doc.selection;
 if(now.docId!==req.docId || now.layerId!==req.layerId || now.kind!==req.kind || !now.kind)throw Error('目标已改变');
 function num(min,max,integer){var n=Number(v);if(!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(v)||!isFinite(n)||n<min||n>max||(integer&&n!==Math.round(n)))throw Error('请输入有效数值');return n;}
+function typeMeasure(min,max){
+ // Keep unqualified values compatible with earlier point-based commands.
+ var px=/px$/i.test(v);
+ if(px)v=v.slice(0,-2);
+ var n=num(0,Number.MAX_VALUE);
+ if(px)n=n*72/now.ppi;
+ if(!isFinite(n)||n<min||n>max)throw Error('请输入有效数值');
+ return UnitValue(n,'pt');
+}
 function solid(){if(!/^#[A-Fa-f0-9]{6}$/.test(v))throw Error('颜色无效');var color=new SolidColor();color.rgb.hexValue=v.slice(1);return color;}
 function colorInfo(){var d=new ActionDescriptor(),co=solid().rgb;d.putDouble(c('Rd  '),co.red);d.putDouble(c('Grn '),co.green);d.putDouble(c('Bl  '),co.blue);return d;}
 function run(key,d){executeAction(s(key),d||new ActionDescriptor(),DialogModes.NO);}
@@ -196,10 +205,10 @@ if(now.kind==='text'){
  if(a==='edit'){app.currentTool='typeCreateOrEditTool';}
  else if(now.mixed && a!=='align')throw Error('混合样式请在 PS 中局部修改');
  else if(a==='font')t.font=app.fonts.getByName(v).postScriptName;
- else if(a==='size')t.size=UnitValue(num(0.1,1296),'pt');
+ else if(a==='size')t.size=typeMeasure(0.1,1296);
  else if(a==='vertical')t.verticalScale=num(1,1000);
  else if(a==='tracking')t.tracking=num(-1000,10000,true);
- else if(a==='leading'){var lineHeight=UnitValue(num(0.01,5000),'pt');t.useAutoLeading=false;t.leading=lineHeight;}
+ else if(a==='leading'){var lineHeight=typeMeasure(0.01,5000);t.useAutoLeading=false;t.leading=lineHeight;}
  else if(a==='reset'){t.useAutoLeading=true;t.tracking=0;}
  else if(a==='color')t.color=solid();
  else if(a==='align' && /^(left|right|center)$/.test(v)){if(v==='left')t.justification=Justification.LEFT;else if(v==='right')t.justification=Justification.RIGHT;else t.justification=Justification.CENTER;}

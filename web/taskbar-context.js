@@ -60,8 +60,45 @@
   function button(row,label,click,cls,tip=label){const b=node(row,'button',label,cls);b.type='button';b.title=tip;b.setAttribute('aria-label',tip);b.onclick=click;return b;}
   function action(row,label,key,value,cls,tip){return button(row,label,()=>act(key,value),cls,tip);}
   function toggle(row,label,key,tip){const b=button(row,label,async()=>{mode=mode===key?'':key;if((mode==='font'||mode==='face')&&!fonts.length)await act('fonts');else draw();},'ct-toggle',tip||label);b.setAttribute('aria-expanded',mode===key);return b;}
-  function field(row,title,key,raw,unit='',min=0,max=1000){
-    const label=node(row,'label',null,'ct-field');const input=node(label,'input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;
+  const typeUnitKey='recast.context.typeUnit';
+  let typeUnit='px';
+  try{if(localStorage.getItem(typeUnitKey)==='pt')typeUnit='pt';}catch(_){}
+  function switchTypeUnit(){
+    typeUnit=typeUnit==='px'?'pt':'px';
+    try{localStorage.setItem(typeUnitKey,typeUnit);}catch(_){}
+    draw(); // Changing the view must never send a Photoshop command.
+  }
+  function typeField(row,title,key,raw,min,max){
+    const ppi=Number(scene.ppi),known=Number.isFinite(ppi)&&ppi>0;
+    const unit=known?typeUnit:'pt';
+    const format=(points,u)=>Number((u==='px'?points*ppi/72:points).toFixed(2));
+    const initial=Number.isFinite(raw)?String(format(raw,unit)):String(raw??'');
+    const input=field(row,title,key,initial,'',min,max,commit);
+    const wrap=input.parentElement;wrap.classList.add('ct-type-field');
+    const tip=known?'切换为 '+(unit==='px'?'pt':'px'):'未读取到画布分辨率，暂用 pt';
+    const suffix=button(wrap,unit,switchTypeUnit,'ct-unit',tip);
+    suffix.disabled=!known||!!scene.mixed;
+    input.title=title+' · 可输入 px 或 pt';
+    function commit(){
+      const text=input.value.trim();
+      if(text===initial)return;
+      const m=/^([+]?(?:\d+\.?\d*|\.\d+))\s*(px|pt)?$/i.exec(text);
+      const u=m?.[2]?.toLowerCase()||unit;
+      const n=m?Number(m[1]):NaN,points=u==='px'?n*72/ppi:n;
+      if(u==='px'&&!known){input.value=initial;message(tip);return;}
+      if(!Number.isFinite(n) || !Number.isFinite(points) || points<min || points>max){
+        const scale=u==='px'?ppi/72:1;
+        const low=Math.ceil(min*scale*1000)/1000,high=Math.floor(max*scale*1000)/1000;
+        input.value=initial;message(title+'请输入 '+low+'–'+high+' '+u);return;
+      }
+      input.value=initial;
+      if(Number.isFinite(raw) && ((u===unit && n===Number(initial)) || Math.abs(points-raw)<1e-9))return;
+      act(key,m[1]+(u==='px'?'px':''));
+    }
+    return input;
+  }
+  function field(row,title,key,raw,unit='',min=0,max=1000,customCommit){
+    const label=node(row,customCommit?'div':'label',null,'ct-field');const input=node(label,'input');input.type='text';input.inputMode='decimal';input.autocomplete='off';input.spellcheck=false;
     const initial=String(raw??'');input.value=initial;input.setAttribute('aria-label',title);input.title=title;input.placeholder='—';
     if(unit && initial!=='自动')node(label,'span',unit);
     input.onfocus=()=>{setFocus(true);input.select();};
@@ -70,7 +107,7 @@
       act(key,text);
     }
     input.onkeydown=e=>{e.stopPropagation();if(e.isComposing)return;if(e.key==='Escape'){input.value=initial;input.blur();}else if(e.key==='Enter'){e.preventDefault();input.blur();}};
-    input.onblur=()=>{if(active()&&input.isConnected)commit();else input.value=initial;setFocus(false);queueMicrotask(flush);};return input;
+    input.onblur=()=>{if(active()&&input.isConnected)(customCommit||commit)();else input.value=initial;setFocus(false);queueMicrotask(flush);};return input;
   }
   function lockPicker(el){
     el.onfocus=()=>setFocus(true);
@@ -81,7 +118,7 @@
   function textTools(row,extra){
     const family=toggle(row,scene.font||'字体','font','字体');family.classList.add('ct-family','ct-chevron');
     const face=toggle(row,scene.face||'字重','face','字重');face.classList.add('ct-face','ct-chevron');
-    const size=field(row,'字号','size',scene.size,'pt',0.1,1296);const color=swatch(row,'文字颜色','color',scene.color);
+    const size=typeField(row,'字号','size',scene.size,0.1,1296);const color=swatch(row,'文字颜色','color',scene.color);
     for(const [key,label] of [['left','左对齐'],['center','居中'],['right','右对齐']]){
       const b=action(row,'','align',key,'ct-align',label);b.dataset.align=key;b.setAttribute('aria-pressed',scene.align===key);for(let i=0;i<4;i++)node(b,'i');
     }
@@ -92,7 +129,7 @@
       modalActions(row);
     }else{node(row,'span',null,'ct-line');action(row,'编辑文字','edit','','ct-link','切换到文字工具，点击画布文字编辑');}
     if(!scene.mixed && mode==='spacing'){
-      node(extra,'span','行距');field(extra,'行距','leading',scene.leading,'pt',0.01,5000);
+      node(extra,'span','行距');typeField(extra,'行距','leading',scene.leading,0.01,5000);
       node(extra,'span','字距');field(extra,'字距','tracking',scene.tracking,'',-1000,10000);
       node(extra,'span','字高');field(extra,'字高','vertical',scene.vertical,'%',1,1000);action(extra,'重置间距','reset');
     }else if(!scene.mixed && (mode==='font'||mode==='face')){

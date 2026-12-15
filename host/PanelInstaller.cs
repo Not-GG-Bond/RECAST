@@ -10,7 +10,7 @@ namespace PSAICanvas {
 public static class PanelInstaller {
     // The UXP component is versioned when its own files change. A host-only
     // feature must not reinstall an unchanged panel while the user is working.
-    public const string PanelVersion="1.1.7";
+    public const string PanelVersion="1.1.8";
     public static string FindInstaller() {
         foreach(string root in new[]{Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFilesX86)}) {
             string path=Path.Combine(root,"Adobe","Adobe Desktop Common","RemoteComponents","UPI","UnifiedPluginInstallerAgent","UnifiedPluginInstallerAgent.exe");

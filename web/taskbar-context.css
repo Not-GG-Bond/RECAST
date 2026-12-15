@@ -32,6 +32,10 @@
   & .ct-field{margin:0!important;display:inline-flex;align-items:center;justify-content:center;flex:0 0 58px;height:23px;box-sizing:border-box;border-radius:6px;padding:0 5px;gap:3px;font-variant-numeric:tabular-nums}
   & .ct-field:focus-within{outline:1px solid var(--link,#62b3ff);background:#3285dd20!important}
   & .ct-row .ct-field input{cursor:text;outline:0;width:30px;text-align:center;padding:0!important;color:inherit;flex:1;box-shadow:none!important;background:transparent!important}
+  & .ct-row .ct-field.ct-type-field{flex-basis:72px;gap:0;padding:0 0 0 3px}
+  & .ct-text:has(.ct-modal) .ct-field.ct-type-field{flex-basis:66px}
+  & .ct-row .ct-type-field .ct-unit{width:22px;height:23px!important;padding:0!important;font-size:11px!important;opacity:.8}
+  & .ct-row .ct-type-field .ct-unit:is(:hover,:focus-visible):enabled{opacity:1;color:var(--link,#62b3ff)!important}
   & .ct-extra{height:34px}
   & .ct-extra .ct-field{flex-basis:64px}
   & .ct-extra .ct-field:has(input[aria-label="扩展"],input[aria-label="收缩"],input[aria-label="平滑"]){flex-basis:52px}
