@@ -1259,13 +1259,22 @@ public sealed partial class FillBar : Form {
         Status("已安排回填 · 等待 PS 空闲","waiting");
     }
     string returnWait="";
+    static readonly uint HostProcessId=(uint)Process.GetCurrentProcess().Id;
+    bool ExternalWindow(IntPtr front){
+        uint owner;
+        return front!=IntPtr.Zero && GetWindowThreadProcessId(front,out owner)!=0 && owner!=(uint)photoshopPid &&
+            owner!=HostProcessId && IsWindowEnabled(front);
+    }
     bool SafeReturnNow(bool manual){
         if(ReturnInFlight || sceneModal || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
         IntPtr front=GetForegroundWindow();
-        if(front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return false;
+        bool external=ExternalWindow(front);
+        if(external){
+            if(!PhotoshopEditingState.BackgroundIdle(photoshop,(uint)photoshopPid))return false;
+        }else if(front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return false;
         if(dragging || resizing || settingsExpanded || optionsExpanded || modelMenuExpanded || popupPointerInteraction || studioOpen)return false;
         if(CanvasEditing(manual || taskbarResting))return false;
-        return PlacementPolicy.CanPlace(front==Handle?FillForeground.Taskbar:FillForeground.Photoshop,
+        return PlacementPolicy.CanPlace(external?FillForeground.Other:front==Handle?FillForeground.Taskbar:FillForeground.Photoshop,
             new[]{1,2,4,16,17,18,32}.Any(key=>GetAsyncKeyState(key)<0),IdleMilliseconds());
     }
     async void TryPlace() {
@@ -1276,16 +1285,18 @@ public sealed partial class FillBar : Form {
         }
         var stamp=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
         var front=GetForegroundWindow();var bar=Handle;var main=photoshop;var pid=(uint)photoshopPid;
+        bool external=ExternalWindow(front);
         bool sampled=GetLastInputInfo(ref stamp);
         Func<bool> quietNow=()=>{
             var now=new LastInput{Size=stamp.Size};
-            return sampled && GetLastInputInfo(ref now) && IsWindowEnabled(main) && !IsIconic(main) &&
+            return sampled && GetLastInputInfo(ref now) && IsWindowEnabled(main) && (external ? ExternalWindow(front) && PhotoshopEditingState.BackgroundIdle(main,pid) : !IsIconic(main)) &&
                 PlacementPolicy.CrossCanvas(unchecked((uint)Environment.TickCount-now.Time),stamp.Time==now.Time,front==GetForegroundWindow(),
                     new[]{1,2,4,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0)) &&
                 PhotoshopEditingState.Inspect(pid,bar)==PropertiesInteraction.Idle && !sceneModal && !closing && !preparingUpdate;
         };
         bool quiet=quietNow();
         returnWait=quiet?"checking":"quiet-gap";
+        if(external && !quiet)return;
         placementPolling.WakeOnIdle(quiet);
         if(preparingUpdate)return;
         if(capturingReference || placing || !results.Any(r=>r.Pending))return;
@@ -1314,6 +1325,9 @@ public sealed partial class FillBar : Form {
                 }
             }
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
+            if(front!=GetForegroundWindow())throw new OperationCanceledException();
+            if(external)Photoshop.ReturnPermit.Value=quietNow;
+            else Photoshop.ReturnPermit.Value=()=>front==GetForegroundWindow() && IsWindowEnabled(main) && !closing && !preparingUpdate && !sceneModal;
             var documents=FillCapture.DocumentsInfo();
             ReconcilePending(documents,PhotoshopSession(process));
             if(!results.Any(r=>r.Pending))return;
@@ -1343,8 +1357,8 @@ public sealed partial class FillBar : Form {
             var result=attempted=compatible.First(r=>r.Id==nextResult);
             var focused=documents.First(d=>Json.Bool(d,"active"));
             bool background=!PendingPlacement.ActiveTarget(result,focused);
-            returnWait=background?"cross-canvas":"active-canvas";
-            if(background){
+            returnWait=external?"external-idle":background?"cross-canvas":"active-canvas";
+            if(background || external){
                 if(!quietNow())throw new OperationCanceledException();
                 Photoshop.ReturnPermit.Value=quietNow;
             }
@@ -1401,6 +1415,7 @@ public sealed partial class FillBar : Form {
             if(result.Meta.ContainsKey("nativeWidth"))resolutionInfo=ResolutionText(result.Meta);
             string returnedWarning=Json.Str(result.Meta,"resolutionWarning");
             if(batchId==currentBatchId && batchFailure.Length>0)Status(BatchFailureStatus(),"partial");
+            else if(siblings.Any(r=>r.Pending))Status("已回填 "+siblings.Count(PendingPlacement.Loaded)+"/"+siblings.Length+" 张 · 其余方案自动回填中","waiting");
             else Status(returnedWarning.Length>0?returnedWarning+" · 已保留并载入结果":batchId.Length>0 && Convert.ToInt32(result.Meta["variantCount"])>1?"已逐张载入 · 在 RECAST 属性中切换方案":"已自动载入独立图层 · 原图保留","complete");
         }if(!sharedAsync)timing.Stage(PhotoshopDiagnosticStage.GuardLeaseReleased);timing.Complete();}
         catch(OperationCanceledException){

@@ -291,7 +291,7 @@ public sealed partial class FillBar {
                     bool pendingBatch=results.Any(r=>r.Pending && Json.Str(r.Meta,"batchId")==batchId);
                     bool closedBatch=results.Any(r=>PendingPlacement.Detached(r) && Json.Str(r.Meta,"batchId")==batchId);
                     int smallerReturns=results.Count(r=>Json.Str(r.Meta,"batchId")==batchId && Json.Str(r.Meta,"resolutionWarning").Length>0);
-                    Status(creationId.Length>0?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 请在创作中预览并选择回填":pendingBatch?"已保存 "+batchSaved+"/"+batchTotal+" 张 · PS 当前操作结束后自动载入":closedBatch?"原文档已关闭 · 已保存 "+batchSaved+"/"+batchTotal+" 张，已停止回填":"已逐张载入 "+batchSaved+"/"+batchTotal+" 张"+(smallerReturns>0?" · "+smallerReturns+" 张未达到请求 "+plan.label:" · 在 RECAST 属性中切换"),creationId.Length>0?"saved":pendingBatch?"waiting":closedBatch?"saved":"complete");
+                    Status(creationId.Length>0?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 请在创作中预览并选择回填":pendingBatch?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 空闲后自动回填":closedBatch?"原文档已关闭 · 已保存 "+batchSaved+"/"+batchTotal+" 张，已停止回填":"已逐张载入 "+batchSaved+"/"+batchTotal+" 张"+(smallerReturns>0?" · "+smallerReturns+" 张未达到请求 "+plan.label:" · 在 RECAST 属性中切换"),creationId.Length>0?"saved":pendingBatch?"waiting":closedBatch?"saved":"complete");
                 }catch(OperationCanceledException){throw;}
                 catch(GenerationBatchException ex){
                     foreach(int failedIndex in ex.FailedIndices)for(int candidate=failedIndex;candidate<=batchTotal;candidate+=count)generationProgress.Fail(candidate);

@@ -5,8 +5,8 @@ public static class PlacementPolicy {
         return idle>=2500 && sameInput && sameForeground && !held;
     }
     public static bool CanPlace(FillForeground foreground,bool inputHeld,uint idleMilliseconds) {
-        // A background COM call can bring Photoshop in front of another app.
-        return !inputHeld && (foreground==FillForeground.Taskbar ||
+        // Other applications also require a stable window and input stamp at dispatch.
+        return !inputHeld && ((foreground==FillForeground.Other && idleMilliseconds>=2500) || foreground==FillForeground.Taskbar ||
             (foreground==FillForeground.Photoshop && idleMilliseconds>=650));
     }
 }

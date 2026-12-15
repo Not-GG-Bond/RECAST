@@ -65,6 +65,13 @@ internal static class PhotoshopEditingState {
     internal static PropertiesInteraction IndicatorFocus(PropertiesInteraction state,bool ownChild){
         return state==PropertiesInteraction.Unknown && ownChild ? PropertiesInteraction.Idle : state;
     }
+    internal static bool BackgroundIdle(IntPtr main,uint photoshopPid){
+        uint owner;uint thread=GetWindowThreadProcessId(main,out owner);
+        var info=new Gui{Size=Marshal.SizeOf(typeof(Gui))};
+        if(thread==0 || owner!=photoshopPid || !GetGUIThreadInfo(thread,ref info))return false;
+        if((info.Flags & 30)!=0 || info.Capture!=IntPtr.Zero || info.Menu!=IntPtr.Zero || info.Move!=IntPtr.Zero || info.Caret!=IntPtr.Zero)return false;
+        return info.Focus==IntPtr.Zero || !PanelField(info.Focus);
+    }
     internal static PropertiesInteraction Inspect(uint photoshopPid){return Inspect(photoshopPid,IntPtr.Zero);}
     internal static PropertiesInteraction Inspect(uint photoshopPid,IntPtr taskbarRoot){
         if(photoshopPid==0)return PropertiesInteraction.Unknown;
