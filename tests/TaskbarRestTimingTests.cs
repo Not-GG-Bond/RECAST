@@ -9,6 +9,11 @@ class TaskbarRestTimingTests {
         Check(!TaskbarRestPolicy.StartCompact(false,false,false),"manual opt-out stays expanded");
         Check(!TaskbarRestPolicy.StartCompact(true,true,false),"pinned composer stays expanded");
         Check(!TaskbarRestPolicy.StartCompact(true,false,true),"restored settings stay visible");
+        Check(TaskbarRestPolicy.Protect(true,false,false,9999),"hover keeps composer open");
+        Check(TaskbarRestPolicy.Protect(false,true,false,9999),"menu interaction stays open");
+        Check(TaskbarRestPolicy.Protect(false,false,true,1500),"typing grace even with pointer outside");
+        Check(!TaskbarRestPolicy.Protect(false,false,true,2000),"stale focus no longer pins composer");
+        Check(!TaskbarRestPolicy.Protect(false,false,false,0),"moving across Photoshop panels counts as leaving");
         double clock=0;var policy=new TaskbarRestPolicy(()=>clock);
         Check(!policy.Observe(false),"leaving starts a fresh idle dwell");
         clock=499;Check(!policy.Observe(false),"idle delay does not begin early");

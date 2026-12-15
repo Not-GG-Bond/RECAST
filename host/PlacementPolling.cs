@@ -7,6 +7,15 @@ namespace PSAICanvas {
 // pending set or explicit placement bypasses this wait. No stale document list
 // is used for the actual write: FillCapture.Place validates target and geometry.
 internal sealed class PlacementPolling {
+    // A click records intent, not permission to write. Keep it across unsafe
+    // ticks and coalesce repeats. Only a matching pending result may use it.
+    readonly HashSet<string> requested=new HashSet<string>();
+    public bool Requested {get{return requested.Count!=0;}}
+    public void Request(IEnumerable<string> pending){requested.UnionWith(pending);}
+    public void ClearRequest(){requested.Clear();}
+    public bool Consume(IEnumerable<string> pending){
+        bool matched=requested.Overlaps(pending);requested.Clear();return matched;
+    }
     string key="";int failures;DateTime next;
     sealed class Retry { public int failures;public DateTime next; }
     readonly Dictionary<string,Retry> retries=new Dictionary<string,Retry>();

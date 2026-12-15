@@ -11,6 +11,11 @@ namespace PSAICanvas {
         public static bool StartCompact(bool enabled,bool pinned,bool settingsOpen){
             return enabled && !pinned && !settingsOpen;
         }
+        // Focus may remain in a WebView button long after the mouse has left.
+        // Keep a typing grace period, without permanently pinning the composer.
+        public static bool Protect(bool pointerInside,bool interacting,bool focused,uint idleMs){
+            return pointerInside || interacting || (focused && idleMs<2000);
+        }
         readonly Func<double> milliseconds;
         double eligibleSince = -1;
         public TaskbarRestPolicy() : this(() => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency) { }

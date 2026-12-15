@@ -8,6 +8,8 @@ const pricing=context.window.aiFillPricing;
 const catalogue=JSON.parse(fs.readFileSync(path.join(root,'test-results/flowith-live-0142/catalog.json'),'utf8'));
 let checks=0;
 function check(value,message){assert(value,message);checks++;console.log('PASS '+message);}
+check(pricing.builtinPrice('gemini-nano-banana-3','https://api.juaihub.cn/v1',2)==='¥0.12/次 · 本次约 ¥0.24','built-in API price in quantity popover');
+check(!pricing.builtinPrice('gemini-nano-banana-3','https://example.invalid/v1',2),'custom API never inherits built-in prices');
 for(const model of catalogue){
   const info=pricing.fromModel(model,'flowith',{resolution:'4k'});
   check(info.confidence==='reference'&&info.credits===model.estimatedCredits,model.id+' reads actual normalized official price');

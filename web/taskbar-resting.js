@@ -8,7 +8,7 @@
   const summary=document.createElement('button');summary.type='button';summary.className='rest-summary';
   summary.onclick=()=>restore(true);slot.append(summary);
   let started=0,timer=0,notice='',failed=false,composing=false,activity='生成中';
-  let currentJob=null,confirmStop=false,stopTimer=0,pending=false,placed=false;
+  let currentJob=null,confirmStop=false,stopTimer=0,pending=false,placed=false,pendingText='',queued=false;
   const resume=document.createElement('button');resume.type='button';resume.id='rest-continue';resume.textContent='继续';resume.hidden=true;
   const done=document.createElement('button');done.type='button';done.id='rest-done';done.textContent='展开';done.hidden=true;done.onclick=()=>restore(false);
   function resetStop(){confirmStop=false;clearTimeout(stopTimer);updateSummary();}
@@ -29,18 +29,21 @@
     const seconds=Math.max(0,Math.floor((performance.now()-started)/1000));
     const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
     const caution=window.recastSafety?.blocked();
-    const label=caution&&!started?$('task-fix')?.parentElement?.querySelector('.inline-notice')?.textContent:confirmStop?'已提交的请求仍可能计费':started?`${activity}  ${clock}`:pending?'图片已保存，等待回填':placed?'已回填至新图层':notice||draft||'展开输入提示词';
+    const label=pending&&!started?pendingText:caution&&!started?$('task-fix')?.parentElement?.querySelector('.inline-notice')?.textContent:confirmStop?'已提交的请求仍可能计费':started?`${activity}  ${clock}`:placed?'已回填至新图层':notice||draft||'展开输入提示词';
     strip.dataset.caution=String(!!caution&&!started);
     strip.dataset.confirm=String(confirmStop);resume.hidden=!confirmStop;done.hidden=!placed;
     if(resting)$('cancel').setAttribute('aria-label',confirmStop?'确认停止，已提交的请求仍可能计费':$('cancel').title);
     summary.style.textAlign=draft&&label===draft?'left':'center';if(summary.textContent!==label)summary.textContent=label;
-    summary.title=(started||notice?$('status').textContent:draft)||'展开编辑';
+    summary.title=(pending?pendingText:started||notice?$('status').textContent:draft)||'展开编辑';
     summary.setAttribute('aria-label','展开编辑 · '+label);
     strip.dataset.failed=String(failed);
     strip.dataset.state=started?'running':pending?'pending':placed?'placed':failed?'error':notice?'notice':draft?'draft':'idle';
   }
   function taskStatus(data){
     const hadPending=pending;pending=Number(data.pending)>0;
+    queued=pending&&!!data.placementQueued;
+    pendingText=queued?(data.status||'已安排回填 · 等待 PS 空闲'):data.placementRunning?'正在回填…':
+      data.stage==='waiting'||data.stage==='error'?String(data.status||'等待回填'):'图片已保存，等待回填';
     const id=data.jobId || data.progressId || null;
     if(!data.busy || currentJob!==id){confirmStop=false;clearTimeout(stopTimer);}
     if(data.busy && currentJob!==id)started=0;
@@ -88,7 +91,7 @@
     const count=$('count').value||'1';strip.dataset.count=count;
     expand.disabled=$('canvas-copy').disabled;
     retry.hidden=$('place').hidden||!!started;retry.disabled=$('place').disabled;
-    retry.textContent=retry.disabled?'回填中':'重新回填';
+    retry.textContent=queued?'已排队':retry.disabled?'回填中':'重新回填';
     strip.classList.toggle('pending-place',!retry.hidden);
     strip.title=$('status').textContent;strip.dataset.busy=String(!$('cancel').hidden);
   }

@@ -329,7 +329,7 @@
       b.append(name,document.createElement('span'));b.onclick=()=>selectPage(pages[i].hidden?i:-1);pages[i].setAttribute('role','region');pages[i].setAttribute('aria-label',name);return b;
     });
     const startup=cardFor('autostart');startup.id='preferences-startup';
-    const rest=document.createElement('label');rest.id='rest-option';rest.innerHTML='操作画布时自动收缩<input type="checkbox" id="auto-rest" checked>';
+    const rest=document.createElement('label');rest.id='rest-option';rest.innerHTML='离开任务栏后自动收缩<input type="checkbox" id="auto-rest" checked>';
     home.append(rows[0],rows[4],rows[1],startup,rest,rows[2],rows[3]);
     form.prepend(home);rows.forEach((row,i)=>row.after(pages[i]));
     function updateHome(){

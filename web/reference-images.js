@@ -30,11 +30,12 @@ async function prepareReferenceData(snapshot) {
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
   let dataUrl = canvas.toDataURL('image/png');
   const byteSize = url => Math.floor((url.length - url.indexOf(',') - 1) * 3 / 4);
-  if (byteSize(dataUrl) > 12 * 1024 * 1024) {
+  if (byteSize(dataUrl) > 30 * 1024 * 1024) {
     // Flatten transparency on white only when the lossless image exceeds the cap.
     ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     dataUrl = canvas.toDataURL('image/jpeg', 0.94);
   }
-  if (byteSize(dataUrl) > 12 * 1024 * 1024) throw new Error('处理后的参考图超过 12 MB，请裁剪后添加。');
+
+  canvas.width = canvas.height = 0;
   return { name: String(snapshot.name || '当前画面.png').slice(0, 260), dataUrl, role: 'auto', note: '', bytes: byteSize(dataUrl), width: canvas.width, height: canvas.height };
 }

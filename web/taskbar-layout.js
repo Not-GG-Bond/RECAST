@@ -433,17 +433,19 @@
     quantity.title = '数量与尺寸 · '+label+' · '+preference.textContent;
     quantity.setAttribute('aria-label',quantity.title);
     if (quantity.disabled && !switchingParameter()) closeOptions();
+    const cropActive=cropTool&&!selected&&active;
+    const cropChanged=$('generate').dataset.crop!==String(cropActive);
+    $('generate').dataset.crop=String(cropActive);
+    bar.classList.toggle('crop-active',cropActive);
+
     syncParams($('resolution').disabled,selected);
+    if(cropChanged&&options.hidden)window.aiFillChannelPicker?.sync();
     if (!active) window.aiFillReferenceManager?.close(false);
     chip.hidden=!selected;chipLabel.textContent=skillName;removeSkill.setAttribute('aria-label','移除'+skillName+'技能');
     removeSkill.disabled=$('generate').disabled || !$('cancel').hidden;chooseSkill.disabled=removeSkill.disabled;$('skills-open').disabled=removeSkill.disabled;
     for(const [id,button] of productChoices){button.disabled=removeSkill.disabled;button.setAttribute('aria-pressed',String(id===skill));}
     chooseSkill.setAttribute('aria-pressed',String(stainless));
     $('skills-open').classList.toggle('has-skill',selected);$('skills-open').title=selected?skillName+'已选中'+(stainless?' · 即梦 · 固定四种方案':' · 当前模型 · '+count+' 张'):'选择技能';
-    $('generate').dataset.crop=String(cropTool&&!selected&&active);
-    bar.classList.toggle('crop-active',cropTool&&!selected&&active);
-    if(cropTool&&!selected&&active){cost.dataset.cropPrice='¥0.12/次';cost.title='内置 API · Banana 3 · 2 张 · 参考价 ¥0.24，以渠道实际计费为准';}
-
     $('generate').setAttribute('aria-label', cropTool&&!selected&&active?'扩图':selected?'生成'+count+'张'+skillName+'方案':intelligent?'理解需求并生成':'生成');
     if(selected && !$('cancel').hidden)closeSkills();
     $('pin').dataset.menuLabel=$('pin').getAttribute('aria-pressed')==='true'?'取消固定':'固定位置';
@@ -559,8 +561,9 @@
     });
   }
   const clear=$('draft-clear');
-  clear.title='清空提示词 · Ctrl+Z 撤销';clear.setAttribute('aria-label','清空提示词');
-  function showClear(){clear.style.visibility=$('prompt').value?'visible':'hidden';}
+  clear.title='清空提示词与参考图 · Ctrl+Z 撤销';clear.setAttribute('aria-label','清空提示词与参考图');
+  function showClear(){clear.style.visibility=($('prompt').value||$('reference-list').childElementCount)?'visible':'hidden';}
+  new MutationObserver(showClear).observe($('reference-list'),{childList:true});
   $('prompt').addEventListener('input',showClear);showClear();
   const queue=node('button','queue-open',controls);queue.id='queue-open';queue.type='button';queue.hidden=true;
   const list=node('div','composer-flyout',document.body);list.id='queue-list';list.hidden=true;

@@ -165,8 +165,8 @@ public sealed partial class CodexChatWindow : Form {
             string path=Path.Combine(folder,"chat-draft-images.json");
             if(File.Exists(path) && new FileInfo(path).Length<=48L*1024*1024){
                 var saved=Json.Object(File.ReadAllText(path,System.Text.Encoding.UTF8));
-                var images=Json.Array(saved,"images");long total=0;
-                foreach(var raw in images){var image=raw as System.Collections.Generic.Dictionary<string,object>;if(image==null)throw new InvalidDataException("对话草稿附图无效。");total+=ApiClient.ValidateReferenceImage(Json.Str(image,"dataUrl"));if(total>32L*1024*1024)throw new InvalidDataException("对话草稿附图过大。");}
+                var images=Json.Array(saved,"images");
+                foreach(var raw in images){var image=raw as System.Collections.Generic.Dictionary<string,object>;if(image==null)throw new InvalidDataException("对话草稿附图无效。");ApiClient.ValidateReferenceImage(Json.Str(image,"dataUrl"));}
                 view["draftImages"]=images;
             }
         }catch(Exception){/* A broken attachment checkpoint cannot block normal chat startup. */}

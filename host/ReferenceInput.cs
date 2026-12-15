@@ -10,7 +10,7 @@ public sealed class ReferenceInput {
     public int MentionId;
     public static ReferenceInput[] Read(IDictionary<string,object> data) {
         var values=Json.Array(data,"references");
-        var result=new List<ReferenceInput>();long bytes=0;
+        var result=new List<ReferenceInput>();
         foreach(object raw in values) {
             var item=raw as Dictionary<string,object>;if(item==null)throw new Exception("参考图数据无效。");
             var reference=new ReferenceInput {Name=Json.Str(item,"name"),DataUrl=Json.Str(item,"dataUrl"),Role=Json.Str(item,"role","identity"),Note=Json.Str(item,"note").Trim(),Source=Json.Str(item,"source","upload")};
@@ -19,8 +19,7 @@ public sealed class ReferenceInput {
             if(reference.Source!="upload" && reference.Source!="canvas")throw new Exception("参考图来源无效。");
             if(reference.Source=="canvas" && result.Any(r=>r.Source=="canvas"))throw new Exception("只能添加一张当前画面快照。");
             if(reference.Note.Length>500 || reference.Name.Length>260)throw new Exception("参考图说明过长。");
-            int length=ApiClient.ValidateReferenceImage(reference.DataUrl);bytes+=length;
-            if(length>12*1024*1024 || bytes>32*1024*1024)throw new Exception("单张参考图不能超过 12 MB，所有参考图合计不能超过 32 MB。");
+            ApiClient.ValidateReferenceImage(reference.DataUrl);
             result.Add(reference);
         }
         var references=result.ToArray();ValidateMentions(Json.Str(data,"prompt"),references);return references;

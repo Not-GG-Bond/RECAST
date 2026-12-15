@@ -16,7 +16,7 @@ class PendingPlacementTests {
     static Dictionary<string,object> Doc(int id,string name="4.psd",bool active=false){return new Dictionary<string,object>{{"docId",id},{"docName",name},{"active",active},{"docWidth",2752},{"docHeight",1536}};}
     static object Get(FillBar bar,string field){return typeof(FillBar).GetField(field,BindingFlags.Instance|BindingFlags.NonPublic).GetValue(bar);}
     [STAThread]static void Main(string[] args){try{
-        string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);Directory.CreateDirectory(Path.Combine(folder,"outputs"));Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
+        string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);Directory.CreateDirectory(Path.Combine(folder,"outputs"));Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);Environment.SetEnvironmentVariable("RECAST_STARTUP_MODE","bridge");
         FillResult closed=Result("closed",1681),open=Result("open",1700),renamed=Result("renamed",1800),loaded=Result("loaded",1900,false);
         var results=new List<FillResult>{closed,open,renamed,loaded};
         var documents=new[]{Doc(1700,active:false),Doc(1800,"renamed.psd",true),Doc(2000,"4.psd",true)};
@@ -32,8 +32,17 @@ class PendingPlacementTests {
         var allClosed=Result("all-closed",1681);PendingPlacement.Reconcile(new[]{allClosed},new Dictionary<string,object>[0],"session-A");Check(PendingPlacement.Detached(allClosed),"closing the last document clears its automatic placement queue");
         foreach(var item in results)using(var image=new Bitmap(32,32))image.Save(Path.Combine(folder,"outputs",item.File));
         using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            typeof(FillBar).GetMethod("LoadData",flags).Invoke(bar,null);
             typeof(FillBar).GetField("results",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(bar,new List<FillResult>{Result("closed",1681)});
+            var request=typeof(FillBar).GetMethod("RequestPlacement",flags);
+            request.Invoke(bar,null);request.Invoke(bar,null);
+            typeof(FillBar).GetMethod("TryPlace",flags).Invoke(bar,null); // no attached PS window
+            var polling=Get(bar,"placementPolling");
+            var requested=polling.GetType().GetProperty("Requested");
+            Check((bool)requested.GetValue(polling,null) && (string)Get(bar,"stage")=="waiting" && ((List<FillResult>)Get(bar,"results"))[0].Pending,"repeated manual retry survives an unsafe tick without touching Photoshop");
             typeof(FillBar).GetMethod("ReconcilePending",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(bar,new object[]{new Dictionary<string,object>[0],"session-A"});
+            Check(!(bool)requested.GetValue(polling,null),"closing the original clears the retry before unrelated work arrives");
             Check((string)Get(bar,"stage")=="saved" && ((string)Get(bar,"phase")).Contains("已停止回填"),"the actual taskbar leaves waiting and shows saved instead of falsely reporting loaded");
             Check(File.Exists(Path.Combine(folder,"outputs","closed.png")) && File.ReadAllText(Path.Combine(folder,"results.json")).Contains("document-closed"),"the stopped state is persisted while the original generated PNG is retained");
         }

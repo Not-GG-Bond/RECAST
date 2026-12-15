@@ -54,6 +54,8 @@ class ReferenceInputTests {
         Reject(()=>ApiClient.ValidateReferenceImage(image.Replace("image/png","image/jpeg")),"MIME must match actual bytes");
         Reject(()=>ApiClient.ValidateReferenceImage("data:image/png;base64,aW52YWxpZA=="),"invalid image signature rejected");
         byte[] large=new byte[12*1024*1024+1],original=Convert.FromBase64String(image.Substring(image.IndexOf(',')+1));Array.Copy(original,large,Math.Min(1024,original.Length));
-        Reject(()=>ReferenceInput.Read(new Dictionary<string,object>{{"references",new[]{Ref(ApiClient.DataUrl(large))}}}),"oversized single reference rejected before request");
+        string big=ApiClient.DataUrl(large);
+        var batch=ReferenceInput.Read(new Dictionary<string,object>{{"references",new[]{Ref(big),Ref(big),Ref(big)}}});
+        Check(batch.Length==3 && batch[2].DataUrl==big,"references above 12 MiB each and 32 MiB together remain intact");
     }
 }

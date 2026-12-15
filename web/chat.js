@@ -456,12 +456,8 @@
     if (!incoming.length) return;
     importing = true; controls();
     try {
-      const added = []; let total = draftReferences().reduce((sum, file) => sum + (file.bytes || 0), 0);
-      for (const file of incoming) {
-        const image = await prepareReference(file); total += image.bytes;
-        if (total > 32 * 1024 * 1024) throw new Error('附图合计不能超过 32 MB。');
-        added.push(image);
-      }
+      const added = [];
+      for (const file of incoming) added.push(await prepareReference(file));
       files.push(...added); notice(); attachments();
     } catch (error) { notice(error.message); } finally { importing = false; controls(); }
   }

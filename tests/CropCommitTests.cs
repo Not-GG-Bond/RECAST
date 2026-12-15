@@ -3,6 +3,8 @@ using PSAICanvas;
 class CropCommitTests {
     static void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("PASS: "+name);}
     static void Main(){
+        Check(CropCommit.IsPreview("Product.jpg @ 27.8% (裁剪预览, RGB/8#)","Product.jpg"),"Preview without a dirty star is visible to the taskbar");
+        Check(!CropCommit.CanUseToolProof(true,true,true,"01","Product.jpg","Product.jpg",(long)(DateTime.UtcNow-DateTime.MinValue).TotalMilliseconds),"Preview indicator cannot authorize a later transform");
         Check(CropCommit.IsPreview("Example.psd @ 66.7% (裁剪预览, RGB/8) *","Example.psd"),"Chinese Photoshop native crop preview recognized");
         Check(CropCommit.IsPreview("Photo @ 100% (Crop Preview, RGB/16#) *","Photo"),"English Photoshop native crop preview recognized");
         Check(!CropCommit.IsPreview("Other.psd @ 66.7% (裁剪预览, RGB/8) *","Example.psd"),"another document cannot be committed");

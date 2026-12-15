@@ -59,9 +59,11 @@
   }
   // Published CNY per-request fallback for the built-in catalog only. Never convert credits.
   const tariff=Object.freeze({'gemini-nano-banana-3':12,'gemini-nano-banana-2.1':10,'gemini-3-pro-image-preview':12,'gemini-3.1-flash-image-preview':10,'seedream-5.5':13,'seedream-5-pro':13});
-  function builtinPrice(id,base){
+  function builtinPrice(id,base,requests=0){
     if(!/^https:\/\/api\.juaihub\.cn\/v1\/?$/i.test(base||''))return '';
-    const cents=tariff[String(id||'').replace(/^(cloud|api):/,'')];return Number.isFinite(cents)?'¥'+(cents/100).toFixed(2)+'/次':'';
+    const cents=tariff[String(id||'').replace(/^(cloud|api):/,'')];if(!Number.isFinite(cents))return '';
+    const rate='¥'+(cents/100).toFixed(2)+'/次';
+    return requests>0?rate+' · 本次约 ¥'+(cents*requests/100).toFixed(2):rate;
   }
   function priceDisplay(info,count){
     const amount=Math.max(1,Number(count)||1),batch=info?.batch>0?info.batch:1;
@@ -132,12 +134,17 @@
       const amount=skill?4:window.aiFillProductSkills?.supports(workflow)?window.aiFillProductSkills.count(workflow):document.getElementById('count').value;
       const price=priceForOption(option,channel),display=priceDisplay(price,amount);
       const estimate=document.getElementById('composer-estimate');
-      if(estimate&&estimate.textContent!==display)estimate.textContent=display;
-      cost.title=display;const total=display.split('本次').pop().replace(/^约/,'');
       const base=window.aiFillChannelBridge?.settings()||{};
-      const rate=channel==='cloud'&&price.state==='unknown'?builtinPrice(base.imageModel,base.baseUrl):'';
+      const crop=document.getElementById('generate')?.dataset.crop==='true';
+      const id=crop?'gemini-nano-banana-3':base.imageModel,url=crop?'https://api.juaihub.cn/v1':base.baseUrl;
+      const rate=crop||(channel==='cloud'&&price.state==='unknown')?builtinPrice(id,url):'';
+      if(crop)cost.dataset.cropPrice=rate;
+      const total=display.split('本次').pop().replace(/^约/,'');
       const text=rate||(display.includes('本次')?'预计 '+total:display);
-      if(rate)cost.title='目录参考价 '+rate+'，以实际计费为准';
+      const requests=crop?2:Math.max(1,Number(amount)||1);
+      const detail=rate?builtinPrice(id,url,requests):display;
+      if(estimate&&estimate.textContent!==detail)estimate.textContent=detail;
+      cost.title=rate?(crop?'内置 API · Banana 3 · ':'')+detail+'，以实际计费为准':display;
       if(cost.textContent!==text)cost.textContent=text;
     }
     trigger.dataset.channel=channel;trigger.disabled=select.disabled;

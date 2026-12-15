@@ -4,6 +4,11 @@ class PlacementQueueSchedulingTests {
     static void Check(bool value,string message){if(!value)throw new Exception(message);Console.WriteLine("PASS: "+message);}
     static void Main(){
         var q=new PlacementPolling();var now=new DateTime(2026,12,12,0,0,0,DateTimeKind.Utc);
+        q.Request(new[]{"a","b"});q.Request(new[]{"a","b"});
+        Check(q.Requested,"Unsafe ticks retain manual retry");
+        Check(q.Consume(new[]{"a","b","c"}) && !q.Consume(new[]{"a","b"}),"Repeated clicks give one retry even when another result arrives");
+        q.Request(new[]{"a"});
+        Check(!q.Consume(new[]{"other"}) && !q.Requested,"Unrelated future work cannot inherit a retry");
         Check(q.Next(new[]{"broken","good"},now)=="broken","Initial result ordering is preserved");
         q.Failed("broken",now);
         Check(q.Next(new[]{"broken","good"},now)=="good","A failed result cannot starve a later ready result");

@@ -23,6 +23,9 @@ class PropertiesReadPolicyTests {
         Check(!PhotoshopEditingState.AllowsCrop(PropertiesInteraction.Editing,true),"Even a focused taskbar cannot override a held stroke or menu");
         Check(!PhotoshopEditingState.AllowsCrop(PropertiesInteraction.Unknown,false),"Unknown focus blocks confirmation");
         Check(PhotoshopEditingState.AllowsCrop(PropertiesInteraction.Unknown,true),"Embedded WebView can request its own crop");
+        Check(PhotoshopEditingState.IndicatorFocus(PropertiesInteraction.Unknown,true)==PropertiesInteraction.Idle,"Own embedded prompt may refresh a missed selection");
+        Check(PhotoshopEditingState.IndicatorFocus(PropertiesInteraction.Unknown,false)==PropertiesInteraction.Unknown,"Unrelated focus stays protected");
+        Check(PhotoshopEditingState.IndicatorFocus(PropertiesInteraction.Editing,true)==PropertiesInteraction.Editing,"A held brush or active menu still blocks the indicator");
         Check(PropertiesReadPolicy.PassiveContext(false,false),"Cached legacy timer context is treated as passive");
         Check(PropertiesReadPolicy.PassiveContext(true,true),"Native timer remains passive");
         Check(!PropertiesReadPolicy.PassiveContext(true,false),"Explicit native selection still forces current target validation");

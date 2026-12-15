@@ -38,7 +38,14 @@ internal static class PhotoshopEditingState {
     internal static bool AllowsCrop(PropertiesInteraction state,bool taskbarFocus){
         return state==PropertiesInteraction.Idle || (state==PropertiesInteraction.Unknown && taskbarFocus);
     }
-    internal static PropertiesInteraction Inspect(uint photoshopPid){
+    [DllImport("user32.dll")]static extern bool IsChild(IntPtr parent,IntPtr child);
+    // Only opted-in callers may accept focus on a verified taskbar child.
+    // Capture, menu and Photoshop caret checks always take precedence.
+    internal static PropertiesInteraction IndicatorFocus(PropertiesInteraction state,bool ownChild){
+        return state==PropertiesInteraction.Unknown && ownChild ? PropertiesInteraction.Idle : state;
+    }
+    internal static PropertiesInteraction Inspect(uint photoshopPid){return Inspect(photoshopPid,IntPtr.Zero);}
+    internal static PropertiesInteraction Inspect(uint photoshopPid,IntPtr taskbarRoot){
         if(photoshopPid==0)return PropertiesInteraction.Unknown;
         IntPtr foreground=GetForegroundWindow();uint pid;uint thread=GetWindowThreadProcessId(foreground,out pid);
         if(foreground==IntPtr.Zero || thread==0)return PropertiesInteraction.Unknown;
@@ -48,8 +55,10 @@ internal static class PhotoshopEditingState {
         var name=new StringBuilder(128);GetClassName(info.Focus,name,name.Capacity);
         // GUI_INMOVESIZE / MENU / POPUP flags; capture also covers a held brush
         // stroke. A visible caret is not required: blink-off is still editing.
-        return Classify(true,true,name.ToString(),Owned(info.Focus,photoshopPid),Owned(info.Caret,photoshopPid),
+        var state=Classify(true,true,name.ToString(),Owned(info.Focus,photoshopPid),Owned(info.Caret,photoshopPid),
             (info.Flags & 30)!=0 || info.Capture!=IntPtr.Zero || info.Menu!=IntPtr.Zero || info.Move!=IntPtr.Zero);
+        return IndicatorFocus(state,taskbarRoot!=IntPtr.Zero && info.Focus!=IntPtr.Zero &&
+            (info.Focus==taskbarRoot || IsChild(taskbarRoot,info.Focus)));
     }
 }
 }

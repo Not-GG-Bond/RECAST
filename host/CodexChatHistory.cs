@@ -30,11 +30,10 @@ public sealed partial class CodexChatSession {
         }).ToList();
     }
     static object[] NormalizeDraftImages(object[] values){
-        var result=new List<object>();long total=0;bool canvas=false;
+        var result=new List<object>();bool canvas=false;
         foreach(var raw in values){
             var image=raw as Dictionary<string,object>;if(image==null)throw new Exception("对话附图无效。");
-            string data=Json.Str(image,"dataUrl"),source=Json.Str(image,"source","upload");int bytes=ApiClient.ValidateReferenceImage(data);total+=bytes;
-            if(bytes>12*1024*1024 || total>32L*1024*1024)throw new Exception("单张对话附图不能超过 12 MB，合计不能超过 32 MB。");
+            string data=Json.Str(image,"dataUrl"),source=Json.Str(image,"source","upload");int bytes=ApiClient.ValidateReferenceImage(data);
             if(source!="canvas")source="upload";if(source=="canvas" && canvas)throw new Exception("只能添加一张当前画面快照。");canvas|=source=="canvas";
             result.Add(new Dictionary<string,object>{{"name",Path.GetFileName(Json.Str(image,"name","图片"))},{"dataUrl",data},{"source",source},{"bytes",bytes},{"width",Json.Str(image,"width","0")},{"height",Json.Str(image,"height","0")}});
         }
@@ -119,12 +118,12 @@ public sealed partial class CodexChatSession {
         int count=context.Length==0?0:context.Max(r=>r.number);
         int[] chosen=ChatGenerationContent.References(count,messages[at].text,messages.Skip(sourceIndex).Take(at-sourceIndex).Where(m=>m.role=="user").Select(m=>m.text),selectedText,context.Where(r=>r.pinned).Select(r=>r.number).ToArray(),context.Select(r=>r.number).ToArray());
         prompt=ChatGenerationContent.Remap(prompt,chosen,count);
-        var references=new List<object>();long total=0;
+        var references=new List<object>();
         foreach(int originalNumber in chosen){var reference=context.First(r=>r.number==originalNumber);
             string name=reference.file;if(string.IsNullOrEmpty(name) || Path.GetFileName(name)!=name || name.Contains(":"))throw new Exception("对话参考图路径无效。");
             string file=Path.Combine(folder,"chat-attachments",name);
-            if(!File.Exists(file) || new FileInfo(file).Length>12L*1024*1024)throw new Exception("对话参考图缺失或过大，请重新添加：图"+originalNumber);
-            byte[] body=File.ReadAllBytes(file);total+=body.Length;if(total>32L*1024*1024)throw new Exception("对话参考图合计不能超过 32 MB。");
+            if(!File.Exists(file) || new FileInfo(file).Length>30L*1024*1024)throw new Exception("对话参考图缺失或过大，请重新添加：图"+originalNumber);
+            byte[] body=File.ReadAllBytes(file);
             string data=ApiClient.ReferenceUrl(body);
             int width,height;using(var stream=new MemoryStream(body))using(var image=Image.FromStream(stream)){width=image.Width;height=image.Height;}
             references.Add(new{name=reference.name,dataUrl=data,role="auto",note="",mentionId=references.Count+1,source=reference.source=="canvas" && !reference.pinned?"canvas":"upload",width=width,height=height,bytes=body.Length});
@@ -135,7 +134,7 @@ public sealed partial class CodexChatSession {
         var message=messages.FirstOrDefault(m=>m.id==messageId);var files=message==null?new string[0]:message.imageFiles??new string[0];
         if(index<0 || index>=files.Length)throw new Exception("找不到这张对话图片。");
         string name=files[index];if(string.IsNullOrEmpty(name) || Path.GetFileName(name)!=name || name.Contains(":"))throw new Exception("对话图片路径无效。");
-        string file=Path.Combine(folder,"chat-attachments",name);if(!File.Exists(file) || new FileInfo(file).Length>12L*1024*1024)throw new Exception("对话原图已丢失或过大，请重新添加。");
+        string file=Path.Combine(folder,"chat-attachments",name);if(!File.Exists(file) || new FileInfo(file).Length>30L*1024*1024)throw new Exception("对话原图已丢失或过大，请重新添加。");
         imageName=message.images!=null && index<message.images.Length?message.images[index]:"图"+(index+1);
         return ApiClient.ReferenceUrl(File.ReadAllBytes(file));
     }

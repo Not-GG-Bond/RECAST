@@ -1,7 +1,7 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id), native = !!(window.chrome && chrome.webview);
-  let activeJobId = null;
+  let activeJobId = null, placementLocked = false, requestingPlacement = false;
   const pending = new Map(); let sequence = 0, settings = {}, models = [], key = '', busy = false, opening = false, switching = false, settingsSaving = false;
   let settingsAttempt = null, settingsBaseline = '', composing = false;
   let generating = false, stopping = false, draftUndo = null;
@@ -155,7 +155,10 @@
       if(acceptsNext && tasks.length && generating && tasks.some(t=>t.client===submission)){generating=false;delete $('count').dataset.requestedCount;}
       hostTaskBusy = !!message.busy; hostPendingCount = Math.max(0, Number(message.pending) || 0);
       syncJob(); progress(message);
-      $('place').hidden = !message.pending; $('place').textContent = `重试载入 (${message.pending})`; return;
+      placementLocked = !!message.pending && !!(message.placementQueued || message.placementRunning);
+      $('place').hidden = !message.pending;
+      $('place').disabled = requestingPlacement || placementLocked;
+      $('place').textContent = placementLocked ? (message.placementQueued ? '已排队' : '回填中') : `重试载入 (${message.pending})`; return;
     }
     // A receipt can arrive after its short UI wait expired. It belongs to the
     // immutable submitted draft, never to whatever the user is editing now.
@@ -201,7 +204,6 @@
       if (busy || importing || switching || opening || initializing || composing || document.querySelector('dialog[open]')) { await reject('任务栏正在处理操作，请完成后再从对话传入提示词和参考图。'); return; }
       if (Array.isArray(message.referencesFromChat)) {
         const incoming = message.referencesFromChat.map((reference, index) => ({ ...reference, mentionId: index + 1 }));
-        if (incoming.reduce((sum, reference) => sum + (Number(reference.bytes) || 0), 0) > 32 * 1024 * 1024) throw new Error('对话参考图合计超过 32 MB。');
         importing = true; referenceBusy(); if (promptEditor) $('prompt').contentEditable = 'false';
         try { await request('reference-draft', { references: incoming }); }
         finally { importing = false; if (promptEditor) $('prompt').contentEditable = 'true'; referenceBusy(); }
@@ -316,13 +318,14 @@
   $('draft-clear').onclick = async () => {
     if (opening || composing || busy || importing || switching || initializing) return;
     const before = snapshotDraft();
-    if (!before.prompt) return;
+    if (!before.prompt && !before.references.length) return;
     importing = true; referenceBusy(); mentions.close();
     try {
+      references = []; referencesOpen = false;
       $('prompt').value = '';
       $('prompt').setSelectionRange(0, 0);
       $('prompt').dispatchEvent(new Event('input', { bubbles: true }));
-      renderReferences(false); rememberRemoval(before);
+      renderReferences(); rememberRemoval(before);
       window.recastFlushDraft?.();
       await updateLayout();
       await waitForInitialDraft('草稿尚未恢复，暂未覆盖已保存的数量和生成偏好。');
@@ -360,7 +363,6 @@
       snapshot.source = 'canvas'; snapshot.mentionId = 1;
       const existing = references.find(reference => reference.source === 'canvas');
       const next = [snapshot, ...references.filter(reference => reference.source !== 'canvas')];
-      if (next.reduce((bytes, reference) => bytes + reference.bytes, 0) > 32 * 1024 * 1024) throw new Error('参考图合计超过 32 MB，请减少数量或裁剪图片。');
       replaceReferences(next);
       referencesOpen = true; renderReferences(); await expand(opening);
       status(existing ? '已更新参考图 1 · 当前 PS 画面' : '当前画面已添加为参考图 1 · 其它参考图及提示词引用已顺延');
@@ -376,7 +378,6 @@
       const added = [];
       for (const file of files) added.push(await prepareReference(file));
       const next = references.concat(added);
-      if (next.reduce((bytes, ref) => bytes + ref.bytes, 0) > 32 * 1024 * 1024) throw new Error('参考图合计超过 32 MB，请减少数量或裁剪图片。');
       replaceReferences(next); renderReferences(); status(`已添加 ${references.length} 张参考图 · 提示词输入 @ 可选择引用`);
       referencesOpen = true; await expand(opening);
     } catch (error) { status(error.message); }
@@ -393,7 +394,7 @@
   function showReferenceDrop() {
     const blocked = busy || importing, overlay = $('reference-drop');
     overlay.hidden = false; overlay.classList.toggle('blocked', blocked);
-    overlay.textContent = busy ? '正在生成 · 完成或停止后可拖入参考图' : importing ? '正在读取参考图 · 请稍候' : '松开添加参考图 · PNG / JPEG / WebP · 合计最多 32 MB';
+    overlay.textContent = busy ? '正在生成 · 完成或停止后可拖入参考图' : importing ? '正在读取参考图 · 请稍候' : '松开添加参考图 · PNG / JPEG / WebP';
     return !blocked;
   }
   function clearReferenceDrop() { referenceDragDepth = 0; $('reference-drop').hidden = true; }
@@ -824,10 +825,10 @@
   $('place').onclick = async () => {
     const button=$('place');
     if(button.disabled || !hostPendingCount)return;
-    button.disabled=true;
+    requestingPlacement=true;button.disabled=true;
     try { await request('place'); }
     catch(error){ status(error.message); }
-    finally { button.disabled=false; }
+    finally { requestingPlacement=false;button.disabled=placementLocked; }
   };
   $('outputs').onclick = () => request('outputs').catch(error => status(error.message));
   $('hide').onclick = () => {

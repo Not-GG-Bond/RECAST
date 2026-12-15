@@ -211,8 +211,8 @@ public sealed partial class CodexChatWindow {
         text=CreationProject.NormalizeSuggestion(text);
         var intent=CreationProject.Intent(text);if(Json.Bool(data,"explicitGenerate")){intent.generate=true;intent.count=CreationProject.Intent("生成"+System.Text.RegularExpressions.Regex.Match(text,@"([1-4一二两三四]\s*张)").Value).count;}project.ValidateSuggestion(text);
         if(data.ContainsKey("model") || data.ContainsKey("effort"))session.SetOptions(Json.Str(data,"model"),Json.Str(data,"effort"));
-        var incoming=Json.Array(data,"images").OfType<Dictionary<string,object>>().ToArray();long bytes=0;
-        foreach(var image in incoming){bytes+=ApiClient.ValidateReferenceImage(Json.Str(image,"dataUrl"));if(bytes>32L*1024*1024)throw new Exception("参考图合计超过32MB。");}
+        var incoming=Json.Array(data,"images").OfType<Dictionary<string,object>>().ToArray();
+        foreach(var image in incoming)ApiClient.ValidateReferenceImage(Json.Str(image,"dataUrl"));
         if(data.ContainsKey("images"))scene.references=incoming.Select((r,i)=>(object)new Dictionary<string,object>{{"name",Json.Str(r,"name","参考图")},{"dataUrl",Json.Str(r,"dataUrl")},{"source","upload"},{"role","auto"},{"mentionId",r.ContainsKey("mentionId")?r["mentionId"]:(object)(i+1)}}).ToArray();
         var accepted=project.AcceptSuggestion(text);
         var op=StartCreationOperation(text,TimeSpan.FromMinutes(35));project=op.project;scene=project.Scene;

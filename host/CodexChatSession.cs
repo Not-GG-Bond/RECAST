@@ -64,7 +64,7 @@ public sealed partial class CodexChatSession : IDisposable {
             try {
                 if(Path.GetFileName(name)!=name)continue;
                 string file=Path.Combine(folder,"chat-attachments",name);
-                if(File.Exists(file) && new FileInfo(file).Length<=12*1024*1024) {
+                if(File.Exists(file) && new FileInfo(file).Length<=30*1024*1024) {
                     string mime=name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?"image/png":name.EndsWith(".jpg",StringComparison.OrdinalIgnoreCase)?"image/jpeg":name.EndsWith(".webp",StringComparison.OrdinalIgnoreCase)?"image/webp":null;
                     if(mime!=null) {
                         object preview;
@@ -175,11 +175,9 @@ public sealed partial class CodexChatSession : IDisposable {
         string requestedSkill=skillPath??selectedSkill;
         if(requestedSkill.Length>0 && requestedSkill!=selectedSkill)throw new Exception("技能选择已变化，请重新选择后发送。");
         var inputs=new List<object>();var names=new List<string>();var bytes=new List<byte[]>();var canvasImages=new List<bool>();
-        long total=0;
         foreach(var raw in images) {
             var image=raw as Dictionary<string,object>;if(image==null)throw new Exception("附图数据无效。");
-            string data=Json.Str(image,"dataUrl");byte[] body=ApiClient.ReferenceBytes(data);total+=body.Length;if(total>32*1024*1024)throw new Exception("附图合计不能超过 32 MB。");
-            if(body.Length>12*1024*1024)throw new Exception("处理后每张附图不能超过 12 MB。");
+            string data=Json.Str(image,"dataUrl");byte[] body=ApiClient.ReferenceBytes(data);
             bytes.Add(body);names.Add(Path.GetFileName(Json.Str(image,"name","图片")));canvasImages.Add(Json.Str(image,"source")=="canvas");
         }
         if(images.Length>0) {
@@ -216,13 +214,12 @@ public sealed partial class CodexChatSession : IDisposable {
             var uploaded=imageFiles.Select((file,i)=>new ChatReference{number=i+1,file=file,name=names[i],source=canvasImages[i]?"canvas":"upload"}).ToArray();
             var context=ApplyReferencePins(uploaded.Length>0?MergeReferences(ApplyReferenceUnpins(referenceContext,text),uploaded):referenceContext,text,true);
             foreach(var reference in context.Where(r=>r.pinned)){
-                string path=ReferencePath(reference.file);if(!File.Exists(path) || new FileInfo(path).Length>12L*1024*1024)throw new Exception("固定图"+reference.number+"原图缺失或过大，请重新添加。");
+                string path=ReferencePath(reference.file);if(!File.Exists(path) || new FileInfo(path).Length>30L*1024*1024)throw new Exception("固定图"+reference.number+"原图缺失或过大，请重新添加。");
             }
             bool attach=uploaded.Length>0 || referenceMappingMismatch;
-            var sent=attach?context:new ChatReference[0];long actualBytes=0;
+            var sent=attach?context:new ChatReference[0];
             foreach(var reference in sent){
-                string path=ReferencePath(reference.file);if(!File.Exists(path) || new FileInfo(path).Length>12L*1024*1024)throw new Exception("图"+reference.number+"原图缺失或过大，请重新添加。");
-                actualBytes+=new FileInfo(path).Length;if(actualBytes>32L*1024*1024)throw new Exception("包含固定参考图后，附图合计不能超过 32 MB。");
+                string path=ReferencePath(reference.file);if(!File.Exists(path) || new FileInfo(path).Length>30L*1024*1024)throw new Exception("图"+reference.number+"原图缺失或过大，请重新添加。");
                 inputs.Add(new{type="text",text="图"+reference.number+(reference.source=="canvas" && !reference.pinned?"（当前 PS 画面快照）":"（参考图）")});
                 inputs.Add(new{type="localImage",path=path});
             }

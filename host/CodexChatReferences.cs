@@ -33,7 +33,7 @@ public sealed partial class CodexChatSession {
     string ReferencePath(string name){ValidateReferenceFile(name);return Path.Combine(folder,"chat-attachments",name);}
     string ReferenceDigest(string name){
         string digest;if(referenceDigests.TryGetValue(name,out digest))return digest;
-        string path=ReferencePath(name);if(!File.Exists(path) || new FileInfo(path).Length>12L*1024*1024)return "";
+        string path=ReferencePath(name);if(!File.Exists(path) || new FileInfo(path).Length>30L*1024*1024)return "";
         using(var sha=SHA256.Create())using(var stream=File.OpenRead(path))digest=Convert.ToBase64String(sha.ComputeHash(stream));
         referenceDigests[name]=digest;return digest;
     }
@@ -102,7 +102,7 @@ public sealed partial class CodexChatSession {
     }
     public string PreviewFixedReference(string file,out string name){
         var reference=referenceContext.FirstOrDefault(r=>r.pinned && r.file==file);if(reference==null)throw new Exception("固定参考图已变化。");
-        string path=ReferencePath(file);if(!File.Exists(path) || new FileInfo(path).Length>12L*1024*1024)throw new Exception("固定参考图原图缺失或过大，请重新添加。");
+        string path=ReferencePath(file);if(!File.Exists(path) || new FileInfo(path).Length>30L*1024*1024)throw new Exception("固定参考图原图缺失或过大，请重新添加。");
         name=reference.name;return ApiClient.ReferenceUrl(File.ReadAllBytes(path));
     }
     string ReferenceInstructions(ChatReference[] context,bool hasImages){
