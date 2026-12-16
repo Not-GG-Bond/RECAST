@@ -8,7 +8,14 @@ class PlacementQueueSchedulingTests {
         Check(q.Requested,"Unsafe ticks retain manual retry");
         Check(q.Consume(new[]{"a","b","c"}) && !q.Consume(new[]{"a","b"}),"Repeated clicks give one retry even when another result arrives");
         q.Request(new[]{"a"});
-        Check(!q.Consume(new[]{"other"}) && !q.Requested,"Unrelated future work cannot inherit a retry");
+        Check(!q.Consume(new[]{"other"}) && q.Includes("a"),"Checking unrelated work must not erase a pending request");
+        q.Request(new[]{"b","c"});q.Request(new[]{"b"});
+        Check(q.Includes("a") && q.Includes("b") && q.Includes("c"),"Queued groups coexist");
+        q.Failed("a",now);q.Complete("b");q.Prune(new[]{"a","c"});
+        Check(!q.Includes("a") && !q.Includes("b") && q.Includes("c"),"Failures and completion only consume their target");
+        q.Prune(new string[0]);
+        Check(!q.Requested && !q.Failed("bad",now) && !q.Failed("bad",now.AddSeconds(2)) && q.Failed("bad",now.AddSeconds(6)),"Three item failures pause just that result");
+        Check(!q.Failed("bad",now.AddSeconds(7)),"A deliberate restart starts a fresh retry budget");
         Check(q.Next(new[]{"broken","good"},now)=="broken","Initial result ordering is preserved");
         q.Failed("broken",now);
         Check(q.Next(new[]{"broken","good"},now)=="good","A failed result cannot starve a later ready result");

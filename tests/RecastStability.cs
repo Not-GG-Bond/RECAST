@@ -39,7 +39,7 @@ internal static class StabilityChecks {
         string history=Path.Combine(root,"results.json");
         var store=new ProfileFile<List<FillResult>>(history,ProfileData.History,FillBar.AtomicWrite,events.Add,x=>x.Count==0);
         File.WriteAllText(history,"[]");store.Load(new List<FillResult>(),ProfileData.RecoverHistory);Check(!store.Blocked,"legacy empty history");
-        var row=new FillResult{Id="one",File="one.png",Pending=true,Meta=new Map{{"docId",1}},Prompt=marker};
+        var row=new FillResult{Id="one",File="one.png",Pending=true,Meta=new Map{{"docId",1},{"docName","original"}},Prompt=marker};
         var rows=new List<FillResult>{row};store.Save(rows);
         Reject(()=>store.Save(new List<FillResult>()),"empty overwrite");Check(ProfileData.History(File.ReadAllText(history)).Single().Pending,"normal pending preserved");
         foreach(string broken in new[]{"[]","null","[null]","[{}]","["}){

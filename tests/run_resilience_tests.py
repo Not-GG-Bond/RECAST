@@ -7,6 +7,8 @@ from pathlib import Path
 import shutil
 import subprocess
 import uuid
+import tempfile
+import time
 
 root = Path(__file__).resolve().parents[1]
 out = root / 'test-results' / ('resilience-' + uuid.uuid4().hex[:8])
@@ -28,7 +30,13 @@ fake = out / 'FakeCodexServer.exe'
 subprocess.run([csc, '/nologo', '/platform:x64', '/out:' + str(fake)]
                + ['/r:' + ref for ref in refs] + ['/r:' + str(exe)]
                + [str(root / 'tests/FakeCodexServer.cs')], check=True)
-result = subprocess.run([str(exe), str(out / 'profiles'), str(fake)], capture_output=True, timeout=45)
+shutil.copytree(root / 'web', out / 'web')
+with tempfile.TemporaryDirectory(prefix='recast-resilience-') as profiles:
+    result = subprocess.run([str(exe), profiles, str(fake)], capture_output=True, timeout=60)
+    # WebView2 may release the profile lock shortly after the parent exits.
+    for _ in range(60):
+        if not any(Path(profiles).rglob('lockfile')): break
+        time.sleep(.1)
 log = result.stdout + result.stderr
 (out / 'tests.log').write_bytes(log)
 print(log.decode('utf-8', errors='replace').replace('\r\n', '\n'), end='')

@@ -72,7 +72,7 @@
         }
         list.append(row);
       }
-      const desc=`${group.document} · ${String(group.created||'').slice(11,19)} · ${group.running?'回填中':group.queued?'已排队':'待回填 '+group.count}`;
+      const desc=`${group.document} · ${String(group.created||'').slice(11,19)} · ${group.running?'回填中':group.queued?'已排队':group.paused?'已暂停 '+group.paused+' 张，可重试':'待回填 '+group.count}`;
       if(row.firstChild.textContent!==desc)row.firstChild.textContent=desc;
       row.title=desc+' · '+group.id.slice(-6);row.children[1].disabled=group.queued||group.running;row.children[2].disabled=group.running;
     }
@@ -95,7 +95,7 @@
             $('workflow').value=item.workflow;
             $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
           }
-          field.value=attached.length?item.prompt:String(item.prompt||'').replace(/(?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图)[0-9]+/gu,'（参考图已移除）');
+          field.value=attached.length?item.prompt:String(item.prompt||'').replace(referenceTokens(),'（参考图已移除）');
           renderReferences();field.dispatchEvent(new Event('input',{bubbles:true}));
           status('已取回草稿，请核对参考图、模型及技能。未重新提交');
         }catch(err){status('参考图未能恢复，已保留原任务');}finally{restore.disabled=false;}
@@ -265,10 +265,10 @@
     draftUndo = null;
     const mapping = {}, normalized = next.map((reference, index) => ({ ...reference, mentionId: index + 1 }));
     const same = (a, b) => a === b || (a.source === 'canvas' && b.source === 'canvas');
-    const liveIds = new Set(Array.from($('prompt').value.matchAll(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu), match => Number(match[2])));
+    const liveIds = new Set(Array.from($('prompt').value.matchAll(referenceTokens('', true)), match => Number(match[2])));
     // Old and removed references are remapped in one pass, including undo/redo.
     // Unknown stale labels cannot be rebound when a new image takes their number.
-    const ids = promptEditor ? promptEditor.referenceIds() : Array.from($('prompt').value.matchAll(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu), match => Number(match[2]));
+    const ids = promptEditor ? promptEditor.referenceIds() : Array.from($('prompt').value.matchAll(referenceTokens('', true)), match => Number(match[2]));
     for (const id of ids) if (id > 0 && id <= next.length) {
       // A currently typed "图1" may intentionally describe the first image
       // the user is about to attach. Undo-only stale labels still stay detached.
@@ -281,7 +281,7 @@
     }
     if (promptEditor) promptEditor.remapReferenceIds(mapping, () => { references = normalized; });
     else {
-      const value = $('prompt').value.replace(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu, (match, prefix, id) => !Object.prototype.hasOwnProperty.call(mapping, Number(id)) ? match : mapping[id] === null ? '（参考图已移除）' : prefix + mapping[id]);
+      const value = $('prompt').value.replace(referenceTokens('', true), (match, prefix, id) => !Object.prototype.hasOwnProperty.call(mapping, Number(id)) ? match : mapping[Number(id)] === null ? '（参考图已移除）' : prefix + mapping[Number(id)]);
       references = normalized; $('prompt').value = value; $('prompt').dispatchEvent(new Event('input', { bubbles: true }));
     }
   }
@@ -801,7 +801,7 @@
     if (!crop && workflow !== 'stainless' && (isDesignFlow() ? !settings.designflowModel : isFlowith() ? !settings.flowithModel : (!settings.baseUrl || !settings.imageModel))) { if(window.recastSafety)window.recastSafety.warn('platform');else openSettings(); if (chatRequestId) await reject('请先在任务栏设置 API 地址和图片模型。'); return; }
     const mode = crop?'expand':workflow ? 'material' : (window.aiFillLayout && window.aiFillLayout.active())?($('mode').value==='fill'?'fill':'auto'):$('mode').value || 'auto';
     const prompt = $('prompt').value.trim();
-    const invalidReference=()=>Array.from($('prompt').value.matchAll(/（参考图已移除）|(?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图)([0-9]+)/gu))
+    const invalidReference=()=>Array.from($('prompt').value.matchAll(referenceTokens('（参考图已移除）')))
       .find(token=>!token[1] || !references.some(reference=>Number(reference.mentionId)===Number(token[1])));
     if(invalidReference()){
       await reject('提示词中有失效的参考图，请重新选择。');

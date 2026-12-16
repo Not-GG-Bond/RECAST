@@ -21,11 +21,11 @@ sealed class HostResilienceTests : Form {
     void Check(bool condition,string label){if(!condition)throw new Exception(label);passed++;Console.WriteLine("PASS: "+label);}
     async Task Case(string name,Func<Task> action){try{await action();}catch(Exception error){failed++;Console.WriteLine("FAIL: "+name+": "+error);}}
     object Invoke(FillBar bar,string name,params object[] args){try{return typeof(FillBar).GetMethod(name,Flags).Invoke(bar,args);}catch(TargetInvocationException error){throw error.InnerException??error;}}
-    string Profile(string name){string folder=Path.Combine(root,name);Directory.CreateDirectory(folder);Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);return folder;}
+    string Profile(string name){string folder=Path.Combine(root,name);Directory.CreateDirectory(folder);Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);return folder;}
     FillBar Bar(){return new FillBar(new EventWaitHandle(false,EventResetMode.AutoReset));}
     async Task Run(){
-        Environment.SetEnvironmentVariable("PSAIFILL_STARTUP_MODE","webview");
-        Environment.SetEnvironmentVariable("PSAIFILL_PROPERTIES_PORT","0");
+        Environment.SetEnvironmentVariable("RECAST_STARTUP_MODE","webview");
+        Environment.SetEnvironmentVariable("RECAST_PROPERTIES_PORT","0");
         await Case("expanded composer lifecycle",()=>{
             Profile("expanded-composer");
             using(var bar=Bar()){
@@ -63,40 +63,43 @@ sealed class HostResilienceTests : Form {
         });
         await Case("cancel composition",async()=>{
             Profile("cancel-composition");using(var bar=Bar())using(var stop=new CancellationTokenSource()){
-                typeof(FillBar).GetField("job",Flags).SetValue(bar,stop);
+
                 var method=typeof(FillBar).GetMethod("ProcessImages",Flags);
                 var args=new List<object>{"compose",new[]{"fixture"},"fixture",new GenerationPlan(),null,false,false};
-                if(method.GetParameters().Length==8)args.Add(stop.Token);
+                args.Add(stop.Token);args.Add(false);
                 var operation=(Task<ProcessedImages>)method.Invoke(bar,args.ToArray());
                 stop.Cancel();await Task.WhenAny(operation,Task.Delay(600));
                 bool cancelled=operation.IsCanceled;
                 var tasks=(Dictionary<string,TaskCompletionSource<ProcessedImages>>)typeof(FillBar).GetField("normalizers",Flags).GetValue(bar);
                 foreach(var item in tasks.Values.ToArray())item.TrySetCanceled();try{await operation;}catch(OperationCanceledException){}
-                typeof(FillBar).GetField("job",Flags).SetValue(bar,null);
+
                 Check(cancelled,"stop releases a missing image-composition reply immediately");Check(tasks.Count==0,"cancelled composition leaves no stale normalization operation");
             }
         });
         await Case("close composition",async()=>{
             Profile("close-composition");using(var bar=Bar()){
                 var method=typeof(FillBar).GetMethod("ProcessImages",Flags);var args=new List<object>{"prepare",new[]{"fixture"},"fixture",new GenerationPlan(),null,false,false};
-                if(method.GetParameters().Length==8)args.Add(CancellationToken.None);
+                args.Add(CancellationToken.None);args.Add(false);
                 var operation=(Task<ProcessedImages>)method.Invoke(bar,args.ToArray());
                 Invoke(bar,"ReleaseResources");await Task.WhenAny(operation,Task.Delay(600));bool released=operation.IsCompleted;
                 var tasks=(Dictionary<string,TaskCompletionSource<ProcessedImages>>)typeof(FillBar).GetField("normalizers",Flags).GetValue(bar);
                 foreach(var item in tasks.Values.ToArray())item.TrySetCanceled();try{await operation;}catch(OperationCanceledException){}
-                Check(released,"closing the host releases image waits without a sixty-second delay");
+                Check(released && operation.IsCanceled && tasks.Count==0,"closing the host releases image waits without a sixty-second delay");
             }
         });
         await Case("composition completion",async()=>{
             Profile("composition-completion");using(var bar=Bar())using(var stop=new CancellationTokenSource()){
                 var method=typeof(FillBar).GetMethod("ProcessImages",Flags);
                 var tasks=(Dictionary<string,TaskCompletionSource<ProcessedImages>>)typeof(FillBar).GetField("normalizers",Flags).GetValue(bar);
-                stop.Cancel();var args=new object[]{"compose",new[]{"fixture"},"fixture",new GenerationPlan(),null,false,false,stop.Token};
+                stop.Cancel();var args=new object[]{"compose",new[]{"fixture"},"fixture",new GenerationPlan(),null,false,false,stop.Token,false};
                 try{await (Task<ProcessedImages>)method.Invoke(bar,args);}catch(OperationCanceledException){}
                 Check(tasks.Count==0,"an already cancelled operation never queues image work");
-                args[7]=CancellationToken.None;var operation=(Task<ProcessedImages>)method.Invoke(bar,args);
-                var reply=new ProcessedImages{Images=new[]{"saved-image"}};tasks.Values.Single().SetResult(reply);
-                Check(ReferenceEquals(await operation,reply) && tasks.Count==0,"a later image operation still completes normally after cancellation");
+                using(var image=new Bitmap(16,16))using(var stream=new MemoryStream()){
+                    image.Save(stream,System.Drawing.Imaging.ImageFormat.Png);
+                    args=new object[]{"compose",new[]{ApiClient.DataUrl(stream.ToArray())},null,new GenerationPlan{width=16,height=16,paddedWidth=16,paddedHeight=16},null,false,true,CancellationToken.None,false};
+                    var reply=await (Task<ProcessedImages>)method.Invoke(bar,args);
+                    Check(reply.Images.Length==1 && reply.Images[0].StartsWith("data:image/png") && tasks.Count==0,"a later image operation still completes normally after cancellation");
+                }
             }
         });
         await Case("connection recovery",async()=>{

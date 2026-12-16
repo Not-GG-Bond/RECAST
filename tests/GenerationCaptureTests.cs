@@ -6,7 +6,10 @@ using System.Drawing;
 using PSAICanvas;
 class GenerationCaptureTests {
     static int passed;
-    static object Run(string script){try{return typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{script});}catch(TargetInvocationException e){throw e.InnerException??e;}}
+    static int testDocument;
+    static object Run(string script){
+        if(testDocument>0)script="if(app.documents.length!==1||app.activeDocument.id!=="+testDocument+")throw Error('test document changed');"+script;
+        try{return typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{script});}catch(TargetInvocationException e){throw e.InnerException??e;}}
     static void Check(bool ok,string text){if(!ok)throw new Exception(text);passed++;Console.WriteLine("PASS: "+text);}
     static void Select(){Run("app.activeDocument.selection.select([[48,32],[150,35],[140,100],[50,100]]);return true;");}
     static string Selection(){return Json.Encode(Run("var d=app.activeDocument;try{var s=d.selection.bounds;return [s[0].as('px'),s[1].as('px'),s[2].as('px'),s[3].as('px')];}catch(e){return null;}"));}
@@ -14,7 +17,8 @@ class GenerationCaptureTests {
     static string State(){return Json.Encode(Run("var d=app.activeDocument;return {id:d.id,count:app.documents.length,layers:d.layers.length,active:d.activeLayer.id,history:d.historyStates.length,channels:d.channels.length,saved:d.saved,width:d.width.as('px'),height:d.height.as('px')};"));}
     [STAThread]static void Main(string[] args){Dictionary<string,object> session=null;string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);
         try{
-            session=(Dictionary<string,object>)Run("var previous=app.documents.length?app.activeDocument.id:0,d=app.documents.add(UnitValue(256,'px'),UnitValue(160,'px'),72,'AI Fill GENERATION CAPTURE TEST',NewDocumentMode.RGB,DocumentFill.WHITE);return {previous:previous,test:d.id};");
+            session=(Dictionary<string,object>)Run("if(app.documents.length)throw Error('Please close all Photoshop documents before running this test');var previous=0,d=app.documents.add(UnitValue(256,'px'),UnitValue(160,'px'),72,'RECAST-META-IMAGEPATH-BACKGROUND',NewDocumentMode.RGB,DocumentFill.WHITE);return {previous:previous,test:d.id};");
+            testDocument=Convert.ToInt32(session["test"]);
             Select();string selection=Selection();FillCapture.Capture(folder);
             Check(Selection()==selection,"ordinary snapshot preserves original selection");
             FillCapture.CaptureReference(folder);Check(Selection()==selection,"current-image reference capture preserves original selection");
@@ -68,7 +72,8 @@ class GenerationCaptureTests {
             Check(Directory.GetFiles(folder).Length==0,"all image and mask temporary files cleaned up");
         }catch(Exception e){Console.WriteLine("FAIL: "+e);Environment.ExitCode=1;}
         finally{
-            if(session!=null)try{Run("var s="+Json.Encode(session)+";for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].id===s.test)app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===s.previous){app.activeDocument=app.documents[i];break;}return true;");Check(Convert.ToBoolean(Run("return !app.documents.length || app.activeDocument.id==="+session["previous"]+";")),"isolated test closed and original user document restored");}catch(Exception e){Console.WriteLine("FAIL cleanup: "+e);Environment.ExitCode=1;}
+            testDocument=0;
+            if(session!=null)try{Run("var s="+Json.Encode(session)+";for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].id===s.test && app.documents[i].name==='RECAST-META-IMAGEPATH-BACKGROUND')app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===s.previous){app.activeDocument=app.documents[i];break;}return true;");Check(Convert.ToBoolean(Run("return !app.documents.length || app.activeDocument.id==="+session["previous"]+";")),"isolated test closed and original user document restored");}catch(Exception e){Console.WriteLine("FAIL cleanup: "+e);Environment.ExitCode=1;}
         }
         Console.WriteLine(passed+" checks passed");
     }

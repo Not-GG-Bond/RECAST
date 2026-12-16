@@ -23,8 +23,10 @@ class ApiResponseJournalTests {
   bool damaged;
   var mixed=ProfileData.ReadHistory("[null,{\"Id\":\"ok\",\"File\":\"ok.png\",\"Pending\":true,\"Meta\":{\"docId\":71}},{}]",out damaged);
   Check(damaged && mixed.Count==1 && mixed[0].Id=="ok" && !mixed[0].Pending,"keep valid rows and prevent replay after mixed corrupt history");
-  ReferenceInput.ValidateMentions("主图1 配图2 图层3",new ReferenceInput[0]);
-  foreach(var mention in new[]{"参考图1","图2","＠图3","@参考图4"}){
+  var partlyDamaged=ProfileData.ReadHistory("[{\"Id\":\"half\",\"File\":\"half.png\",\"Pending\":true,\"Meta\":{\"docId\":71,\"docName\":\"one\",\"docWidth\":512}},{\"Id\":\"valid\",\"File\":\"ok.png\",\"Pending\":true,\"Meta\":{\"docId\":71,\"docName\":\"one\"}}]",out damaged);
+  Check(damaged && partlyDamaged.Count==2 && PendingPlacement.Detached(partlyDamaged[0]) && partlyDamaged[1].Pending,"only the incomplete target is isolated in primary history");
+  ReferenceInput.ValidateMentions("主图1 配图2 图层3 底图4 效果图5",new ReferenceInput[0]);
+  foreach(var mention in new[]{"参考图1","图2","＠图3","@参考图4","请按参考图2修改","使用图2的构图","请把图9换成图2"}){
     bool blocked=false;try{ReferenceInput.ValidateMentions(mention,new ReferenceInput[0]);}catch(Exception){blocked=true;}
     Check(blocked,"reject missing standalone or explicit reference: "+mention);
   }

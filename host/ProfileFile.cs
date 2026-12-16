@@ -106,22 +106,35 @@ internal static class ProfileData {
     internal static List<FillResult> ReadHistory(string text,out bool damaged){
         var serializer=Json.Serializer();var rows=serializer.Deserialize<object[]>(text);
         if(rows==null)throw new InvalidDataException();
-        var ids=new HashSet<string>();var items=new List<FillResult>();damaged=false;
+        var ids=new Dictionary<string,FillResult>();var items=new List<FillResult>();damaged=false;
         foreach(var row in rows){
             try{
                 var item=serializer.ConvertToType<FillResult>(row);
                 if(item==null || item.Meta==null || string.IsNullOrWhiteSpace(item.Id))throw new InvalidDataException();
                 ResultStorage.PathFor("outputs",item);
                 int n;
-                if(item.Pending && (!int.TryParse(Json.Str(item.Meta,"docId"),out n) || n<1))throw new InvalidDataException();
-                foreach(var key in new[]{"docWidth","docHeight","variant","variantCount","layerId"})
-                    if(item.Meta.ContainsKey(key) && !int.TryParse(Json.Str(item.Meta,key),out n))throw new InvalidDataException();
-                if(!ids.Add(item.Id))throw new InvalidDataException();
+                FillResult duplicate;
+                if(ids.TryGetValue(item.Id,out duplicate)){
+                    if(duplicate.Pending || PendingPlacement.Paused(duplicate))PendingPlacement.Stop(duplicate,"needs-review");
+                    throw new InvalidDataException();
+                }
+                if((item.Pending || PendingPlacement.Paused(item)) && !PendingPlacement.ValidTarget(item)){
+                    PendingPlacement.Stop(item,"needs-review");damaged=true;
+                }
+                foreach(var key in new[]{"docWidth","docHeight","variant","variantCount","layerId"}){
+                    if(!item.Meta.ContainsKey(key))continue;
+                    if(!int.TryParse(Json.Str(item.Meta,key),out n))throw new InvalidDataException();
+                    item.Meta[key]=n;
+                }
+                if(item.Pending)item.Meta["docId"]=Convert.ToInt32(item.Meta["docId"]);
+                Json.Bool(item.Meta,"placementStarted");Json.Bool(item.Meta,"creationFilled");
+                ids.Add(item.Id,item);
                 items.Add(item);
             }catch(OutOfMemoryException){throw;}catch(Exception){damaged=true;}
         }
         if(damaged && items.Count==0)throw new InvalidDataException();
-        if(damaged)RecoverHistory(items);
+        // Only restoring a stale checkpoint suspends the entire queue. A bad
+        // row in the live primary must not suppress unrelated pending results.
         return items;
     }
     internal static void RecoverHistory(List<FillResult> items){

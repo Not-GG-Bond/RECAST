@@ -22,12 +22,19 @@
   const output=await load(result.image),out=canvas(),ctx=out.getContext('2d');const bleed=result.correction.bleed;
   if(bleed)ctx.drawImage(output,bleed.nativeX,bleed.nativeY,W,H,0,0,W,H);else ctx.drawImage(output,0,0);
   const p=pixels(out),rawPixels=pixels(raw),zones={subject:{n:0,error:0},background:{n:0,error:0}};
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=4*(y*W+x);if(!p[i+3])continue;const s=isSubject(x,y),z=s?zones.subject:zones.background;for(let k=0;k<3;k++)z.error+=Math.abs(p[i+k]-(s?subject[k]:scene(x,y,k)));z.n+=3;}
+  // At feathered edges the WebView canvas quantizes premultiplied channels.
+  // Compare the visible contribution, keeping the same tolerance for opaque RGB.
+  let maxVisible=0;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=4*(y*W+x);if(!p[i+3])continue;const s=isSubject(x,y),z=s?zones.subject:zones.background;for(let k=0;k<3;k++){
+    const delta=Math.abs(p[i+k]-(s?subject[k]:scene(x,y,k)))*p[i+3]/255;
+    z.error+=delta;if(!s)maxVisible=Math.max(maxVisible,delta);
+  }z.n+=3;}
   check(result.correction.colorApplied===drift.some(Boolean),mode+': only nonzero proven drift enables correction');
-  check(zones.background.error/zones.background.n<.1,mode+': background RGB target retained');
+  const mean=zones.background.error/zones.background.n;
+  check(maxVisible<=1 && mean<.1,mode+': background RGB target retained, mean='+mean+' maxVisible='+maxVisible);
   if(mode!=='smart-expand')check(zones.subject.error/zones.subject.n<.1,mode+': new subject corrected without matching its old colour');
   if(mode==='partial'){const alpha=pixels(currentMask);check(p.every((v,i)=>i%4!==3||v===255-alpha[i]),'partial: exact authored mask and protected hole unchanged');}
-  if(!drift.some(Boolean))check(p.every((v,i)=>i%4===3||!p[i-i%4+3]||v===rawPixels[i]),mode+': no drift keeps every visible generated RGB value');
+  if(!drift.some(Boolean))check(p.every((v,i)=>i%4===3||!p[i-i%4+3]||(p[i-i%4+3]===255?v===rawPixels[i]:Math.abs(v-rawPixels[i])*p[i-i%4+3]/255<=1)),mode+': no drift keeps every visible generated RGB value');
   check(result.width===W&&result.height===H,mode+': raw returned dimensions remain original');
   rows.push({mode,drift,correction:result.correction,zones});
   if(drift.some(Boolean)){images.push({name:mode+'-before',data:raw.toDataURL()},{name:mode+'-after',data:out.toDataURL()});}

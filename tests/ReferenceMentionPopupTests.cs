@@ -133,6 +133,20 @@ class ReferenceMentionPopupTests : Form {
         many["session"]=100001;many["active"]=24;popup.UpdateMenu(many,"dark");SendMessage(popup.Handle,0x0201,new IntPtr(1),new IntPtr(((32+5*38+16)<<16)|90));
         Check(pickedAfterWheel=="25","Keyboard highlight of a later reference scrolls it into the visible rows and selects the matching original ID");
         many["session"]=100002;((Dictionary<string,object>)many["anchor"])["x"]=Double.PositiveInfinity;popup.UpdateMenu(many,"dark");Check(!popup.Visible,"Invalid or offscreen caret coordinates cannot leave a detached popup visible");
+        await Eval(@"(()=>{
+          const field=document.createElement('textarea');document.body.append(field);
+          const refs=[1,2].map(mentionId=>({mentionId,name:'fixture',thumbnail:document.querySelector('.reference-card img').src}));
+          const editor=createReferencePrompt(field,()=>refs), input=editor.input;
+          input.value='请按参考图2修改，使用图1的构图，保留主图2';
+          input.setSelectionRange(input.value.length,input.value.length);input.setRangeText('！');input.dispatchEvent(new Event('input'));
+          editor.remapReferenceIds({1:2,2:1});
+          window.swapped=input.value;window.chips=input.querySelectorAll('.prompt-reference').length;
+          editor.remapReferenceIds({1:null,2:1});window.removed=input.value;
+          input.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,bubbles:true,cancelable:true}));
+          window.undone=input.value;input.remove();return true;
+        })()");
+        Check(await Eval("swapped==='请按参考图1修改，使用图2的构图，保留主图2！' && chips===2")=="true","Chinese inline labels keep the correct image identity after a reorder");
+        Check(await Eval("removed==='请按（参考图已移除）修改，使用图1的构图，保留主图2！' && undone===removed.slice(0,-1)")=="true","Undo cannot rebind deleted references or rewrite ordinary product text");
         // Exercise the real host preview method without constructing/attaching
         // a FillBar. No Photoshop process or COM object exists in this fixture.
         var bar=(FillBar)FormatterServices.GetUninitializedObject(typeof(FillBar));

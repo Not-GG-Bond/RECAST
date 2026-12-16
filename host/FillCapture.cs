@@ -303,7 +303,10 @@ finally{try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}finally{app.active
     public static int Place(string path, IDictionary<string,object> meta,bool background=false, Dictionary<string,object> displayProof=null) {
         // Use the smart object's full transform, including transparent pixels. Visible layer
         // bounds would incorrectly enlarge an irregular masked patch to the context rectangle.
-        string script=@"
+        // Declare once, before both script fragments. Never replace tokens inside
+        // a document title or path after serializing the caller's values.
+        string script="var META="+Json.Encode(meta)+",IMAGEPATH="+Json.Encode(path)+
+            ",BACKGROUND="+Json.Encode(background)+",preview="+Json.Encode(displayProof)+";"+@"
 var previous=app.documents.length?app.activeDocument:null,doc=null;
 for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===META.docId && app.documents[i].name===META.docName){doc=app.documents[i];break;}
 if(!doc)throw new Error('原文档已关闭或更名，结果仍保存在本机。');
@@ -359,8 +362,8 @@ if(previewLayer){
  try{previewLayer.remove();}
  catch(retireError){try{layer.remove();}catch(ignoreRollback){}throw retireError;}
 }
-return layer.id;".Replace("META",Json.Encode(meta)).Replace("IMAGEPATH",Json.Encode(path)).Replace("BACKGROUND",background?"true":"false");
-        return Convert.ToInt32(RunSnapshot("var preview="+Json.Encode(displayProof)+";\n"+script));
+return layer.id;";
+        return Convert.ToInt32(RunSnapshot(script));
     }
     public static Dictionary<string,object> SelectVariant(IDictionary<string,object> meta,Dictionary<string,object>[] variants,string resultId) {
         string script="var meta="+Json.Encode(meta)+",entries="+Json.Encode(variants)+",targetId="+Json.Encode(resultId)+";\n"+@"

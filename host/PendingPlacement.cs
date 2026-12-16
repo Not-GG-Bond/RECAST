@@ -7,7 +7,18 @@ namespace PSAICanvas {
 // Photoshop must never be represented by an empty snapshot by the caller.
 public static class PendingPlacement {
     public const string Closed="document-closed";
-    public static bool Detached(FillResult result){string state=Json.Str(result.Meta,"placementState");return state==Closed || state=="size-changed" || state=="user-stopped" || state=="needs-review";}
+    public const string RetryPaused="retry-paused";
+    public static bool Paused(FillResult r){return !r.Pending && Json.Str(r.Meta,"placementState")==RetryPaused;}
+    // Legacy captures may omit both dimensions. A partial pair is never safe.
+    public static bool ValidTarget(FillResult r){
+        int n;
+        if(!int.TryParse(Json.Str(r.Meta,"docId"),out n) || n<=0 || string.IsNullOrWhiteSpace(Json.Str(r.Meta,"docName")))return false;
+        if(r.Meta.ContainsKey("docWidth")!=r.Meta.ContainsKey("docHeight"))return false;
+        foreach(var key in new[]{"docWidth","docHeight","variant","variantCount"})
+            if(r.Meta.ContainsKey(key) && (!int.TryParse(Json.Str(r.Meta,key),out n) || n<=0))return false;
+        return true;
+    }
+    public static bool Detached(FillResult result){string state=Json.Str(result.Meta,"placementState");return state==RetryPaused || state==Closed || state=="size-changed" || state=="user-stopped" || state=="needs-review";}
     public static bool Loaded(FillResult result){return !result.Pending && !Detached(result) && (Json.Str(result.Meta,"creationId").Length==0 || Json.Bool(result.Meta,"creationFilled"));}
     public static bool ActiveTarget(FillResult result,Dictionary<string,object> document){
         return document!=null && Json.Bool(document,"active") && Convert.ToInt32(document["docId"])==Convert.ToInt32(result.Meta["docId"]) && Json.Str(result.Meta,"docName")==Json.Str(document,"docName");
@@ -15,7 +26,7 @@ public static class PendingPlacement {
     public static FillResult[] Eligible(IEnumerable<FillResult> pending,Dictionary<string,object>[] documents,string session,bool quiet){
         var focus=documents.FirstOrDefault(d=>Json.Bool(d,"active"));
         if(focus==null)return new FillResult[0];
-        return pending.Where(r=>r.Pending && documents.Any(d=>
+        return pending.Where(r=>r.Pending && ValidTarget(r) && documents.Any(d=>
             Convert.ToInt32(d["docId"])==Convert.ToInt32(r.Meta["docId"]) && Json.Str(d,"docName")==Json.Str(r.Meta,"docName") &&
             (Json.Bool(d,"active") || (quiet && session.Length>0 && Json.Str(r.Meta,"photoshopSession")==session && r.Meta.ContainsKey("docWidth") && r.Meta.ContainsKey("docHeight")))))
             .OrderByDescending(r=>ActiveTarget(r,focus)).ToArray();
@@ -31,6 +42,7 @@ public static class PendingPlacement {
         if(documents==null)throw new ArgumentNullException("documents");
         int changed=0;
         foreach(var result in results.Where(r=>r.Pending)) {
+            if(!ValidTarget(result)){Stop(result,"needs-review");changed++;continue;}
             string capturedSession=Json.Str(result.Meta,"photoshopSession");
             var document=documents.FirstOrDefault(d=>Convert.ToInt32(d["docId"])==Convert.ToInt32(result.Meta["docId"]));
             if(document==null || (capturedSession.Length>0 && capturedSession!=session)) {

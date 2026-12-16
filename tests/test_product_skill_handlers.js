@@ -26,7 +26,7 @@ const ordinary={value:'4',dataset:{countExplicit:'true'},dispatchEvent(){throw E
 const nodes={generate:{dataset:{}},count:ordinary,workflow:{value:'remove-product'},prompt:{value:'保留手指'},mode:{value:'expand'}};
 const sent=[],config={generationChannel:'flowith',flowithModel:'original-model',flowithFreeMode:true,baseUrl:'http://example.invalid',imageModel:'original-api'};
 const cx={window:{aiFillLayout:{active:()=>true,closeOptions(){},closeSkills(){}},aiFillProductSkills:null},$:id=>nodes[id],settings:config,opening:false,initializing:false,settingsLoaded:true,composing:false,submission:0,generating:false,syncJob(){},busy:false,switching:false,importing:false,moveRepairPreparing:false,moveRepairSession:'',references:[],mentions:{close(){}},referenceBusy(){},isDesignFlow:()=>false,isFlowith:()=>true,openSettings(){throw Error('unexpected settings');},status(){},request:async(command,data)=>{sent.push({command,data});}};
-vm.createContext(cx);vm.runInContext(fs.readFileSync('web/product-skills.js','utf8'),cx);
+vm.createContext(cx);vm.runInContext(fs.readFileSync('web/reference-prompt.js','utf8'),cx);vm.runInContext(fs.readFileSync('web/product-skills.js','utf8'),cx);
 vm.runInContext('const button={};const option={value:"3"};const sync=()=>{};'+layout.slice(layout.indexOf('    button.onclick = () => {'),layout.indexOf('    return button;'))+'globalThis.changeSkillCount=button.onclick;',cx);
 cx.changeSkillCount();check(ordinary.value==='4'&&ordinary.dataset.countExplicit==='true','actual quantity handler leaves ordinary count and explicit flag intact');
 const before=JSON.stringify(config);

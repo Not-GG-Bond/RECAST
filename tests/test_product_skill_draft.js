@@ -27,7 +27,7 @@ function realm(saved={}){
     waitForInitialDraft:()=>ready,references:[],settings:{generationChannel:'flowith',flowithModel:'original',flowithFreeMode:true},defaults:{},fields:[],key:'',
     mentions:{close(){}},referenceBusy(){},renderReferences(){},updateLayout:async()=>{},isDesignFlow:()=>false,isFlowith:()=>true,status(){},
     request:async(command,data)=>{sent.push({command,data});return {};}};
-  vm.createContext(ctx);vm.runInContext(read('web/product-skills.js'),ctx);
+  vm.createContext(ctx);vm.runInContext(read('web/reference-prompt.js'),ctx);vm.runInContext(read('web/product-skills.js'),ctx);
   vm.runInContext(app.slice(app.indexOf('  window.aiFillUpdateSnapshot ='),app.indexOf("  $('generate').onclick")),ctx);
   vm.runInContext(app.slice(app.indexOf('  function snapshotDraft()'),app.indexOf("  $('references-open').onclick")),ctx);
   vm.runInContext(app.slice(app.indexOf("  async function generate(chatRequestId = '')"),app.indexOf('  // A task-local shortcut:')),ctx);

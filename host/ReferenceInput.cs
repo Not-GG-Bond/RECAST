@@ -27,7 +27,7 @@ public sealed class ReferenceInput {
     public static void ValidateMentions(string instruction,ReferenceInput[] references) {
         if((instruction??"").Contains("（参考图已移除）"))throw new Exception("提示词含已移除的参考图，请删除该提示或输入 @ 重新选择图片。");
         var ids=references.Select((r,index)=>r.MentionId>0?r.MentionId:index+1).ToArray();
-        foreach(Match token in Regex.Matches(instruction??"",@"(?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图)([0-9]+)")) {
+        foreach(Match token in Regex.Matches(instruction??"",@"(?:[@＠](?:参考)?图|参考图|(?<![\p{L}\p{N}_])图|(?<=[用按以照看仿像与和或将把从到如同取据对让比给为选跟在是及换成参依、])图)([0-9]+)")) {
             int id;if(!int.TryParse(token.Groups[1].Value,out id) || !ids.Contains(id))throw new Exception(token.Value+" 已失效，请删除该引用或输入 @ 重新选择参考图。");
         }
     }

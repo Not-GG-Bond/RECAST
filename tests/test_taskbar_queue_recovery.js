@@ -24,7 +24,7 @@ const ctx={ $:get, document:{createElement:element,body:{classList:{contains:()=
   opening:false,busy:false,switching:false,initializing:false,native:true,referencesOpen:true,
   snapshotDraft:()=>({prompt:get('prompt').value,references:ctx.references}),referenceBusy:noop,
   mentions:{close:noop},rememberRemoval:noop,updateLayout:noop,waitForInitialDraft:noop};
-vm.runInNewContext(block('  function renderQueue()', '  let referenceDragDepth')+
+vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname,'../web/reference-prompt.js'),'utf8')+'\n'+block('  function renderQueue()', '  let referenceDragDepth')+
   block("  $('cancel').onclick = async", "  $('outputs').onclick")+
   block("  $('draft-clear').onclick",'\n  };')+'\n  };',ctx);
 (async()=>{

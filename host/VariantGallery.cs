@@ -18,13 +18,16 @@ public sealed class VariantGallery {
     public static string BatchKey(FillResult result){string batch=Json.Str(result.Meta,"batchId");return batch.Length>0?batch:result.Id;}
     public static int Number(FillResult result){return result.Meta.ContainsKey("variant")?Convert.ToInt32(result.Meta["variant"]):1;}
     public VariantGalleryView Build(IEnumerable<FillResult> results,string requested=null){
-        var groups=results.GroupBy(BatchKey).Reverse().Take(20).ToArray();
-        var group=groups.FirstOrDefault(g=>g.Key==requested)??groups.FirstOrDefault();
+        var all=results.GroupBy(BatchKey).Reverse().ToArray();
+        var group=string.IsNullOrEmpty(requested)?all.FirstOrDefault():all.FirstOrDefault(g=>g.Key==requested);
+        // Limit navigation only. Keep an explicitly selected older batch visible.
+        var groups=all.Take(20).ToList();
+        if(group!=null && !groups.Contains(group))groups[groups.Count-1]=group;
         var items=group==null?new FillResult[0]:group.OrderBy(Number).ToArray();
         var selected=items.FirstOrDefault(r=>r.Selected && PendingPlacement.Loaded(r))??items.FirstOrDefault(PendingPlacement.Loaded);
         return new VariantGalleryView {
             batchId=group==null?"":group.Key,
-            batches=groups.Select(g=>(object)new{id=g.Key,label=g.Last().Created.Replace('T',' ')+" · "+g.Count()+" 张 · "+Json.Str(g.Last().Meta,"docName")}).ToArray(),
+            batches=groups.Select(g=>(object)new{id=g.Key,label=(string.IsNullOrWhiteSpace(g.Last().Created)?"时间未知":g.Last().Created.Replace('T',' '))+" · "+g.Count()+" 张 · "+Json.Str(g.Last().Meta,"docName")}).ToArray(),
             items=items.Select(r=>(object)new{id=r.Id,number=Number(r),label=Json.Str(r.Meta,"variantLabel"),thumbnail=Thumbnail(r),pending=r.Pending,unavailable=PendingPlacement.Detached(r),selected=object.ReferenceEquals(r,selected)}).ToArray()
         };
     }

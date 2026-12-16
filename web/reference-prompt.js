@@ -1,4 +1,11 @@
-'use strict';
+ 'use strict';
+// Keep in sync with ReferenceInput.ValidateMentions. Explicit labels work
+// mid-sentence. For short 图N, distinguish verbs from compounds like 主图2.
+function referenceTokens(extra = '', capturePrefix = false) {
+  const prefix = /(?:[@＠](?:参考)?图|参考图|(?<![\p{L}\p{N}_])图|(?<=[用按以照看仿像与和或将把从到如同取据对让比给为选跟在是及换成参依、])图)/.source;
+  return new RegExp((extra ? extra + '|' : '') + (capturePrefix ? '(' + prefix + ')' : prefix) + '([0-9]+)', 'gu');
+}
+
 // Keep the text contract used by generation/drafts while displaying atomic image
 // references inside the editable prompt. Data URLs never become prompt text.
 function createReferencePrompt(textarea, getReferences, { removedLabel = '（参考图已移除）' } = {}) {
@@ -66,7 +73,7 @@ function createReferencePrompt(textarea, getReferences, { removedLabel = '（参
     range.setStart(...a); range.setEnd(...b); const selected = window.getSelection(); selected.removeAllRanges(); selected.addRange(range);
   }
   function referencesIn(value) {
-    return Array.from(value.matchAll(/[@＠]当前画面|(?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图)([0-9]+)/gu), match => {
+    return Array.from(value.matchAll(referenceTokens('[@＠]当前画面')), match => {
       const current = match[1] === undefined, reference = current ? null : getReferences().find(r => r.mentionId === Number(match[1]));
       return { match, current, reference };
     }).filter(item => item.current || item.reference);
@@ -133,13 +140,13 @@ function createReferencePrompt(textarea, getReferences, { removedLabel = '（参
     input.dataset.empty = String(!value.length);
   }
   function referenceIds() {
-    return Array.from(new Set([text(input), ...history.map(state => state.value)].flatMap(value => Array.from(value.matchAll(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu), match => Number(match[2])))));
+    return Array.from(new Set([text(input), ...history.map(state => state.value)].flatMap(value => Array.from(value.matchAll(referenceTokens('', true)), match => Number(match[2])))));
   }
   // Rewrite every checkpoint along with the current text, preserving image
   // identity even when a removed image's ordinal is reused by another image.
   function transformReferenceIds(resolve, beforeRender) {
     const shift = state => {
-      const changes = Array.from(state.value.matchAll(/((?:[@＠](?:参考)?图|(?<![\p{L}\p{N}_])(?:参考)?图))([0-9]+)/gu), match => {
+      const changes = Array.from(state.value.matchAll(referenceTokens('', true)), match => {
         if (Number(match[2]) === 0) return { start: match.index, end: match.index + match[0].length, replacement: match[0] };
         const id = resolve(Number(match[2]));
         if (id !== null && (!Number.isInteger(id) || id < 1 || id > 1000000000)) throw new Error('参考图编号无效，请先移除提示词中的失效引用。');

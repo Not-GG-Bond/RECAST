@@ -11,16 +11,15 @@ internal sealed class PlacementPolling {
     // ticks and coalesce repeats. Only a matching pending result may use it.
     readonly HashSet<string> requested=new HashSet<string>();
     public bool Requested {get{return requested.Count!=0;}}
-    public void Request(IEnumerable<string> pending){requested.Clear();requested.UnionWith(pending);}
+    public void Request(IEnumerable<string> pending){requested.UnionWith(pending);}
     public bool Includes(string id){return requested.Contains(id);}
     public void Prune(IEnumerable<string> pending){
-        requested.IntersectWith(pending);
         var live=new HashSet<string>(pending);
+        requested.IntersectWith(live);
         foreach(var id in retries.Keys.Where(k=>!live.Contains(k)).ToArray())retries.Remove(id);
     }
-    public void ClearRequest(){requested.Clear();}
-    public bool Consume(IEnumerable<string> pending){
-        bool matched=requested.Overlaps(pending);requested.Clear();return matched;
+    public bool Consume(IEnumerable<string> attempted){
+        int before=requested.Count;requested.ExceptWith(attempted);return before!=requested.Count;
     }
     string key="";int failures;DateTime next;
     sealed class Retry { public int failures;public DateTime next; }
@@ -46,9 +45,12 @@ internal sealed class PlacementPolling {
         foreach(var id in ids){Retry retry;if(!retries.TryGetValue(id,out retry) || now>=retry.next)return id;}
         return explicitRequest?ids.OrderBy(id=>retries[id].next).FirstOrDefault():null;
     }
-    public void Failed(string id,DateTime now){
+    // Only item failures count. Host busy and user interaction use Wait/Park.
+    public bool Failed(string id,DateTime now){
+        requested.Remove(id);
         Retry retry;if(!retries.TryGetValue(id,out retry))retries[id]=retry=new Retry();
-        retry.failures=Math.Min(4,retry.failures+1);retry.next=now.AddSeconds(Math.Min(15,Math.Pow(2,retry.failures)));
+        if(++retry.failures>=3){Complete(id);return true;}
+        retry.next=now.AddSeconds(Math.Pow(2,retry.failures));return false;
     }
     public void Complete(string id){requested.Remove(id);retries.Remove(id);Ready();}
 }

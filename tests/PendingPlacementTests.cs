@@ -34,6 +34,13 @@ class PendingPlacementTests {
         var resized=Result("resized",1700);var changed=Doc(1700);changed["docWidth"]=2800;
         Check(PendingPlacement.Reconcile(new[]{resized},new[]{changed},"session-A")==1 && !resized.Pending && Json.Str(resized.Meta,"placementState")=="size-changed","a changed canvas stops placement instead of looping");
         Check(PendingPlacement.Reconcile(new[]{resized},documents,"session-A")==0 && !resized.Pending && !PendingPlacement.Loaded(resized),"restoring dimensions never reactivates a stopped result");
+        var broken=Result("broken",1700);broken.Meta.Remove("docHeight");
+        Check(PendingPlacement.Reconcile(new[]{broken,open},documents,"session-A")==1 && !broken.Pending && !PendingPlacement.Loaded(broken) && open.Pending,"a partial dimension pair is isolated");
+        var old=Enumerable.Range(1,21).Select(i=>Result("group-"+i,1700,false)).ToArray();old[20].Created=null;
+        var gallery=new VariantGallery(folder);var page=gallery.Build(old,"group-1");
+        Check(page.batchId=="group-1" && page.batches.Length==20 && page.items.Length==1 && Json.Encode(page.batches).Contains("group-1\""),"requested old group remains accessible with a missing date elsewhere");
+        Check(Json.Encode(page.batches).Contains("时间未知"),"missing creation time is labeled without guessing a date");
+        Check(gallery.Build(old,"absent").items.Length==0 && gallery.Build(old).batchId=="group-21","unknown IDs cannot load unrelated images");
         foreach(var item in results)using(var image=new Bitmap(32,32))image.Save(Path.Combine(folder,"outputs",item.File));
         using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
             var flags=BindingFlags.Instance|BindingFlags.NonPublic;
@@ -46,6 +53,14 @@ class PendingPlacementTests {
             Check(!(bool)request.Invoke(bar,new object[]{"expired",true}) && other.Pending && group.Pending,"a stale stop command cannot stop another group");
             request.Invoke(bar,new object[]{"closed",false});request.Invoke(bar,new object[]{"closed",false});
             Check((bool)includes.Invoke(queue,new object[]{group.Id}) && !(bool)includes.Invoke(queue,new object[]{other.Id}),"retry targets the named group, even if another group precedes it");
+            request.Invoke(bar,new object[]{"open",false});
+            Check((bool)includes.Invoke(queue,new object[]{group.Id}) && (bool)includes.Invoke(queue,new object[]{other.Id}),"manual retries on two batches are retained");
+            var store=Get(bar,"historyFile");var writer=store.GetType().GetField("write",flags);var original=writer.GetValue(store);
+            writer.SetValue(store,(Action<string,string>)((path,text)=>{throw new IOException("disk full");}));
+            bool signaled=false;
+            try{request.Invoke(bar,new object[]{"open",true});}catch(TargetInvocationException error){signaled=error.InnerException is IOException;}
+            finally{writer.SetValue(store,original);}
+            Check(signaled && other.Pending && other.Selected && !PendingPlacement.Detached(other) && (bool)includes.Invoke(queue,new object[]{other.Id}),"failed stop restores selection, pending state and retry intent");
             Check((bool)request.Invoke(bar,new object[]{"open",true}) && !other.Pending && PendingPlacement.Detached(other) && group.Pending && (bool)includes.Invoke(queue,new object[]{group.Id}),"stopping one group leaves the other retry intact");
             typeof(FillBar).GetMethod("TryPlace",flags).Invoke(bar,null); // no attached PS window
             var polling=Get(bar,"placementPolling");
@@ -60,6 +75,30 @@ class PendingPlacementTests {
             typeof(FillBar).GetMethod("LoadData",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(bar,null);
             var reopened=(List<FillResult>)Get(bar,"results");
             Check((string)Get(bar,"stage")=="idle" && reopened.Count==2 && reopened.All(r=>!r.Pending && PendingPlacement.Detached(r)),"reopening the plugin stays idle with both stopped groups intact");
+        }
+        string mixed=Path.Combine(folder,"mixed");Directory.CreateDirectory(Path.Combine(mixed,"outputs"));
+        Environment.SetEnvironmentVariable("RECAST_DATA_DIR",mixed);
+        var partial=Result("partial",1700);partial.Meta.Remove("docHeight");
+        var valid=Result("valid",1700);var repeat=Result("repeat",1700);var paused=Result("paused",1700);
+        PendingPlacement.Stop(paused,PendingPlacement.RetryPaused);
+        foreach(var item in new[]{partial,valid,repeat,paused})File.Copy(Path.Combine(folder,"outputs","open.png"),Path.Combine(mixed,"outputs",item.File));
+        File.WriteAllText(Path.Combine(mixed,"results.json"),Json.Encode(new[]{partial,valid,repeat,repeat,paused}));
+        using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            typeof(FillBar).GetMethod("LoadData",flags).Invoke(bar,null);
+            var rows=(List<FillResult>)Get(bar,"results");
+            Check(rows.Count==4 && rows.Single(r=>r.Pending).Id==valid.Id && rows.Where(r=>r.Id==repeat.Id || r.Id==partial.Id).All(r=>Json.Str(r.Meta,"placementState")=="needs-review"),"malformed and duplicate rows cannot replay or stall another result on restart");
+            var item=rows.Single(r=>r.Id==paused.Id);
+            Check(PendingPlacement.Paused(item) && !PendingPlacement.Loaded(item),"a paused result survives a restart without counting as a loaded image");
+            var request=typeof(FillBar).GetMethod("RequestPlacement",flags);
+            var store=Get(bar,"historyFile");var writer=store.GetType().GetField("write",flags);var original=writer.GetValue(store);
+            writer.SetValue(store,(Action<string,string>)((path,text)=>{throw new IOException("disk full");}));
+            bool signaled=false;
+            try{request.Invoke(bar,new object[]{paused.Id,false});}catch(TargetInvocationException error){signaled=error.InnerException is IOException;}
+            finally{writer.SetValue(store,original);}
+            var queue=Get(bar,"placementPolling");var includes=queue.GetType().GetMethod("Includes");
+            Check(signaled && PendingPlacement.Paused(item) && !(bool)includes.Invoke(queue,new object[]{item.Id}),"failed retry persists no false intent and keeps the result paused");
+            Check((bool)request.Invoke(bar,new object[]{paused.Id,false}) && item.Pending && !PendingPlacement.Detached(item) && (bool)includes.Invoke(queue,new object[]{item.Id}),"retry after a write failure reuses the correct result");
         }
         string missing=Path.Combine(folder,"missing");Directory.CreateDirectory(Path.Combine(missing,"outputs"));
         Environment.SetEnvironmentVariable("RECAST_DATA_DIR",missing);

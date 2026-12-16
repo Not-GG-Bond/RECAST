@@ -57,6 +57,7 @@ vm.createContext(context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/window-drag.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/image-normalizer.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/reference-mentions.js'), 'utf8'), context);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/reference-prompt.js'), 'utf8'), context);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../web/app.js'), 'utf8'), context);
 const tick = () => new Promise(resolve => setImmediate(resolve));
 (async () => {

@@ -2,7 +2,7 @@
   "manifestVersion": 5,
   "id": "com.local.recast.properties",
   "name": "RECAST 属性",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "main": "index.html",
   "host": { "app": "PS", "minVersion": "24.0.0", "data": { "apiVersion": 2, "loadEvent": "startup" } },
   "entrypoints": [{

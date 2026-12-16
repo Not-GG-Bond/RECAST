@@ -42,7 +42,7 @@
   function taskStatus(data){
     const hadPending=pending;pending=Number(data.pending)>0;
     queued=pending&&!!data.placementQueued;
-    pendingText=queued?(data.status||'已安排回填 · 等待 PS 空闲'):data.placementRunning?'正在回填…':
+    pendingText=data.placementPaused?'回填已暂停 · 可重试':queued?(data.status||'已安排回填 · 等待 PS 空闲'):data.placementRunning?'正在回填…':
       data.stage==='waiting'||data.stage==='error'?String(data.status||'等待回填'):'图片已保存，等待回填';
     const id=data.jobId || data.progressId || null;
     if(!data.busy || currentJob!==id){confirmStop=false;clearTimeout(stopTimer);}

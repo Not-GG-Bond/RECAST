@@ -430,7 +430,7 @@
     }
     const input = $('input'), text = input.value, start = input.selectionStart, end = input.selectionEnd;
     const changes = [];
-    const updated = text.replace(/(@?(?:参考)?图)([1-9]\d*)(?!\d)/g, (label, prefix, digits, offset) => {
+    const updated = text.replace(referenceTokens('', true), (label, prefix, digits, offset) => {
       if (!Object.hasOwn(mapping, Number(digits))) return label;
       const number = mapping[Number(digits)];
       const value = number === null ? '（图片已移除）' : prefix + number;

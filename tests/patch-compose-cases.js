@@ -44,12 +44,12 @@
   const compose = (...args) => process('compose', ...args);
   async function monitoredPrepare(input, currentMask, ref, currentPlan, autoExpand = false, fullImage = false) {
     const reads = [], encoded = new Set(), external = new Set([input, currentMask, ref]);
-    const originalRead = CanvasRenderingContext2D.prototype.getImageData, originalEncode = HTMLCanvasElement.prototype.toDataURL;
+    const originalRead = CanvasRenderingContext2D.prototype.getImageData, originalEncode = HTMLCanvasElement.prototype.toBlob;
     CanvasRenderingContext2D.prototype.getImageData = function (...args) { reads.push({ width: args[2], height: args[3] }); return originalRead.apply(this, args); };
-    HTMLCanvasElement.prototype.toDataURL = function (...args) { if (!external.has(this)) encoded.add(this); return originalEncode.apply(this, args); };
+    HTMLCanvasElement.prototype.toBlob = function (...args) { if (!external.has(this)) encoded.add(this); return originalEncode.apply(this, args); };
     let result;
     try { result = await process('prepare', input, currentMask, ref, currentPlan, autoExpand, fullImage); }
-    finally { CanvasRenderingContext2D.prototype.getImageData = originalRead; HTMLCanvasElement.prototype.toDataURL = originalEncode; }
+    finally { CanvasRenderingContext2D.prototype.getImageData = originalRead; HTMLCanvasElement.prototype.toBlob = originalEncode; }
     check(encoded.size > 0 && [...encoded].every(c => c.width === 0), 'Prepare retained full canvas backing stores while returning the normalized response');
     return { result, reads };
   }
@@ -66,7 +66,7 @@
     for(const f of cases){
       const source=f.source,W=source.width,H=source.height,selection=canvas(W,H),mc=selection.getContext('2d');
       mc.fillStyle='#fff';mc.fillRect(0,0,W,H);mc.clearRect(0,0,f.selectedRight,H);
-      const p={width:W,height:H,paddedWidth:W,paddedHeight:H,left:0,top:0,canvasEdges:['left','top','right','bottom'],selectionFeatherFraction:.1};
+      const p={width:W,height:H,paddedWidth:W,paddedHeight:H,left:0,top:0,canvasEdges:['left','top','right','bottom'],selectionFeatherFraction:0,selectionContextFraction:.1};
       const original=pixels(source).slice(),prepared=await process('prepare',source,selection,source,p),target=pixels(prepared.canvas),shared=await decode(prepared.mask),sm=pixels(shared);
       check(prepared.context.isEdgeFill&&prepared.context.directions.join(',')==='left'&&prepared.context.selectionFeatherFraction===0,'Solid left extension was not recognized: '+f.name);
       for(let y=0;y<H;y++)for(let x=0;x<W;x++){
@@ -82,10 +82,10 @@
   {
     const source=canvas(240,140),selection=canvas(240,140),sc=source.getContext('2d'),mc=selection.getContext('2d');
     sc.fillStyle='#305070';sc.fillRect(0,0,240,140);mc.fillStyle='#fff';mc.fillRect(0,0,240,140);mc.clearRect(20,20,200,100);
-    const p={width:240,height:140,paddedWidth:240,paddedHeight:160,left:0,top:10,canvasEdges:[],selectionFeatherFraction:.1};
+    const p={width:240,height:140,paddedWidth:240,paddedHeight:160,left:0,top:10,canvasEdges:[],selectionFeatherFraction:0,selectionContextFraction:.1};
     const before=pixels(source).slice(),observed=await monitoredPrepare(source,selection,source,p),prepared=observed.result;
     const shared=await decode(prepared.mask),sm=pixels(shared),apiMask=pixels(await decode(prepared.images[1]));
-    check(!prepared.context.isEdgeFill && prepared.context.selectionFeatherFraction===.1 && prepared.context.selectionTransition.band===0 && prepared.context.selectionTransition.contextBand===10,'Ordinary selection preserves its exact boundary and reserves 10% only for model context');
+    check(!prepared.context.isEdgeFill && prepared.context.selectionContextFraction===.1 && prepared.context.selectionTransition.band===0 && prepared.context.selectionTransition.contextBand===10,'Ordinary selection preserves its exact boundary and reserves 10% only for model context');
     for(let y=0;y<140;y++)for(let x=0;x<240;x++){
       const a=sm[(y*240+x)*4+3];
       if(x>=20&&x<220&&y>=20&&y<120)check(a===0,'Selection preparation shrank the authored selection');
@@ -119,7 +119,7 @@
     }
     pass('eight alternating full and local returns preserve every alpha pixel with a previous soft mask');
     const material=await process('prepare',source,selection,source,{...p,material:true});
-    check(material.context.selectionFeatherFraction===.1 && material.mask===prepared.mask,'Material selection must share the same exact authored mask');
+    check(material.context.selectionContextFraction===.1 && material.mask===prepared.mask,'Material selection must share the same exact authored mask');
     pass('selected stainless/material edits share the authored local mask without being converted to outpainting');
   }
   {
@@ -136,7 +136,7 @@
       else for(let c=0;c<3;c++)returned.data[i+c]+=[4,-2,6][c];
     }
     gc.putImageData(returned,0,0);mc.fillRect(0,0,W,H);mc.clearRect(40,30,160,100);
-    const p={width:W,height:H,paddedWidth:W,paddedHeight:H,left:0,top:0,canvasEdges:[],selectionFeatherFraction:.1,sourceSize:true};
+    const p={width:W,height:H,paddedWidth:W,paddedHeight:H,left:0,top:0,canvasEdges:[],selectionFeatherFraction:0,selectionContextFraction:.1,sourceSize:true};
     const prepared=await process('prepare',source,mask,source,p),shared=await decode(prepared.mask);
     const result=await compose(generated,shared,source,p),out=pixels(result.canvas),originalMask=pixels(mask);
     check(result.corrections[0].colorApplied,'Exact hard mask lost its independent color context');
@@ -162,7 +162,7 @@
         data.data[(y*160+x)*4+3]=a;
       }
       ctx.putImageData(data,0,0);
-      const plan={width:160,height:120,paddedWidth:160,paddedHeight:120,left:0,top:0,canvasEdges:[],sourceSize:true,selectionFeatherFraction:.1};
+      const plan={width:160,height:120,paddedWidth:160,paddedHeight:120,left:0,top:0,canvasEdges:[],sourceSize:true,selectionFeatherFraction:0,selectionContextFraction:.1};
       const prepared=await process('prepare',source,m,source,plan),shared=await decode(prepared.mask),maskPixels=pixels(shared);
       const returned=await compose(source,shared,null,plan),resultPixels=pixels(returned.canvas);
       for(let i=3;i<data.data.length;i+=4){
@@ -205,7 +205,7 @@
     check(rightOnly.context.directions.join(',') === 'right' && rightOnlyMask[(40 * 240 + 20) * 4 + 3] === 255 && rightOnlyMask[(40 * 240 + 219) * 4 + 3] === 0, 'Document edge filtering reopened an unrelated protected side');
     pass('actual WebView prepare: only real document edges enter outpainting, while cropped context borders retain ordinary selection behavior');
     const materialSides = await process('prepare', source, selectedSides, source, { ...sidePlan, material: true }), materialMask = pixels(await decode(materialSides.mask)), materialPixels = pixels(materialSides.canvas);
-    check(!materialSides.context.isEdgeFill && !materialSides.context.overlapApplied && materialSides.context.reason === 'material-workflow', 'A material edge edit was converted into scene outpainting');
+    check(!materialSides.context.isEdgeFill && !materialSides.context.overlapApplied && materialSides.context.reason === 'object-workflow', 'A material edge edit was converted into scene outpainting');
     check(materialMask.every((v, i) => v === selectedPixels[i]) && materialPixels[targetAt(0, 40) + 3] === 255 && !materialSides.detailAnchor, 'Material preparation changed its original mask, source transparency or references');
     pass('actual WebView prepare: material workflows keep normal edge selections and never implicitly activate outpainting');
     for (const fast of [
@@ -249,7 +249,7 @@
     pass('actual WebView prepare: 4096x2177 edges retain exact mask/RGB across 63/64 and the final row with at most 1 MiB per RGBA read');
   }
   function geometryColor(result, expected, tolerance, bias = [0, 0, 0]) {
-    const c = result.canvas, p = pixels(c), expandedMask = canvas(c.width, c.height), ec = expandedMask.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); ec.imageSmoothingEnabled = true; ec.imageSmoothingQuality = 'high'; ec.drawImage(maskImage, 0, 0, c.width, c.height); const alpha = pixels(expandedMask);
+    const c = result.canvas, p = pixels(c), expandedMask = canvas(c.width, c.height), ec = expandedMask.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' }); ec.imageSmoothingEnabled = false; ec.imageSmoothingQuality = 'high'; ec.drawImage(maskImage, 0, 0, c.width, c.height); const alpha = pixels(expandedMask);
     let error = 0, n = 0;
     for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
       const i = (y * c.width + x) * 4, sx = (x + .5) / c.width * w, sy = (y + .5) / c.height * h, r = radius(sx, sy);
@@ -284,9 +284,9 @@
   const preparedMask = pixels(await decode(result.images[1])); check(preparedMask[3] === 255 && preparedMask[((160 + plan.top) * 480 + 240) * 4 + 3] === 0, 'Prepared mask frame mapping changed');
   pass('actual WebView bridge: API reference and mask padding use the same exact input coordinates');
   result = await compose(frame(identity));
-  check(result.canvas.width === 960 && result.canvas.height === 683, 'Native effective dimensions lost');
+  check(result.canvas.width === w && result.canvas.height === h && result.effectiveWidth===960, 'Document grid or native input width lost');
   check(!result.corrections[0].alignmentApplied && !result.corrections[0].colorApplied, 'No-op changed geometry / colors');
-  geometryColor(result, null, 1.1); pass('actual WebView bridge: no-op preserves geometry/color, native pixels and irregular feathered alpha');
+  geometryColor(result, null, 1.1); pass('actual WebView bridge: no-op preserves geometry/color, document pixels and irregular feathered alpha');
   const expected = { a: 1.018, b: -.006, c: .004, d: .986, tx: 3.6, ty: -1.8 }, generated = frame(expected, [9, -4, 6], true);
   result = await compose(generated);
   check(result.corrections[0].alignmentApplied && result.corrections[0].colorApplied && result.corrections[0].colorScope === 'protected-background', 'Geometry correction was lost or RGB correction remains enabled: ' + JSON.stringify(result.corrections));
@@ -296,8 +296,8 @@
   pass('actual WebView bridge: translation/scale/rotation corrected and protected RGB cast corrected; landmark error <0.65px, ring RGB error ' + error.toFixed(2) + ', new content retained');
   const neutralAligned = await compose(frame(expected, [0, 0, 0], true)); save('aligned-neutral.png', neutralAligned.canvas);
   result = await compose(frame(expected, [9, -4, 6], true, 4096, 3276), mask, reference, { width: 3000, height: 2000, paddedWidth: 3000, paddedHeight: 2250, left: 0, top: 125 });
-  check(result.canvas.width === 4096 && result.corrections[0].analysisWidth === 640, '4K native output or bounded analysis lost');
-  geometryColor(result, null, 2.3, [0, 0, 0]); pass('actual WebView bridge: 3000x2000 context / 4K output corrects background cast at native size with bounded geometry analysis');
+  check(result.canvas.width === 3000 && result.canvas.height === 2000 && result.effectiveWidth===4096 && result.corrections[0].analysisWidth === 640, '4K native output or bounded analysis lost');
+  geometryColor(result, null, 2.3, [0, 0, 0]); pass('actual WebView bridge: 3000x2000 context / 4K output corrects background cast on the document grid with bounded geometry analysis');
   const edgeMask = canvas(w, h), emc = edgeMask.getContext('2d'); emc.fillRect(0, 0, w / 2, h);
   result = await compose(frame({ ...identity, tx: 8 }), edgeMask);
   check(result.corrections[0].alignmentApplied && result.corrections[0].transform.edgeExtended, 'Reliable internal registration was rejected at the far API edge: ' + JSON.stringify(result.corrections));
@@ -317,7 +317,7 @@
   result = await compose(localCast, hardMask); check(!result.corrections[0].seamApplied && result.corrections[0].selectionFeather === 0 && !result.corrections[0].edgeColorApplied, 'Legacy rectangle must retain its entire authored coverage');
   const rawLocal = await compose(localCast, hardMask, null), rawLocalPixels = pixels(rawLocal.canvas);
   const hardPixels = pixels(result.canvas), scaledSource = canvas(result.canvas.width, result.canvas.height); scaledSource.getContext('2d').drawImage(reference, 0, 0, scaledSource.width, scaledSource.height); const hardReference = pixels(scaledSource);
-  const edgeAt = (Math.round(result.canvas.height / 2) * result.canvas.width + 201) * 4, centerAt = (Math.round(result.canvas.height / 2) * result.canvas.width + 480) * 4;
+  const edgeAt = (Math.round(result.canvas.height / 2) * result.canvas.width + 100) * 4, centerAt = (Math.round(result.canvas.height / 2) * result.canvas.width + 240) * 4;
   check(hardPixels.every((v, i) => v === rawLocalPixels[i]), 'Local API RGB or exact mask changed due to reference color matching');
   check(hardPixels[edgeAt + 3] === 255 && hardPixels[centerAt + 3] === 255, 'The hard rectangle edge and center must stay opaque');
   check(hardPixels[centerAt] - hardReference[centerAt] > 20, 'Edge blend replaced the newly generated center');
@@ -458,7 +458,7 @@
   pass('actual WebView bridge: unrelated and transparent API output cannot trigger guessed transforms');
   result = await compose(generated, mask, null); check(!result.corrections[0].alignmentApplied && !result.corrections[0].colorApplied, 'Legacy no-reference path failed');
   result = await compose(frame(identity, [0, 0, 0], false, 512, 512), mask, reference); geometryColor(result, null, 1.7);
-  check(result.canvas.width === 512 && result.canvas.height === 455, 'Returned aspect was center cropped');
+  check(result.canvas.width === w && result.canvas.height === h && result.effectiveWidth===512, 'Returned aspect was center cropped');
   pass('actual WebView bridge: mismatched API aspect removes only input padding; legacy no-reference composition works');
   const materialPlan={width:128,height:64,paddedWidth:128,paddedHeight:64,left:0,top:0,sourceSize:true,material:true};
   const metalSource=canvas(128,64),metalMask=canvas(128,64),metalGenerated=canvas(512,256);

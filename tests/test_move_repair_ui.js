@@ -10,7 +10,7 @@ const settings={generationChannel:'flowith',flowithModel:'actual-original',flowi
 const ctx={window:{aiFillLayout:{active:()=>true,closeOptions(){},closeSkills(){}}},$:id=>elements[id],moveRepairSession:'',moveRepairPreparing:false,moveRepairSelection:0,opening:false,initializing:false,settingsLoaded:true,composing:false,submission:0,generating:false,syncJob(){},busy:false,switching:false,importing:false,settings,
  document:{dispatchEvent(){}},references:[{name:'品牌参考',mentionId:7,dataUrl:'data:image/png;base64,test',source:'upload'}],mentions:{close(){}},referenceBusy(){},refreshModel(){},status:text=>statuses.push(text),isDesignFlow:()=>false,isFlowith:()=>true,openSettings(){throw Error('unexpected settings');},Event:function(type){this.type=type;},
  request(command,data){requests.push({command,data});if(command==='move-repair-begin')return new Promise((resolve,reject)=>queue.push({resolve,reject}));return Promise.resolve({});}};
-vm.createContext(ctx);vm.runInContext(fs.readFileSync('web/product-skills.js','utf8'),ctx);
+vm.createContext(ctx);vm.runInContext(fs.readFileSync('web/reference-prompt.js','utf8'),ctx);vm.runInContext(fs.readFileSync('web/product-skills.js','utf8'),ctx);
 vm.runInContext(app.slice(app.indexOf("  $('workflow').addEventListener('change',async(event)=>{"),app.indexOf("  if (!$('count').dataset.countExplicit)")),ctx);
 vm.runInContext(app.slice(app.indexOf("  async function generate(chatRequestId = '')"),app.indexOf('  // A task-local shortcut:')),ctx);
 vm.runInContext('function consume(message){'+app.slice(app.indexOf('    if(message.moveRepairConsumed'),app.indexOf('    if (message.referenceMentionPick'))+'}',ctx);
