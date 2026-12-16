@@ -42,8 +42,7 @@
   function taskStatus(data){
     const hadPending=pending;pending=Number(data.pending)>0;
     queued=pending&&!!data.placementQueued;
-    pendingText=data.placementPaused?'回填已暂停 · 可重试':queued?(data.status||'已安排回填 · 等待 PS 空闲'):data.placementRunning?'正在回填…':
-      data.stage==='waiting'||data.stage==='error'?String(data.status||'等待回填'):'图片已保存，等待回填';
+    pendingText=pending?window.recastPlacementText(data):'';
     const id=data.jobId || data.progressId || null;
     if(!data.busy || currentJob!==id){confirmStop=false;clearTimeout(stopTimer);}
     if(data.busy && currentJob!==id)started=0;
@@ -58,7 +57,9 @@
     }else{
       const wasRunning=!!started;started=0;
       failed=data.stage==='error'||data.stage==='layer-error';
-      notice=failed||wasRunning||placed?String(data.status||''):'';
+      const partial=data.stage==='partial'&&data.batchLoaded>0&&data.batchFailed>0&&!pending;
+      notice=partial?`已回填 ${data.batchLoaded}/${data.batchTotal} 张 · ${data.batchFailed} 张生成失败`:
+        failed||wasRunning||placed?String(data.status||''):'';
       if(notice&&!failed)timer=setTimeout(()=>{notice='';placed=false;updateSummary();},2600);
     }
     updateSummary();
@@ -72,7 +73,7 @@
   const expand=document.createElement('button');expand.id='resting-expand';expand.type='button';
   const actions=document.createElement('div');actions.className='rest-actions';
   const progress=document.createElement('div');progress.className='rest-progress';progress.hidden=true;progress.setAttribute('role','progressbar');progress.setAttribute('aria-label','生成进度');progress.setAttribute('aria-valuemin','0');progress.setAttribute('aria-valuemax','100');
-  const retry=document.createElement('button');retry.type='button';retry.id='rest-retry';retry.textContent='重新回填';retry.hidden=true;
+  const retry=document.createElement('button');retry.type='button';retry.id='rest-retry';retry.textContent='重试回填';retry.hidden=true;
   retry.title='重新载入已生成的结果，不发起新生成';retry.onclick=()=>$('place').click();
   actions.append(retry,done);
   strip.append(slot,resume,expand,actions,progress);document.body.append(strip);
@@ -91,9 +92,9 @@
     const count=$('count').value||'1';strip.dataset.count=count;
     expand.disabled=$('canvas-copy').disabled;
     retry.hidden=$('place').hidden||!!started;retry.disabled=$('place').disabled;
-    retry.textContent=queued?'已排队':retry.disabled?'回填中':'重新回填';
-    strip.classList.toggle('pending-place',!retry.hidden);
-    strip.title=$('status').textContent;strip.dataset.busy=String(!$('cancel').hidden);
+    retry.textContent=queued?'已排队':retry.disabled?'回填中':'重试回填';
+    strip.classList.toggle('pending-place',pending&&!started);
+    strip.title=pending&&!started?pendingText:$('status').textContent;strip.dataset.busy=String(!$('cancel').hidden);
   }
   function set(value){
     value=!!value;if(value===resting){sync();return;}

@@ -307,7 +307,7 @@ public sealed partial class FillBar : Form {
         WindowStateLog("native DPI "+Program.DpiInitialization);
         Load += async delegate { await Initialize(); };
         timer.Tick += Tick;
-        restTimer.Tick+=delegate{ObserveTaskbarRest();ObserveTaskbarClose();ObserveCanvasIndicators();};restTimer.Start();
+        restTimer.Tick+=delegate{ObserveTaskbarRest();ObserveTaskbarClose();PlacementPulse();ObserveCanvasIndicators();};restTimer.Start();
         SizeChanged += delegate{ApplyAppearance();};
         RegionChanged += delegate{SurfaceTrace("clip");};
         VisibleChanged += delegate{SurfaceTrace("visible");};
@@ -383,7 +383,12 @@ public sealed partial class FillBar : Form {
                 if(switched && initialized)Post(new{canvasMaterial=new{clear=true}});
             }
         }
-        Volatile.Write(ref bridgeActivitySnapshot,new{busy=job!=null,capturingReference=capturingReference,placing=placing,photoshopExecuting=PhotoshopScriptGate.Executing,pending=results.Count(r=>r.Pending),stage=stage,returnWait=results.Any(r=>r.Pending)?returnWait:"",taskbarWidth=Width,taskbarHeight=Height,materialViewRevision=materialViewRevision});
+        int pendingCount=results.Count(r=>r.Pending);
+        if(focusGuard.WatchPlacement!=(pendingCount>0)){
+            focusGuard.Motion.Reset();focusGuard.WatchPlacement=pendingCount>0;
+            TraceReturn(pendingCount>0?"pending":"idle");
+        }
+        Volatile.Write(ref bridgeActivitySnapshot,new{busy=job!=null,capturingReference=capturingReference,placing=placing,photoshopExecuting=PhotoshopScriptGate.Executing,pending=pendingCount,stage=stage,returnWait=pendingCount>0?returnWait:"",taskbarWidth=Width,taskbarHeight=Height,materialViewRevision=materialViewRevision});
         if(pluginUpdates!=null && !closing && lastPostedUpdateIdle!=UpdateIdle){lastPostedUpdateIdle=UpdateIdle;PostPluginUpdate();}
     }
     string FilePath(string name) { return Path.Combine(folder,name); }
@@ -1114,7 +1119,7 @@ public sealed partial class FillBar : Form {
             id=g.Key,document=Json.Str(g.First().Meta,"docName"),count=g.Count(),created=g.First().Created,
             paused=g.Count(PendingPlacement.Paused),running=placing && placingBatch==g.Key,queued=g.Any(r=>placementPolling.Includes(r.Id))
         }).ToArray();
-        Post(new { placementComplete=stage=="complete" && local.Length==0 && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Loaded(r)),placementStopped=stage=="saved" && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Detached(r)),returnList=returns,acceptsNext=AcceptsNext,taskList=runs.Select(r=>new{client=r.client,id=r.key,document=r.document,waiting=r.waiting,percent=r.generationProgress.Percent}).ToArray(),status=phase,stage=stage,placementPaused=local.Length>0 && local.All(PendingPlacement.Paused),placementQueued=local.Any(r=>placementPolling.Includes(r.Id)),placementRunning=placing && placingBatch==batch && local.Length>0,batchId=batch,jobId=publishedJobId,taskbarResting=taskbarResting,chatVisible=chat!=null && !chat.IsDisposed && chat.Visible,resolutionInfo=visible.resolutionInfo,batchCurrent=visible.batchCurrent,batchTotal=visible.batchTotal,batchSaved=visible.batchSaved,batchFailed=visible.generationProgress.Failed,batchLoaded=visible.currentBatchId.Length==0?0:results.Count(r=>PendingPlacement.Loaded(r) && Json.Str(r.Meta,"batchId")==visible.currentBatchId),progressId=visible.generationProgress.Id,progressDone=visible.generationProgress.Done,progressTotal=visible.generationProgress.Total,progressPercent=visible.generationProgress.Percent,elapsedSeconds=(int)visible.jobClock.Elapsed.TotalSeconds,busy=job!=null,pending=local.Length,saved=results.Count });
+        Post(new { placementWait=local.Any(r=>r.Pending)?returnWait:"",placementComplete=stage=="complete" && local.Length==0 && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Loaded(r)),placementStopped=stage=="saved" && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Detached(r)),returnList=returns,acceptsNext=AcceptsNext,taskList=runs.Select(r=>new{client=r.client,id=r.key,document=r.document,waiting=r.waiting,percent=r.generationProgress.Percent}).ToArray(),status=phase,stage=stage,placementPaused=local.Length>0 && local.All(PendingPlacement.Paused),placementQueued=local.Any(r=>placementPolling.Includes(r.Id)),placementRunning=placing && placingBatch==batch && local.Length>0,batchId=batch,jobId=publishedJobId,taskbarResting=taskbarResting,chatVisible=chat!=null && !chat.IsDisposed && chat.Visible,resolutionInfo=visible.resolutionInfo,batchCurrent=visible.batchCurrent,batchTotal=visible.batchTotal,batchSaved=visible.batchSaved,batchFailed=visible.generationProgress.Failed,batchLoaded=visible.currentBatchId.Length==0?0:results.Count(r=>PendingPlacement.Loaded(r) && Json.Str(r.Meta,"batchId")==visible.currentBatchId),progressId=visible.generationProgress.Id,progressDone=visible.generationProgress.Done,progressTotal=visible.generationProgress.Total,progressPercent=visible.generationProgress.Percent,elapsedSeconds=(int)visible.jobClock.Elapsed.TotalSeconds,busy=job!=null,pending=local.Length,saved=results.Count });
         if(chat!=null && !chat.IsDisposed)chat.UpdateGeneration(new{status=phase,stage=stage,busy=job!=null,pending=local.Length});
     }
     uint IdleMilliseconds() { var input=new LastInput {Size=(uint)Marshal.SizeOf(typeof(LastInput))};return GetLastInputInfo(ref input)?unchecked((uint)Environment.TickCount-input.Time):0; }
@@ -1317,20 +1322,17 @@ public sealed partial class FillBar : Form {
                 restoredChat.TopMost=Json.Bool(restored,"chatPinned");
             }
         }
-        bool inputHeld=new[] {1,2,4,16,17,18,32}.Any(key=>GetAsyncKeyState(key)<0);
-        var windowClass=new StringBuilder(100);GetClassName(foreground,windowClass,100);
-        FillForeground focus=FillForeground.Other;
-        if(!IsWindowEnabled(photoshop))focus=FillForeground.Dialog;
-        else if(foreground==Handle)focus=FillForeground.Taskbar;
-        else if(foregroundPid==(uint)photoshopPid)focus=(!IsWindowEnabled(photoshop) || windowClass.ToString()=="#32770" || windowClass.ToString()=="#32768")?FillForeground.Dialog:FillForeground.Photoshop;
         if(slotsByMarker.Count>0)SweepUnusedSlot();
         if(job!=null || results.Any(r=>r.Pending))Status();
-        // Finish WebView/child-window initialization before consuming recovered
-        // results, so placement cannot race the taskbar's first show/attachment.
-        if(startupMode.AllowPhotoshopReads && initialized && !capturingReference && !placing && results.Any(r=>r.Pending)){
-            if(!PlacementPolicy.CanPlace(focus,inputHeld,IdleMilliseconds()))returnWait=focus==FillForeground.Other?"other-app":focus==FillForeground.Dialog?"dialog":"input";
-            else if((DateTime.UtcNow-lastPlacement).TotalSeconds>1)TryPlace();
-        }
+        PlacementPulse();
+    }
+    // Reuse the existing UI timer only while work is pending. No extra PS reads
+    // on the idle path. Failed COM attempts still use PlacementPolling backoff.
+    void PlacementPulse(){
+        if(!focusGuard.WatchPlacement || !startupMode.AllowPhotoshopReads || !initialized || !focusGuardStarted ||
+            closing || preparingUpdate || IsDisposed || placing || photoshop==IntPtr.Zero ||
+            (DateTime.UtcNow-lastPlacement).TotalMilliseconds<PlacementPolicy.PollMilliseconds)return;
+        TryPlace();
     }
     bool RequestPlacement(string batch,bool stop){
         var group=results.Where(r=>(r.Pending || PendingPlacement.Paused(r)) && VariantGallery.BatchKey(r)==batch).ToArray();
@@ -1358,46 +1360,82 @@ public sealed partial class FillBar : Form {
         return true;
     }
     string returnWait="";
+    readonly Stopwatch returnClock=new Stopwatch();
+    void TraceReturn(string reason){
+        if(reason==returnWait)return;
+        returnWait=reason;
+        if(reason=="pending"){returnClock.Restart();lastPlacement=DateTime.MinValue;}
+        if(!returnClock.IsRunning)return;
+        // Only timing and fixed reason codes. No image, document or input data.
+        try{
+            string path=FilePath("return-wait.log");
+            if(File.Exists(path) && new FileInfo(path).Length>128*1024)File.WriteAllText(path,"");
+            File.AppendAllText(path,DateTime.Now.ToString("yyyy-MM-ddTHH:mm:ss.fff")+" ms="+returnClock.ElapsedMilliseconds+" "+reason+Environment.NewLine);
+        }catch(IOException){}catch(UnauthorizedAccessException){}
+        if(reason=="idle"){returnClock.Stop();returnWait="";}
+    }
+    static bool HoldingInput(){
+        return new[]{1,2,4,5,6,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0);
+    }
+    uint ReturnIdle(bool filterMotion){
+        var input=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
+        if(!GetLastInputInfo(ref input))return 0;
+        return PlacementMotion.Elapsed(unchecked((uint)Environment.TickCount),focusGuard.Motion.LastAction(input.Time,filterMotion));
+    }
     static readonly uint HostProcessId=(uint)Process.GetCurrentProcess().Id;
     bool ExternalWindow(IntPtr front){
         uint owner;
         return front!=IntPtr.Zero && GetWindowThreadProcessId(front,out owner)!=0 && owner!=(uint)photoshopPid &&
             owner!=HostProcessId && IsWindowEnabled(front);
     }
-    bool SafeReturnNow(bool manual){
-        if(composingText || ReturnInFlight || sceneModal || pendingResting.HasValue || canvasActions!=0 || !IsWindowEnabled(photoshop) || canvasRead!=null || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return false;
+    bool SafeReturnNow(bool manual){return ReturnBlock(manual)==null;}
+    string ReturnBlock(bool manual){
+        if(sceneModal || !IsWindowEnabled(photoshop))return "modal";
+        if(composingText)return "editing";
+        if(ReturnInFlight)return "preview";
+        if(capturingReference || canvasRead!=null || canvasActions!=0 || runs.Any(r=>!r.captured) || PhotoshopScriptGate.Executing)return "canvas-read";
+        if(pendingResting.HasValue || dragging || resizing || settingsExpanded || optionsExpanded || modelMenuExpanded || popupPointerInteraction || studioOpen)return "interaction";
         IntPtr front=GetForegroundWindow();
         bool external=ExternalWindow(front);
-        if(external){
-            if(!PhotoshopEditingState.BackgroundIdle(photoshop,(uint)photoshopPid,IdleMilliseconds()))return false;
-        }else if(front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return false;
-        if(dragging || resizing || settingsExpanded || optionsExpanded || modelMenuExpanded || popupPointerInteraction || studioOpen)return false;
-        if(CanvasEditing(manual || taskbarResting,IdleMilliseconds()))return false;
-        return PlacementPolicy.CanPlace(external?FillForeground.Other:front==Handle?FillForeground.Taskbar:FillForeground.Photoshop,
-            new[]{1,2,4,16,17,18,32}.Any(key=>GetAsyncKeyState(key)<0),IdleMilliseconds());
+        if(!external && front!=photoshop && front!=Handle && (front==IntPtr.Zero || front!=canvasWindow || !PhotoshopWindow.IsFloatingDocument(front)))return "dialog";
+        if(!external && IsIconic(photoshop))return "minimized";
+        uint idle=ReturnIdle(!external);
+        if(HoldingInput())return "input";
+        if(!PlacementPolicy.CanPlace(external?FillForeground.Other:front==Handle?FillForeground.Taskbar:FillForeground.Photoshop,false,idle))return external?"other-app":"input";
+        if(external && !PhotoshopEditingState.BackgroundIdle(photoshop,(uint)photoshopPid,idle))return "editing";
+        if(PhotoshopEditingState.Inspect((uint)photoshopPid,(manual || taskbarResting)?Handle:IntPtr.Zero,idle)!=PropertiesInteraction.Idle)return "editing";
+        string caption=PhotoshopWindow.Title(photoshop);
+        if(CropCommit.IsPreview(caption,DocumentTitleKey(caption)))return "crop";
+        return null;
     }
     async void TryPlace() {
         if(placing || closing || IsDisposed || !results.Any(r=>r.Pending))return;
         lastPlacement=DateTime.UtcNow;
-        if(!SafeReturnNow(placementPolling.Requested)){
-            returnWait=sceneModal?"modal":previewIndicator?"crop":canvasRead!=null?"canvas-read":PhotoshopEditingState.Inspect((uint)photoshopPid,Handle)!=PropertiesInteraction.Idle?"editing":"interaction";
-            if(placementPolling.Requested && previewIndicator && job==null && returnWait=="crop" && stage!="waiting")ReturnStatus("请先完成或取消裁剪，再自动回填","waiting");
+        string blocked;
+        try{blocked=ReturnBlock(placementPolling.Requested);}
+        catch(InvalidOperationException){TraceReturn("interaction");return;}
+        catch(System.ComponentModel.Win32Exception){TraceReturn("interaction");return;}
+        if(blocked!=null){
+            TraceReturn(blocked);
+            if(placementPolling.Requested && blocked=="crop" && job==null && stage!="waiting")ReturnStatus("请先完成或取消裁剪，再自动回填","waiting");
             return;
         }
         var stamp=new LastInput{Size=(uint)Marshal.SizeOf(typeof(LastInput))};
         var front=GetForegroundWindow();var bar=Handle;var main=photoshop;var pid=(uint)photoshopPid;
         bool external=ExternalWindow(front);
         bool sampled=GetLastInputInfo(ref stamp);
+        uint initialAction=focusGuard.Motion.LastAction(stamp.Time,!external);
         Func<bool> quietNow=()=>{
             var now=new LastInput{Size=stamp.Size};
-            return sampled && GetLastInputInfo(ref now) && IsWindowEnabled(main) && (external ? ExternalWindow(front) && PhotoshopEditingState.BackgroundIdle(main,pid,IdleMilliseconds()) : !IsIconic(main)) &&
-                PlacementPolicy.CrossCanvas(unchecked((uint)Environment.TickCount-now.Time),stamp.Time==now.Time,front==GetForegroundWindow(),
-                    new[]{1,2,4,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0)) &&
-                PhotoshopEditingState.Inspect(pid,bar,IdleMilliseconds())==PropertiesInteraction.Idle && !sceneModal && !closing && !preparingUpdate;
+            if(!sampled || !GetLastInputInfo(ref now) || !IsWindowEnabled(main))return false;
+            uint action=focusGuard.Motion.LastAction(now.Time,!external);
+            uint idle=PlacementMotion.Elapsed(unchecked((uint)Environment.TickCount),action);
+            return (external ? ExternalWindow(front) && PhotoshopEditingState.BackgroundIdle(main,pid,idle) : !IsIconic(main)) &&
+                PlacementPolicy.CrossCanvas(idle,initialAction==action,front==GetForegroundWindow(),HoldingInput()) &&
+                PhotoshopEditingState.Inspect(pid,bar,idle)==PropertiesInteraction.Idle && !sceneModal && !closing && !preparingUpdate;
         };
         bool quiet=quietNow();
-        returnWait=quiet?"checking":"quiet-gap";
-        if(external && !quiet)return;
+        if(external && !quiet){TraceReturn("other-app");return;}
         placementPolling.WakeOnIdle(quiet);
         if(preparingUpdate)return;
         if(capturingReference || placing || !results.Any(r=>r.Pending))return;
@@ -1417,7 +1455,7 @@ public sealed partial class FillBar : Form {
         string pendingKey=PendingPlacementKey();
         if(!placementPolling.Due(pendingKey,DateTime.UtcNow))return;
         placingBatch=explicitRequest?targetBatch:VariantGallery.BatchKey(results.First(r=>r.Pending));
-        placing=true;lastPlacement=DateTime.UtcNow;
+        placing=true;lastPlacement=DateTime.UtcNow;TraceReturn("checking");
         PhotoshopDiagnostics timing=null;FillResult attempted=null;
         try {
             // While editing A, a recent event can identify a background job
@@ -1440,8 +1478,11 @@ public sealed partial class FillBar : Form {
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
             if(front!=GetForegroundWindow())throw new OperationCanceledException();
             if(external)Photoshop.ReturnPermit.Value=quietNow;
-            else Photoshop.ReturnPermit.Value=()=>front==GetForegroundWindow() && IsWindowEnabled(main) && !closing && !preparingUpdate && !sceneModal &&
-                !new[]{1,2,4,13,16,17,18,27,32}.Any(k=>GetAsyncKeyState(k)<0) && PhotoshopEditingState.Inspect(pid,bar,IdleMilliseconds())==PropertiesInteraction.Idle;
+            else Photoshop.ReturnPermit.Value=()=>{
+                uint idle=ReturnIdle(true);
+                return front==GetForegroundWindow() && IsWindowEnabled(main) && !closing && !preparingUpdate && !sceneModal &&
+                    !HoldingInput() && (front==bar || idle>=PlacementPolicy.StrokeGap) && PhotoshopEditingState.Inspect(pid,bar,idle)==PropertiesInteraction.Idle;
+            };
             // Even read-only DoJavaScript temporarily hides PS's contextual
             // taskbar. Shield just the live query, never the wait between polls.
             Dictionary<string,object>[] documents;
@@ -1452,6 +1493,7 @@ public sealed partial class FillBar : Form {
             if(matching.Count==0){placementPolling.Wait(pendingKey,DateTime.UtcNow);ReturnStatus("结果已保存 · 等待原文档可用后自动载入","waiting");return;}
             var active=PendingPlacement.Eligible(matching,documents,PhotoshopSession(process),quiet);
             if(active.Length==0){
+                TraceReturn("quiet-gap");
                 var current=documents.FirstOrDefault(d=>Json.Bool(d,"active"));
                 if(current==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);
                 else {
@@ -1480,7 +1522,7 @@ public sealed partial class FillBar : Form {
             placingBatch=VariantGallery.BatchKey(result);
             var focused=documents.First(d=>Json.Bool(d,"active"));
             bool background=!PendingPlacement.ActiveTarget(result,focused);
-            returnWait=external?"external-idle":background?"cross-canvas":"active-canvas";
+            TraceReturn(external?"external-idle":background?"cross-canvas":"active-canvas");
             if(background || external){
                 if(!quietNow())throw new OperationCanceledException();
                 Photoshop.ReturnPermit.Value=quietNow;
@@ -1541,7 +1583,7 @@ public sealed partial class FillBar : Form {
                 foreach(var sibling in siblings){sibling.Selected=sibling.Id==(preferred??result).Id;sibling.Meta["layerId"]=layerId;}
             }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background,displayProof);result.Selected=VariantGallery.Number(result)==1;}
             lastPropertiesContext=null;propertiesContextReadAt=DateTime.MinValue;
-            result.Pending=false;result.Meta.Remove("placementStarted");placementPolling.Complete(result.Id);
+            result.Pending=false;result.Meta.Remove("placementStarted");placementPolling.Complete(result.Id);TraceReturn("loaded");
             timing.Stage(PhotoshopDiagnosticStage.PlacementComplete);
             try{SaveResults();CompleteDisplay(result,displayProof);}
             catch(Exception persist){
@@ -1562,16 +1604,17 @@ public sealed partial class FillBar : Form {
         catch(OperationCanceledException){
             if(timing!=null)timing.Deferred();
             if(closing || IsDisposed || preparingUpdate)return;
+            TraceReturn("interrupted");
             if(explicitRequest)placementPolling.Wait(pendingKey,DateTime.UtcNow);
             ReturnStatus("等待操作结束后自动回填","waiting");
         }
-        catch(PhotoshopBusyException){placementPolling.Wait(pendingKey,DateTime.UtcNow);if(timing!=null)timing.Deferred();ReturnStatus("结果已保存 · PS 忙碌，稍后自动重试载入","waiting");}
+        catch(PhotoshopBusyException){TraceReturn("ps-busy");placementPolling.Wait(pendingKey,DateTime.UtcNow);if(timing!=null)timing.Deferred();ReturnStatus("结果已保存 · PS 忙碌，稍后自动重试载入","waiting");}
         catch(Exception ex){
             if(attempted!=null && !attempted.Pending && !PendingPlacement.Detached(attempted)){
                 WindowStateLog("placement display: "+SafeLog.Error(ex));
                 ReturnStatus("已回填 · 进度显示暂未更新","partial");return;
             }
-            returnWait="placement-error";
+            TraceReturn("placement-error");
             if(timing!=null)timing.Failed();
             if(attempted==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);
             else if(placementPolling.Failed(attempted.Id,DateTime.UtcNow)){

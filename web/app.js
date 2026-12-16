@@ -1,6 +1,17 @@
 'use strict';
 (() => {
   const $ = id => document.getElementById(id), native = !!(window.chrome && chrome.webview);
+  // Normal placement runs automatically. Manual retry belongs to a paused result.
+  window.recastPlacementText = data => {
+    if(data.placementPaused)return '回填已暂停 · 可重试';
+    const failure=Number(data.batchFailed)>0?` · ${data.batchFailed} 张生成失败`:'';
+    if(data.placementRunning)return '正在回填…'+failure;
+    const reason=({crop:'完成或取消裁剪后自动回填',editing:'结束编辑后自动回填',modal:'关闭 PS 对话框后自动回填',
+      dialog:'关闭 PS 弹窗后自动回填',input:'操作间隙自动回填','quiet-gap':'操作间隙自动回填',
+      'other-app':'空闲后自动回填','canvas-read':'读取画布后自动回填',interaction:'操作结束后自动回填',
+      'placement-error':'回填暂未成功，稍后自动重试','ps-busy':'PS 忙碌，稍后自动回填'})[data.placementWait];
+    return (reason || (data.placementQueued?'已排队 · 将自动回填':'已保存 · 将自动回填'))+failure;
+  };
   let activeJobId = null, placementLocked = false, requestingPlacement = false;
   const pending = new Map(); let sequence = 0, settings = {}, models = [], key = '', busy = false, opening = false, switching = false, settingsSaving = false;
   let settingsAttempt = null, settingsBaseline = '', composing = false;
@@ -14,7 +25,7 @@
     busy=generating||smartOutpaintInFlight||(working&&!acceptsNext);
     const waiting = !hostTaskBusy && hostPendingCount > 0;
     const compact=document.body.classList.contains('taskbar-resting');
-    $('generate').hidden = busy || (working&&compact); $('cancel').hidden = !busy && !(working&&compact);
+    $('generate').hidden = busy || (working&&compact); $('cancel').hidden = waiting || (!busy && !(working&&compact));
     const queue=$('queue-open');
     if(queue){queue.hidden=(!tasks.length&&!interrupted.length&&!returnList.length)||compact;queue.textContent=tasks.length>1?'任务 '+tasks.length:tasks.length||returnList.length?'任务':'恢复';}
     $('cancel').disabled = waiting || stopping || !hostTaskBusy;
@@ -72,8 +83,9 @@
         }
         list.append(row);
       }
-      const desc=`${group.document} · ${String(group.created||'').slice(11,19)} · ${group.running?'回填中':group.queued?'已排队':group.paused?'已暂停 '+group.paused+' 张，可重试':'待回填 '+group.count}`;
+      const desc=`${group.document} · ${String(group.created||'').slice(11,19)} · ${group.running?'回填中':group.queued?'已排队':group.paused?'已暂停 '+group.paused+' 张，可重试':'自动回填中 · '+group.count+' 张'}`;
       if(row.firstChild.textContent!==desc)row.firstChild.textContent=desc;
+      row.children[1].textContent=group.paused?'重试':'优先回填';
       row.title=desc+' · '+group.id.slice(-6);row.children[1].disabled=group.queued||group.running;row.children[2].disabled=group.running;
     }
     for(const item of interrupted){
@@ -198,7 +210,7 @@
       hostTaskBusy = !!message.busy; hostPendingCount = Math.max(0, Number(message.pending) || 0);
       syncJob(); progress(message);
       placementLocked = !!message.pending && !!(message.placementQueued || message.placementRunning);
-      $('place').hidden = !message.pending;
+      $('place').hidden = !message.pending || !message.placementPaused;
       $('place').disabled = requestingPlacement || placementLocked;
       $('place').textContent = placementLocked ? (message.placementQueued ? '已排队' : '回填中') : `重试载入 (${message.pending})`; return;
     }

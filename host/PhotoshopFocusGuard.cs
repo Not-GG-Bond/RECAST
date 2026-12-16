@@ -78,9 +78,20 @@ internal sealed class PhotoshopFocusGuard:IDisposable {
             hookReady.Set();
         }
     }
+    [StructLayout(LayoutKind.Sequential)]struct LastInput {public uint Size,Time;}
+    [DllImport("user32.dll")]static extern bool GetLastInputInfo(ref LastInput input);
+    // Keep the input path unchanged when no automatic placement is pending.
+    internal readonly PlacementMotion Motion=new PlacementMotion();
+    internal volatile bool WatchPlacement;
+    static readonly int TimeOffset=(int)Marshal.OffsetOf(typeof(MouseData),"Time");
     IntPtr OnMouse(int code,IntPtr message,IntPtr data){
         try{
             int kind=message.ToInt32();
+            if(code>=0 && WatchPlacement){
+                var input=new LastInput{Size=8};
+                bool hover=kind==0x0200 && GetLastInputInfo(ref input);
+                Motion.Observe(unchecked((uint)Marshal.ReadInt32(data,TimeOffset)),hover,input.Time);
+            }
             if(code>=0 && (kind==WmLButtonDown || kind==WmRButtonDown || kind==WmMButtonDown || kind==WmXButtonDown)){
                 MouseData mouse=(MouseData)Marshal.PtrToStructure(data,typeof(MouseData));HandleClick(WindowFromPoint(mouse.Point));
             }

@@ -92,6 +92,25 @@ class TaskbarRestHostTests:Form {
                 Invoke("SetTaskbarResting",false);ResetDwell();timer.Start();await Task.Delay(300);
                 Invoke("SetTaskbarResting",true);Invoke("SetTaskbarResting",false);await Task.Delay(300);
                 Check(!(bool)Get("taskbarResting"),"rapid restore discards the earlier idle deadline");timer.Stop();
+                if(BuildInfo.Version!="0.3.95"){
+                    Invoke("SetTaskbarResting",true);await Task.Delay(350);
+                    await Eval(@"window.returnState=(extra)=>{
+                        const data={status:'已保存',stage:'partial',batchId:'qa',batchTotal:2,batchLoaded:0,batchFailed:1,
+                            pending:1,busy:false,taskbarResting:true,returnList:[],taskList:[],...extra};
+                        chrome.webview.dispatchEvent(new MessageEvent('message',{data}));
+                        const summary=document.querySelector('#taskbar-rest-bar .rest-summary');
+                        return {label:summary.textContent,hide:document.getElementById('rest-retry').hidden,
+                            fullHidden:document.getElementById('place').hidden};
+                    };");
+                    Check(await Eval("(()=>{const r=returnState({placementWait:'input'});return r.hide&&r.fullHidden&&r.label.includes('自动回填')&&r.label.includes('1 张生成失败');})()") == "true", "partial success needs no retry in either view");
+                    Check(await Eval("document.getElementById('cancel').hidden && !document.querySelector('#taskbar-rest-bar .rest-summary').title.includes('重试')") == "true", "auto-wait never presents a disabled stop or a retry tooltip");
+                    Check(await Eval("returnState({placementWait:'editing'}).label.includes('结束编辑后自动回填')") == "true", "input wait explains automatic resume");
+                    Check(await Eval("returnState({placementWait:'crop'}).label.includes('裁剪')") == "true", "crop wait explains the actual blocker");
+                    Check(await Eval("returnState({placementRunning:true}).label.includes('正在回填')") == "true", "placement running is visible");
+                    Check(await Eval("(()=>{const r=returnState({placementPaused:true});return !r.hide&&!r.fullHidden&&r.label.includes('已暂停');})()") == "true", "pause retains recovery in both views");
+                    Check(await Eval("(()=>{const r=returnState({pending:0,batchLoaded:1,batchId:''});return r.hide&&r.fullHidden&&r.label.includes('已回填 1/2 张')&&r.label.includes('1 张生成失败');})()") == "true", "successful image reports loaded despite another request failure");
+                    Check(await Eval("qaErrors.length") == "0", "no errors while switching placement states");
+                }
                 File.WriteAllText(Path.Combine(folder,"timing.json"),Json.Encode(new{version=BuildInfo.Version,pollMs=timer.Interval,trials=trials,passed=passed}));
             }
             Console.WriteLine("RESULT "+passed+" PASS, 0 FAIL");

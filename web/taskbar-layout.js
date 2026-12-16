@@ -139,15 +139,15 @@
       if(/请先打开.*文档/.test(message)){warn('document');return;}
     }
     if(blocked)return;
-    const waiting=!data.busy&&((data.pending>0&&data.stage==='waiting')||(data.stage==='saved'&&data.placementStopped));
+    const waiting=!data.busy&&(data.pending>0||(data.stage==='saved'&&data.placementStopped));
     const ready=!data.busy&&!data.pending&&data.batchId&&data.batchLoaded>0&&data.batchTotal>1&&['complete','partial'].includes(data.stage);
     if(!active||(!waiting&&!ready)){if(displayed)dismissResults();if(data.busy)dismissed='';return;}
-    const id=waiting?`wait/${data.batchId}/${data.status}/${data.placementRunning}/${data.placementQueued}`:`batch/${data.batchId}/${data.batchLoaded}`;
+    const id=waiting?`wait/${data.batchId}/${data.status}/${data.pending}/${data.placementWait}/${data.placementPaused}/${data.placementRunning}/${data.placementQueued}`:`batch/${data.batchId}/${data.batchLoaded}`;
     if(id===displayed||id===dismissed)return;
     const serial=++version;displayed=id;guarded=waiting;
     thumbs.replaceChildren();resultBar.hidden=false;controls.classList.add('show-results');
-    useResult.hidden=waiting&&!data.pending;useResult.disabled=!waiting||!!(data.placementRunning||data.placementQueued);
-    if(waiting){noteResult(data.status);useResult.textContent='重新回填';return;}
+    useResult.hidden=waiting&&(!data.pending||!data.placementPaused);useResult.disabled=!waiting||!!(data.placementRunning||data.placementQueued);
+    if(waiting){noteResult(data.pending?window.recastPlacementText(data):data.status);useResult.textContent='重试回填';return;}
     noteResult('正在读取方案…');useResult.textContent='完成';
     try{
       const view=await window.aiFillChannelBridge.request('variants',{batchId:data.batchId});
