@@ -38,6 +38,9 @@ def run_release_test(name,folder):
     release=ROOT/'dist/AI-Fill'
     for filename in ('PSAIFill.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'):
         shutil.copy2(release/filename,OUT/filename)
+    # PSAIFill.exe contains the RECAST assembly identity; do not let an older
+    # test-results/RECAST.exe win assembly resolution during the live harness.
+    shutil.copy2(release/'PSAIFill.exe',OUT/'RECAST.exe')
     shutil.copytree(release/'presets',OUT/'presets',dirs_exist_ok=True)
     exe=OUT/(name+'.exe')
     settings_refs=['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',str(release/'PSAIFill.exe')]
@@ -55,7 +58,7 @@ def run_variant_gallery_test():
 if len(sys.argv)>1 and sys.argv[1]=='redraw':
     import os
     redraw_env=os.environ.copy()
-    redraw_env['PSAICANVAS_DATA_DIR']=str(OUT/'redraw-profile')
+    redraw_env['RECAST_DATA_DIR']=str(OUT/'redraw-profile')
     subprocess.run([str(compile_test('RedrawScopeTests.cs'))],check=True,env=redraw_env)
     subprocess.run([str(compile_test('PlacementPolicyTests.cs'))],check=True)
     raise SystemExit

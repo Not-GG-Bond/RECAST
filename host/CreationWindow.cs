@@ -85,7 +85,7 @@ public sealed partial class CodexChatWindow {
         foreach(string list in new[]{"conversations","removedConversations"})foreach(var entry in Json.Array(value,list).OfType<Dictionary<string,object>>()){
             string id=Json.Str(entry,"id");object summary=creationStore.Progress(id);if(summary!=null)entry["creationProgress"]=summary;
         }
-        value["draft"]=ActiveCreationProject().Draft;if(includeDraftImages)value["draftImages"]=ActiveCreationProject().DraftImages;value["fixedReferences"]=new object[0];if(creationBusy){value["busy"]=true;value["status"]=activeCreationConversation==session.ConversationId?creationStatus:"另一段创作正在后台处理；可以查看记录和写草稿";}return value;}
+        value["draft"]=ActiveCreationProject().Draft;if(includeDraftImages)value["draftImages"]=ActiveCreationProject().DraftImages;if(creationBusy){value["busy"]=true;value["status"]=activeCreationConversation==session.ConversationId?creationStatus:"另一段创作正在后台处理；可以查看记录和写草稿";}return value;}
     void CreationProgress(string status){if(Operation==null || !Operation.resultAction)creationStatus=status;Post(new{chat=CreationChatView()});}
     void RequireIdle(){if(creationBusy || creationResultBusy || session.Busy)throw new Exception("当前创作还在处理，请等待或停止。");if(creationHost==null)throw new Exception("请从新版RECAST任务栏打开创作。");}
     async Task<object> CreationCommand(string command,Dictionary<string,object> data){

@@ -12,7 +12,7 @@ OUT = ROOT / 'test-results' / 'focus-isolated'
 OUT.mkdir(parents=True, exist_ok=True)
 CSC = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
 WEBVIEW = (Path(sys.argv[2]) if len(sys.argv)>2 else ROOT/'.deps') / 'webview2'
-DIST = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/RECAST'
+DIST = Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/AI-Fill'
 refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll',
         str(DIST/'RECAST.exe'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.Core.dll'),

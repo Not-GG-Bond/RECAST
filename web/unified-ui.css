@@ -444,7 +444,7 @@
 }
 /* V9: two rows, one set of native controls in both sizes. */
 :root[data-ui=ios][data-theme] body.fill-taskbar.taskbar-composer {
-  --tile:56px;
+  --tile:48px;
   & .taskbar.composer-layout {
     & .composer-top {flex:0 0 6px!important;height:6px!important;min-height:6px!important;justify-content:center!important}
     & .composer-top :is(.composer-task-tools,.composer-utilities),& #reference-canvas,& .composer-preference,& #channel-model-trigger[data-channel=cloud] .model-logo {display:none!important}
@@ -460,7 +460,7 @@
     & .composer-controls #skills-open.has-skill {color:var(--link)}
     & .composer-cost {color:var(--quiet);font-size:13px;white-space:nowrap;margin-left:auto}
     & .composer-editor #references-panel:not([hidden]) {flex-direction:row!important;height:var(--tile)!important;gap:6px;align-items:center}
-    & .composer-editor #references-panel #reference-add {width:38px;height:50px;flex-basis:38px;border-radius:6px!important;order:2;rotate:-7deg;transition:rotate .16s,background .16s}
+    & .composer-editor #references-panel #reference-add {width:38px;height:46px;flex-basis:38px;border-radius:6px!important;order:2;rotate:-7deg;transition:rotate .16s,background .16s}
     & .composer-editor #references-panel:has(.reference-card) #reference-add,& .composer-editor #references-panel:hover #reference-add {rotate:none}
     & .composer-editor #references-panel #reference-add[aria-expanded=true] {background:color-mix(in srgb,var(--link) 25%,var(--paper))!important}
     & #references-panel #reference-list .reference-card {width:44px!important;min-width:44px!important;flex-basis:44px!important;border-radius:7px!important}

@@ -91,8 +91,14 @@ public sealed partial class CodexChatWindow : Form {
                 case "ui-appearance":string appearance=InterfacePreferences.Set(folder,Json.Str(data,"appearance"));if(appearanceChanged!=null)appearanceChanged(appearance);UpdateAppearance(appearance);break;
                 case "ui-theme":string theme=InterfacePreferences.SetTheme(folder,Json.Str(data,"theme"));if(themeChanged!=null)themeChanged(theme);UpdateTheme(theme);break;
                 case "chat-capture-current":
-                    if(string.IsNullOrEmpty(CreationProjectNow().Scene.captureFile))await CreationCommand("creation-capture",new System.Collections.Generic.Dictionary<string,object>{{"kind","current"}});
-                    var currentScene=CreationProjectNow().Scene;value=new{name=currentScene.targetName,dataUrl=Json.Str(creationStore.Capture(currentScene.captureFile),"image")};break;
+                    if(creationHost==null) {
+                        if(captureCurrent==null)throw new Exception("请从新版 RECAST 任务栏打开对话框。");
+                        var captured=Json.Object(Json.Encode(await captureCurrent()));captured["source"]="upload";value=captured;
+                    } else {
+                        if(string.IsNullOrEmpty(CreationProjectNow().Scene.captureFile))await CreationCommand("creation-capture",new System.Collections.Generic.Dictionary<string,object>{{"kind","current"}});
+                        var currentScene=CreationProjectNow().Scene;value=new{name=currentScene.targetName,dataUrl=Json.Str(creationStore.Capture(currentScene.captureFile),"image")};
+                    }
+                    break;
                 case "chat-copy-current":
                     if(copyCurrent==null)throw new Exception("请从新版 RECAST 任务栏打开对话框。");
                     value=await copyCurrent();break;
@@ -103,7 +109,16 @@ public sealed partial class CodexChatWindow : Form {
                     value=ImagePreviewWindow.ShowImage(this,folder,previewName,previewData);break;
                 case "chat-init":if(creationHost!=null)creationConfiguration=await creationHost("configuration",new System.Collections.Generic.Dictionary<string,object>());ready=true;value=InitialView();ConnectQuietly();break;
                 case "chat-first-paint":session.MarkPaint(Json.Str(data,"id"),Convert.ToInt64(data["time"]));break;
-                case "chat-send":await CreationSend(data);ClearUpdateImages();break;
+                case "chat-send":
+                    // The production window is opened with the RECAST creation host,
+                    // but keep the window usable as a standalone Codex conversation
+                    // for diagnostics, recovery, and embedded host tests.
+                    if(creationHost!=null)await CreationSend(data);
+                    else {
+                        long clickedMs=0;long.TryParse(Convert.ToString(data.ContainsKey("clickedMs")?data["clickedMs"]:0),out clickedMs);
+                        await session.Send(Json.Str(data,"text"),Json.Str(data,"model"),Json.Array(data,"images"),Json.Str(data,"effort"),Json.Str(data,"skillPath"),null,clickedMs);
+                    }
+                    ClearUpdateImages();break;
                 case "creation-recover":case "creation-retry-discussion":case "creation-retry-planning":case "creation-restore-request":case "creation-review":case "creation-capture":case "creation-next":case "creation-select-scene":case "creation-select-version":case "creation-rules":case "creation-remove-reference":case "creation-generate":case "creation-fill":case "creation-refresh":value=await CreationCommand(Json.Str(message,"command"),data);break;
                 case "chat-reference-unpin":session.UnpinReference(Convert.ToInt32(data["number"]),Json.Str(data,"referenceFile"));value=CreationChatView();break;
                 case "chat-skill":session.SetSkill(Json.Str(data,"path"));break;
@@ -146,8 +161,14 @@ public sealed partial class CodexChatWindow : Form {
                     if(SaveCreationDraft(draftData)){if(data.ContainsKey("images"))session.SetDraftImages(Json.Array(data,"images"));session.SetDraft(Json.Str(data,"text"));}break;
                 case "chat-update-draft-restored":ClearUpdateImages();break;
                 case "chat-pin":TopMost=Json.Bool(data,"pinned");value=TopMost;break;
-                case "chat-use":throw new Exception("请在创作中讨论后直接生成，无需复制提示词。");
-                case "chat-generate":value=await CreationCommand("creation-generate",data);break;
+                case "chat-use":
+                    if(usePrompt==null)throw new Exception("当前对话未连接 RECAST 任务栏。");
+                    usePrompt(session.Transfer(Json.Str(data,"messageId"),Json.Str(data,"selectedText")));break;
+                case "chat-generate":
+                    var transfer=session.Transfer(Json.Str(data,"messageId"),Json.Str(data,"selectedText"));
+                    if(generatePrompt!=null)value=await generatePrompt(transfer);
+                    else value=await CreationCommand("creation-generate",data);
+                    break;
                 case "chat-copy":Clipboard.SetText(Json.Str(data,"text"));break;
                 case "chat-link":
                     Uri link;if(!Uri.TryCreate(Json.Str(data,"url"),UriKind.Absolute,out link) || (link.Scheme!="https" && link.Scheme!="http"))throw new Exception("仅支持打开 HTTP 或 HTTPS 链接。");

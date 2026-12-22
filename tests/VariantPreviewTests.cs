@@ -22,8 +22,8 @@ class VariantPreviewTests {
     static void Test(string parent){
         string folder=Path.Combine(parent,"preview-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
         string largeBase;using(var original=Solid(2560,1600,Blue))largeBase=VariantPreview.SaveBackground(folder,"large",Url(original));
-        Check(Path.GetFileName(largeBase)==largeBase && largeBase.EndsWith("-base.png") && File.Exists(Path.Combine(folder,".ai-fill-previews",largeBase)),"background is stored using a safe basename in the result-local preview directory");
-        using(var background=new Bitmap(Path.Combine(folder,".ai-fill-previews",largeBase)))Check(background.Width==1280 && background.Height==800 && Near(background.GetPixel(640,400),Blue),"full document background is capped at 1280 pixels with aspect and source color retained");
+        Check(Path.GetFileName(largeBase)==largeBase && largeBase.EndsWith("-base.png") && File.Exists(Path.Combine(folder,".recast-previews",largeBase)),"background is stored using a safe basename in the result-local preview directory");
+        using(var background=new Bitmap(Path.Combine(folder,".recast-previews",largeBase)))Check(background.Width==1280 && background.Height==800 && Near(background.GetPixel(640,400),Blue),"full document background is capped at 1280 pixels with aspect and source color retained");
         int files=Directory.GetFiles(folder,"*",SearchOption.AllDirectories).Length;
         foreach(string invalid in new[]{"","..","../escape","..\\escape","C:\\escape","/escape","bad:name","bad\0name","trailing."," spaces "}) {
             string saved;using(var image=Solid(16,16,Blue))saved=VariantPreview.SaveBackground(folder,invalid,Url(image));
@@ -35,16 +35,16 @@ class VariantPreviewTests {
         string patch=Path.Combine(folder,"patch.png");
         using(var image=Solid(40,30,Red)){using(var g=Graphics.FromImage(image)){g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;g.FillRectangle(Brushes.Transparent,10,10,20,10);}File.WriteAllBytes(patch,Png(image));}
         var meta=Meta(basename,frame,new double[]{60,40,100,70});
-        byte[] beforePatch=File.ReadAllBytes(patch),beforeBase=File.ReadAllBytes(Path.Combine(folder,".ai-fill-previews",basename));string beforeMeta=Json.Encode(meta);
+        byte[] beforePatch=File.ReadAllBytes(patch),beforeBase=File.ReadAllBytes(Path.Combine(folder,".recast-previews",basename));string beforeMeta=Json.Encode(meta);
         using(var image=Decode(VariantPreview.Thumbnail(patch,meta))) {
             Check(image.Width==320 && image.Height==200,"full preview uses a bounded 320x200 PNG frame");
             Check(Near(At(image,20,20,frame),Blue) && Near(At(image,62,42,frame),Red) && Near(At(image,80,55,frame),Blue),"full background remains visible around a nonzero selection and through transparent patch pixels");
             Check(new[]{new Point(20,20),new Point(140,20),new Point(20,80),new Point(140,80),new Point(80,55)}.All(p=>Near(At(image,p.X,p.Y,frame),Blue,0)),"protected source core pixels keep their original RGB instead of checkerboard or generated colors");
         }
-        Check(beforePatch.SequenceEqual(File.ReadAllBytes(patch)) && beforeBase.SequenceEqual(File.ReadAllBytes(Path.Combine(folder,".ai-fill-previews",basename))) && beforeMeta==Json.Encode(meta),"thumbnail rendering never edits the saved patch, background or metadata");
+        Check(beforePatch.SequenceEqual(File.ReadAllBytes(patch)) && beforeBase.SequenceEqual(File.ReadAllBytes(Path.Combine(folder,".recast-previews",basename))) && beforeMeta==Json.Encode(meta),"thumbnail rendering never edits the saved patch, background or metadata");
         var full=Json.Object(Json.Encode(VariantPreview.FullPreview(patch,meta)));
         using(var image=Decode(Json.Str(full,"image")))Check(image.Width==160 && image.Height==100 && Near(image.GetPixel(20,20),Blue) && Near(image.GetPixel(62,42),Red) && Near(image.GetPixel(80,55),Blue),"explicit full preview uses scene geometry and real image data, not an enlarged thumbnail");
-        Check(beforePatch.SequenceEqual(File.ReadAllBytes(patch)) && beforeBase.SequenceEqual(File.ReadAllBytes(Path.Combine(folder,".ai-fill-previews",basename))) && beforeMeta==Json.Encode(meta),"full preview never changes the original result, sidecar or placement metadata");
+        Check(beforePatch.SequenceEqual(File.ReadAllBytes(patch)) && beforeBase.SequenceEqual(File.ReadAllBytes(Path.Combine(folder,".recast-previews",basename))) && beforeMeta==Json.Encode(meta),"full preview never changes the original result, sidecar or placement metadata");
         using(var image=Solid(40,30,Color.FromArgb(128,Red)))File.WriteAllBytes(patch,Png(image));
         Color blend=Color.FromArgb((Red.R*128+Blue.R*127+127)/255,(Red.G*128+Blue.G*127+127)/255,(Red.B*128+Blue.B*127+127)/255);
         using(var image=Decode(VariantPreview.Thumbnail(patch,meta)))Check(Near(At(image,80,55,frame),blend),"partial-alpha generated pixels composite over the original image rather than the preview checkerboard");
@@ -78,7 +78,7 @@ class VariantPreviewTests {
             Check(VariantPreview.Thumbnail(patch,malformed)==legacy,"invalid preferred placement cannot allocate an unbounded raster or hide behind otherwise valid ordinary bounds");
         }
         var missing=Meta("missing-base.png",frame,new double[]{60,40,100,70});Check(VariantPreview.Thumbnail(patch,missing)==legacy,"older or disconnected history without a background retains its legacy preview");
-        File.WriteAllBytes(Path.Combine(folder,".ai-fill-previews",basename),new byte[]{1,2,3,4});Check(VariantPreview.Thumbnail(patch,meta)==legacy,"corrupt background cannot crash or suppress an otherwise valid generated patch preview");
+        File.WriteAllBytes(Path.Combine(folder,".recast-previews",basename),new byte[]{1,2,3,4});Check(VariantPreview.Thumbnail(patch,meta)==legacy,"corrupt background cannot crash or suppress an otherwise valid generated patch preview");
         File.WriteAllBytes(patch,new byte[]{1,2,3});Check(VariantPreview.Thumbnail(patch,meta)=="","corrupt patch returns an empty safe preview");
 
         string wideBase;using(var image=Solid(500,100,Blue))wideBase=VariantPreview.SaveBackground(folder,"wide",Url(image));

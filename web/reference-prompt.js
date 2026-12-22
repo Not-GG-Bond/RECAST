@@ -2,7 +2,10 @@
 // Keep in sync with ReferenceInput.ValidateMentions. Explicit labels work
 // mid-sentence. For short 图N, distinguish verbs from compounds like 主图2.
 function referenceTokens(extra = '', capturePrefix = false) {
-  const prefix = /(?:[@＠](?:参考)?图|参考图|(?<![\p{L}\p{N}_])图|(?<=[用按以照看仿像与和或将把从到如同取据对让比给为选跟在是及换成参依、])图)/.source;
+  // Digits are intentionally allowed before a natural 图N token so adjacent
+  // labels such as 图1图2 remain two references. Chinese/Latin word
+  // compounds like 主图2 remain excluded by the letter/underscore guard.
+  const prefix = /(?:[@＠](?:参考)?图|参考图|(?<![\p{L}_])图|(?<=[用按以照看仿像与和或将把从到如同取据对让比给为选跟在是及换成参依、])图)/.source;
   return new RegExp((extra ? extra + '|' : '') + (capturePrefix ? '(' + prefix + ')' : prefix) + '([0-9]+)', 'gu');
 }
 

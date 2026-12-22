@@ -377,13 +377,33 @@
     if (!before.prompt && !before.references.length) return;
     importing = true; referenceBusy(); mentions.close();
     try {
+      // Clearing is a draft reset, not a settings reset. Capture the ordinary
+      // controls before the workflow change below; refreshModel() may restore
+      // the channel default while the hidden skill selector is being cleared.
+      const preservedCount = $('count').value;
+      const preservedCountExplicit = $('count').dataset.countExplicit;
+      const preservedMode = $('mode').value;
+      const preservedPromptMode = $('promptMode').value;
       references = []; referencesOpen = false;
       $('prompt').value = '';
       $('prompt').setSelectionRange(0, 0);
       $('prompt').dispatchEvent(new Event('input', { bubbles: true }));
-      // Before ui-init a clear also rejects any late, invisible skill selection.
-      if (!$('workflow').value) $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
-      renderReferences(false); rememberRemoval(before);
+      // A clear removes the selected skill as well as its hidden state, but it
+      // must not reset the user's ordinary mode/count preferences.
+      if ($('workflow').value) $('workflow').value = '';
+      $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
+      $('mode').value = preservedMode;
+      $('promptMode').value = preservedPromptMode;
+      $('count').value = preservedCount;
+      if (preservedCountExplicit !== undefined) $('count').dataset.countExplicit = preservedCountExplicit;
+      renderReferences(false);
+      // Clearing is a destructive reset, not a reference-removal checkpoint:
+      // Ctrl+Z must not resurrect a stale prompt or images that were already
+      // explicitly cleared by the user. Persist the empty taskbar draft and
+      // the empty native reference draft as one user-visible operation.
+      draftUndo = null;
+      status('已清空提示词与参考图');
+      window.recastSaveDraft?.();
       window.recastFlushDraft?.();
       if(native)await request('reference-draft',{references:[]});
       await updateLayout();
@@ -816,7 +836,7 @@
     const invalidReference=()=>Array.from($('prompt').value.matchAll(referenceTokens('（参考图已移除）')))
       .find(token=>!token[1] || !references.some(reference=>Number(reference.mentionId)===Number(token[1])));
     if(invalidReference()){
-      await reject('提示词中有失效的参考图，请重新选择。');
+      await reject('提示词中有已移除的参考图，请重新选择。');
       if(!chatRequestId)window.recastSafety?.warn('reference',()=>{
         const token=invalidReference();if(token)mentions.replaceMissing(token.index,token.index+token[0].length);
       });

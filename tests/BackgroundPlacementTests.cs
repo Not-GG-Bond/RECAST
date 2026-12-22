@@ -31,9 +31,9 @@ class BackgroundPlacementTests {
             Check(Convert.ToBoolean(Run(target+"var l=g.layers[2],r=new ActionReference();r.putIdentifier(charIDToTypeID('Lyr '),l.id);r.putIdentifier(charIDToTypeID('Dcmn'),d.id);return executeActionGet(r).getObjectValue(stringIDToTypeID('smartObjectMore')).getInteger(stringIDToTypeID('comp'))==="+second["containerCompId"]+";")),"The background batch layer actually displays the newly arrived native comp");
             string queueFolder=Path.Combine(folder,"queue");Directory.CreateDirectory(Path.Combine(queueFolder,"outputs"));
             File.Copy(patch,Path.Combine(queueFolder,"outputs","queued.png"));
-            string originalDataFolder=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");
+            string originalDataFolder=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");
             try{
-                Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",queueFolder);
+                Environment.SetEnvironmentVariable("RECAST_DATA_DIR",queueFolder);
                 using(var signal=new System.Threading.EventWaitHandle(false,System.Threading.EventResetMode.AutoReset))using(var bar=new FillBar(signal)){
                     singleMeta["resolutionWarning"]=GenerationPlan.ResolutionWarning("4K",256,160);
                     var result=new FillResult{Id="queued",File="queued.png",Meta=singleMeta,Pending=true,Created=DateTime.UtcNow.ToString("s")};
@@ -54,7 +54,7 @@ class BackgroundPlacementTests {
                     Check(!result.Pending && progress.Percent==100 && progress.Failed==1 && (string)typeof(FillBar).GetField("stage",fields).GetValue(bar)=="partial" && phase.Contains("1/2") && phase.Contains("network failure"),"Delayed real Photoshop placement retains the partial-batch error and settles progress instead of replacing it with all-loaded");
                     Check(WorkingState()==working,"Partial-batch queue completion also preserves the other document's editing state");
                 }
-            }finally{Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",originalDataFolder);}
+            }finally{Environment.SetEnvironmentVariable("RECAST_DATA_DIR",originalDataFolder);}
         }catch(Exception e){Console.WriteLine("FAIL: "+e);Environment.ExitCode=1;}
         finally{if(session!=null)Run("var s="+Json.Encode(session)+";for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].id===s.a || app.documents[i].id===s.b)app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===s.previous)app.activeDocument=app.documents[i];return true;");}
     }

@@ -27,6 +27,21 @@
 :root[data-ui][data-theme] body.chat-studio #creation-generate{padding:0 6px;font-size:11px}
 }
 
+/* The compact chat window has only 441 CSS px of usable height at a 480 px
+   native window size. Keep the composer on one row and leave the content
+   viewport room for the reasoning popover instead of letting flex overflow. */
+@media(max-width:550px){
+  :root[data-ui][data-theme] body.chat-studio footer{padding:1px 6px 2px}
+  :root[data-ui][data-theme] body.chat-studio #composer{padding:6px 8px 4px}
+  :root[data-ui][data-theme] body.chat-studio #input{min-height:32px;max-height:22vh}
+  :root[data-ui][data-theme] body.chat-studio .composer-hint{display:none}
+  :root[data-ui][data-theme] body.chat-studio #composer .controls{grid-template-columns:27px 27px 27px max-content minmax(0,1fr) max-content max-content 30px;grid-template-rows:30px;column-gap:3px;row-gap:0}
+  :root[data-ui][data-theme] body.chat-studio #composer .controls :is(#attach,#capture-current,#copy-current){width:27px;min-width:27px;height:27px}
+  :root[data-ui][data-theme] body.chat-studio #composer .controls #creation-generate{font-size:10px;padding:0 5px}
+  :root[data-ui][data-theme] body.chat-studio #composer .controls #effort-toggle{height:27px;max-width:66px;padding:0 5px}
+  :root[data-ui][data-theme] body.chat-studio #composer .controls :is(#send,#stop){width:30px;min-width:30px;height:30px}
+}
+
 #creation-context-references figure{display:grid;grid-template-columns:1fr 23px 23px;align-items:center;gap:3px;padding:5px;border:1px solid var(--border);border-radius:9px;background:var(--surface)}
 #creation-context-references figure img{grid-column:1/-1;width:94px;height:42px}
 #creation-context-references figcaption{white-space:nowrap;font-size:11px}

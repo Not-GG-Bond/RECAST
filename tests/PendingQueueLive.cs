@@ -25,7 +25,7 @@ class PendingQueueLive {
         var input=Json.Object(File.ReadAllText(args[0]));
         string folder=Json.Str(input,"folder"),profile=Path.Combine(folder,"isolated-profile");
         Directory.CreateDirectory(Path.Combine(profile,"outputs"));
-        Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",profile);
+        Environment.SetEnvironmentVariable("RECAST_DATA_DIR",profile);
         Environment.SetEnvironmentVariable("PSAIFILL_STARTUP_MODE","bridge");
         try{
             var a=(Dictionary<string,object>)input["a"];var b=(Dictionary<string,object>)input["b"];

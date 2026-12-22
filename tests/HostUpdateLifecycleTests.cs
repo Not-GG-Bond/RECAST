@@ -60,7 +60,7 @@ public sealed class HostUpdateLifecycleTests:Form
     }
     async Task Run(){
         try{
-            Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",profile);Environment.SetEnvironmentVariable("PSAIFILL_STARTUP_MODE","webview");Environment.SetEnvironmentVariable("PSAIFILL_PROPERTIES_PORT","0");
+            Environment.SetEnvironmentVariable("RECAST_DATA_DIR",profile);Environment.SetEnvironmentVariable("PSAIFILL_STARTUP_MODE","webview");Environment.SetEnvironmentVariable("PSAIFILL_PROPERTIES_PORT","0");
             bar=new FillBar(new EventWaitHandle(false,EventResetMode.AutoReset));IntPtr handle=bar.Handle;
             await (Task)Invoke("Initialize");web=(WebView2)Get("web");
             ((System.Windows.Forms.Timer)Get("timer")).Stop();

@@ -37,7 +37,7 @@ class ClipboardEntryTests {
     }
     [STAThread] static void Main(string[] args){
         string folder=Path.GetFullPath(args[0]), script=Path.GetFullPath(args[1]);
-        Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",Path.Combine(folder,"profile"));
+        Environment.SetEnvironmentVariable("RECAST_DATA_DIR",Path.Combine(folder,"profile"));
         Environment.SetEnvironmentVariable("PSAIFILL_PROPERTIES_PORT","0");
         Application.EnableVisualStyles();
         using(var wake=new EventWaitHandle(false,EventResetMode.AutoReset))using(var bar=new FillBar(wake)){

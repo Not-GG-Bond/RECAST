@@ -95,6 +95,34 @@
   }
   function notice(text = '') { $('notice').textContent = text; $('notice').hidden = !text; }
   function disabled(element, value) { value=!!value; if(element.disabled!==value)element.disabled=value; }
+  function selectedReplyText(card) {
+    const selection = window.getSelection();
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed) return '';
+    const range = selection.getRangeAt(0), text = card.querySelector('.text');
+    if (!text || !text.contains(range.commonAncestorContainer)) return '';
+    const start = range.startContainer, end = range.endContainer;
+    if (!text.contains(start) || !text.contains(end)) return '';
+    return selection.toString().replace(/\u00a0/g, ' ').trim();
+  }
+  function replySelection(card) { return selectedReplyText(card) || card.rawText || ''; }
+  async function useReply(card) {
+    if (!card?.dataset.messageId || !card.rawText?.trim()) return;
+    try {
+      await request('chat-use', { messageId: card.dataset.messageId, selectedText: selectedReplyText(card) });
+      notice('已填入提示词');
+    } catch (error) { notice(error.message); }
+  }
+  async function generateReply(card, button) {
+    if (!card?.dataset.messageId || !card.rawText?.trim() || generationPending || generationBusy) return;
+    generationPending = true; button.disabled = true; controls();
+    const selected = selectedReplyText(card);
+    try {
+      await request('chat-generate', { messageId: card.dataset.messageId, selectedText: selected });
+      notice(selected ? '选中文字开始生图' : '这段回复开始生图');
+    }
+    catch (error) { notice(error.message); }
+    finally { generationPending = false; controls(); }
+  }
   function controls() {
     creationControls();
     const busy = !!view.busy || sending || conversationPending || creationActionPending;
@@ -273,7 +301,11 @@
         if (message.role === 'assistant') {
           const tools = document.createElement('div'); tools.className = 'tools';
           const copy = document.createElement('button'); copy.textContent = '复制回复'; copy.onclick = () => run(() => request('chat-copy', { text: card.rawText }));
-          tools.append(copy); card.append(tools);
+          const fill = document.createElement('button'); fill.textContent = '填入提示词'; fill.title = '将选中的文字填入 RECAST 提示词；未选择时使用可识别的完整提示词';
+          fill.onclick = () => run(() => useReply(card));
+          const generate = document.createElement('button'); generate.className = 'chat-generate'; generate.textContent = '直接生成'; generate.title = '使用选中的文字生成；未选择时使用整段回复';
+          generate.onclick = () => run(() => generateReply(card, generate));
+          tools.append(copy, fill, generate); card.append(tools);
         }
         cards.set(message.id, card); log.append(card);
       }
@@ -449,7 +481,17 @@
   }
   async function captureCurrent() {
     if (sending || importing || conversationPending || creationActionPending) return;
-    await creationCommand('creation-capture',{kind:'current'});
+    importing = true; controls(); notice();
+    try {
+      const snapshot = await request('chat-capture-current');
+      const current = await prepareReferenceData(snapshot);
+      current.source = snapshot.source === 'upload' ? 'upload' : 'canvas';
+      const existing = files.find(file => file.source === 'canvas');
+      files = [current, ...files.filter(file => file.source !== 'canvas')];
+      attachments();
+      notice(existing ? '已更新当前画面快照' : '已添加当前画面快照');
+    } catch (error) { notice(error.message); }
+    finally { importing = false; controls(); }
   }
   async function addFiles(incoming) {
     if (sending || importing || conversationPending || creationActionPending) { notice(conversationPending ? '正在切换对话，请稍后再添加图片。' : sending ? '消息正在发送，请稍后再添加图片。' : '正在导入图片，请稍后再添加。'); return; }

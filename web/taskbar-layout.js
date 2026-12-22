@@ -90,7 +90,7 @@
   }
   let canvasSelection;
   function warn(reason,repair){
-    if(reason==='reference')showBlock(reason,'提示词中有失效的参考图','重新选择',()=>{clearBlock();repair();});
+    if(reason==='reference')showBlock(reason,'提示词中有已移除的参考图','重新选择',()=>{clearBlock();repair();});
     if(reason==='scope')showBlock(reason,'请先在 PS 中建立选区','修改范围',()=>{
       clearBlock();extra.open=true;if(options.hidden)quantity.click();
       requestAnimationFrame(()=>{scope.focus();scope.scrollIntoView({block:'nearest'});});

@@ -16,7 +16,7 @@ class PropertiesBatchSafetyTests {
     static object Wait(Task<object> task){var until=DateTime.UtcNow.AddSeconds(5);while(!task.IsCompleted && DateTime.UtcNow<until){Application.DoEvents();Thread.Sleep(5);}if(!task.IsCompleted)throw new Exception("UI dispatch timed out");return task.GetAwaiter().GetResult();}
     [STAThread]static void Main(string[] args){try{Run(Path.GetFullPath(args[0]));}catch(Exception ex){Console.WriteLine("FAIL: "+ex.Message);Environment.ExitCode=1;}}
     static void Run(string folder){
-        Directory.CreateDirectory(folder);Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
+        Directory.CreateDirectory(folder);Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
         string source=Path.Combine(folder,"result.png");using(var image=new Bitmap(16,16))image.Save(source);
         string baseFile;
         using(var image=new Bitmap(160,100))using(var stream=new MemoryStream()){using(var g=Graphics.FromImage(image))g.Clear(Color.FromArgb(30,90,150));image.Save(stream,System.Drawing.Imaging.ImageFormat.Png);baseFile=VariantPreview.SaveBackground(folder,"batch-preview","data:image/png;base64,"+Convert.ToBase64String(stream.ToArray()));}

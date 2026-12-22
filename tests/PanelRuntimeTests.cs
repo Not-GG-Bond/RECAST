@@ -29,7 +29,7 @@ class PanelRuntimeTests {
         string log=Path.Combine(profile,"window.log");if(File.Exists(log))File.Delete(log);
         File.WriteAllText(Path.Combine(profile,"settings.json"),"{\"baseUrl\":\"http://127.0.0.1:1/v1\",\"imageModel\":\"image-test\"}");File.WriteAllText(Path.Combine(profile,"results.json"),"[]");
         string executable=Path.Combine(root,"dist","AI-Fill","PSAIFill.exe");
-        var start=new ProcessStartInfo(executable){UseShellExecute=false,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(executable)};start.EnvironmentVariables["PSAICANVAS_DATA_DIR"]=profile;
+        var start=new ProcessStartInfo(executable){UseShellExecute=false,WindowStyle=ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(executable)};start.EnvironmentVariables["RECAST_DATA_DIR"]=profile;
         using(var host=Process.Start(start))try{
             IntPtr panel=IntPtr.Zero;
             Check(WaitFor(()=>{if(host.HasExited)return false;panel=Panel(photoshop.MainWindowHandle,host.Id);return panel!=IntPtr.Zero && IsWindowVisible(panel);},15000),"real taskbar stays visible inside Photoshop across foreground changes");

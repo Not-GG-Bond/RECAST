@@ -66,7 +66,14 @@
   overflow: auto;
 }
 
-@media (max-width: 560px) { #composer .controls { column-gap: 3px; } }
+@media (max-width: 560px) {
+  #composer { --chat-action-size: 30px; --chat-controls-height: 30px; }
+  #composer .controls { column-gap: 3px; grid-template-columns: 27px 27px 27px max-content minmax(0, 1fr) max-content var(--chat-action-size); grid-template-rows: var(--chat-action-size); }
+  #composer .controls > .icon-button { width: 27px; min-width: 27px; max-width: 27px; height: 27px; }
+  #composer .controls > .round-button { width: var(--chat-action-size); min-width: var(--chat-action-size); max-width: var(--chat-action-size); height: var(--chat-action-size); min-height: var(--chat-action-size); max-height: var(--chat-action-size); }
+  #composer .controls > #effort-toggle { height: 28px; min-width: 48px; }
+  #composer .controls #send svg { width: 16px; height: 16px; }
+}
 
 /* Match the compact Codex reasoning control across the shared light/dark themes. */
 .turn-activity{max-width:800px;margin:-8px auto 22px;padding:0 0 5px;border-bottom:1px solid var(--border);color:var(--muted);font-size:12px;line-height:1.7}

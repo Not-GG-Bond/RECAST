@@ -24,7 +24,7 @@ static class HostRetirementTests {
         internal int Attempts;internal bool Broken=true;
         protected override void Dispose(bool disposing){if(disposing){Attempts++;if(Broken)throw new InvalidOperationException("fixture controller already unavailable");}base.Dispose(disposing);}
     }
-    static FillBar Bar(string folder){Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);return new FillBar(new EventWaitHandle(false,EventResetMode.AutoReset));}
+    static FillBar Bar(string folder){Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);return new FillBar(new EventWaitHandle(false,EventResetMode.AutoReset));}
     static void CleanupFailures(string root){
         string profile=Path.Combine(root,"faults");var bar=Bar(profile);
         var old=(WebView2)Get(bar,"web");var broken=new BrokenView();bar.Controls.Remove(old);Set(bar,"web",broken);bar.Controls.Add(broken);old.Dispose();

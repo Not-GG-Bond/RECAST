@@ -129,7 +129,7 @@ class WebViewReferenceTests : Form {
  for(const img of document.querySelectorAll('.reference-card img'))await img.decode();
  check(!document.querySelector('.reference-card select,.reference-card textarea,.reference-heading'),'Old reference form returned');
  await wait(()=>innerHeight===264);
- const strip=document.getElementById('references-panel'),stripHeight=strip.getBoundingClientRect().height,cardWidth=cards[0].getBoundingClientRect().width;check(stripHeight>=24 && stripHeight<=52 && cardWidth>=24 && cardWidth<=52,'Reference strip is not compact');
+ const strip=document.getElementById('references-panel'),stripHeight=strip.getBoundingClientRect().height,cardWidth=cards[0].getBoundingClientRect().width;check(stripHeight>=24 && stripHeight<=52 && cardWidth>=24 && cardWidth<=52,'Reference strip is not compact '+stripHeight+'x'+cardWidth);
  check(document.querySelectorAll('.reference-number')[0].textContent==='1' && document.querySelectorAll('.reference-number')[1].textContent==='2','Thumbnail numbers mismatch the reference payload');
  const picker=document.getElementById('reference-mentions'),options=()=>Array.from(document.querySelectorAll('.reference-option'));
  let submitted=0;chrome.webview.addEventListener('message',e=>{if(e.data.testGenerated)submitted++;});

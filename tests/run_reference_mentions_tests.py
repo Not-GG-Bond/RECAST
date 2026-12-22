@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'test-results' / ('reference-mentions-' + uuid.uuid4().hex[:8])
 OUT.mkdir(parents=True, exist_ok=True)
 CSC = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
-RELEASE=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/RECAST'
+RELEASE=Path(sys.argv[1]) if len(sys.argv)>1 else ROOT/'dist/AI-Fill'
 WEBVIEW = ROOT / '.deps/webview2'
 refs = ['System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll', str(RELEASE/'RECAST.exe'),
         str(WEBVIEW / 'lib/net462/Microsoft.Web.WebView2.Core.dll'),

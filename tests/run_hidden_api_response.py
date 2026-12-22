@@ -41,7 +41,7 @@ env = os.environ.copy()
 env.pop('PSAIFILL_VERIFY_FLOWITH_ONCE', None)
 env['PSAIFILL_STARTUP_MODE'] = 'webview'
 env['PSAIFILL_PROPERTIES_PORT'] = '0'
-env['PSAICANVAS_DATA_DIR'] = str(OUT / 'initial-profile')
+env['RECAST_DATA_DIR'] = str(OUT / 'initial-profile')
 startup = subprocess.STARTUPINFO()
 startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 startup.wShowWindow = 0

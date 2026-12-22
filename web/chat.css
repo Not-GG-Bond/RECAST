@@ -15,7 +15,7 @@ body,header{background:var(--bg)}
 #effort{appearance:none;-webkit-appearance:none;background:transparent;height:27px}
 #effort::-webkit-slider-runnable-track{height:13px;border-radius:20px;background:linear-gradient(to right,var(--accent) 0%,var(--accent) var(--effort-fill,0%),var(--border) var(--effort-fill,0%),var(--border) 100%)}
 #effort::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin-top:-6px;border-radius:50%;background:#fff;border:1px solid #d4d4d7;box-shadow:0 1px 3px #0002}
-@media(max-width:550px){header{padding:10px 12px}header span,.chat-mode{display:none}main{padding:20px 16px 8px}#state{padding:3px 16px}footer{padding:5px 10px 6px}.controls{gap:3px}.controls select{max-width:155px;flex-basis:155px}.message.user{margin-left:25px}#effort-toggle{padding:5px 7px}}
+@media(max-width:550px){header{padding:10px 12px}header span,.chat-mode{display:none}main{padding:20px 16px 8px}#state{padding:3px 16px}footer{padding:3px 8px 4px}.controls{gap:3px}.controls select{max-width:155px;flex-basis:155px}.message.user{margin-left:25px}#effort-toggle{padding:5px 7px}#composer{padding:8px 10px 6px}#input{min-height:44px;max-height:22vh}.composer-hint{margin-top:3px}}
 /* Image jobs remain independent of the Codex reply state. */
 #image-status{padding:5px 24px;font-size:10px;line-height:1.6;color:var(--accent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-shrink:0}.message .tools{flex-wrap:wrap}.message .tools .chat-generate{color:var(--accent);border:1px solid var(--border);border-radius:12px}#image-status.busy::before{content:'●';margin-right:6px;animation:pulse 1.2s infinite}
 .controls .capture-current-button{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}

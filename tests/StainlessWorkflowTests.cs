@@ -54,7 +54,7 @@ class StainlessWorkflowTests {
         }
     }
     static void Native(string folder,string apiUrl){
-        Directory.CreateDirectory(folder);Directory.CreateDirectory(Path.Combine(folder,"temp"));var docs=new List<int>();string old=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
+        Directory.CreateDirectory(folder);Directory.CreateDirectory(Path.Combine(folder,"temp"));var docs=new List<int>();string old=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
         try {
             Dictionary<string,object> selected=null;
             foreach(bool select in new[]{false,true}){
@@ -88,7 +88,7 @@ class StainlessWorkflowTests {
             }
         } finally {
             Ps("var previous=app.documents.length?app.activeDocument.id:0,ids=','+"+Json.Encode(docs)+".join(',')+',';for(var i=app.documents.length-1;i>=0;i--)if(ids.indexOf(','+app.documents[i].id+',')>=0)app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var j=0;j<app.documents.length;j++)if(app.documents[j].id===previous){app.activeDocument=app.documents[j];break;}return true;");
-            Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",old);
+            Environment.SetEnvironmentVariable("RECAST_DATA_DIR",old);
         }
     }
     [STAThread]static void Main(string[] args){try{Rules();DreaminaRouting();if(args.Length>0 && args[0]=="--rules-only")return;Native(Path.GetFullPath(args[0]),args[1]);}catch(Exception e){Console.WriteLine("FAIL: "+e);Environment.ExitCode=1;}}

@@ -11,7 +11,7 @@ class PropertiesPanelLiveTests {
     static string root;static Dictionary<string,object> session;static List<FillResult> results=new List<FillResult>();
     static Timer timer=new Timer{Interval=600};static HashSet<string> seen=new HashSet<string>();static int layer;
     static object Run(string code){try{return typeof(Photoshop).GetMethod("Run",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{code});}catch(TargetInvocationException ex){throw ex.InnerException??ex;}}
-    [STAThread]static void Main(string[] args){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);root=Path.GetFullPath(args[0]);Directory.CreateDirectory(root);Directory.CreateDirectory(Path.Combine(root,"outputs"));Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",root);
+    [STAThread]static void Main(string[] args){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);root=Path.GetFullPath(args[0]);Directory.CreateDirectory(root);Directory.CreateDirectory(Path.Combine(root,"outputs"));Environment.SetEnvironmentVariable("RECAST_DATA_DIR",root);
         try{
             session=(Dictionary<string,object>)Run("var old=app.documents.length?app.activeDocument.id:0;for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].name==='AI Fill PROPERTIES UI TEST'){app.documents[i].close(SaveOptions.DONOTSAVECHANGES);old=app.documents.length?app.activeDocument.id:0;}for(var i=0;i<app.documents.length;i++)if(app.documents[i].name==='4.psd')old=app.documents[i].id;var d=app.documents.add(UnitValue(640,'px'),UnitValue(480,'px'),72,'AI Fill PROPERTIES UI TEST',NewDocumentMode.RGB,DocumentFill.WHITE);return {original:old,test:d.id};");
             for(int i=1;i<=4;i++){

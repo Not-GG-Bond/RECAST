@@ -207,11 +207,12 @@ async function composePatch(image, mask, reference, plan, options = {}) {
   if (options.fullImage === true) options = { ...options, autoExpand: false };
   const crop = sourceCrop(plan, image.naturalWidth, image.naturalHeight);
   const smartTransparentOutpaint = options.smartOutpaint === true && options.autoExpand === true && plan.manualEdgeFill !== true;
-  // Apply zero-feather geometry on the document grid AFTER resampling RGB.
-  // A model-sized alpha mask would be resampled again by Photoshop placement,
-  // leaking a soft one-pixel rim into protected pixels and selection holes.
+  // Keep the returned API frame at its native/cropped pixel size. Photoshop
+  // placement already carries the document bounds separately; resizing here
+  // would throw away a native 2K/4K result before it reaches the layer. The
+  // hard mask still uses nearest-neighbour sampling to preserve its boundary.
   const hardSelection = options.fullImage !== true && options.autoExpand !== true && !(Number(plan.selectionFeatherFraction) > 0);
-  const geometry = patchCanvasDimensions(smartTransparentOutpaint || plan.sourceSize || hardSelection ? {width:plan.width,height:plan.height} : crop, plan, options.autoExpand === true), { width, height } = geometry;
+  const geometry = patchCanvasDimensions(smartTransparentOutpaint || plan.sourceSize ? {width:plan.width,height:plan.height} : crop, plan, options.autoExpand === true), { width, height } = geometry;
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';

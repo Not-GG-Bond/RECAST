@@ -54,7 +54,7 @@ async def main():
                 owned.append({'document_id':d['id'],'expected_name':d['name']})
             report['owned']=owned;record()
             inputs=OUT/'inputs.json';inputs.write_text(json.dumps({'a':owned[0],'b':owned[1],'folder':str(OUT),'profile':PROFILE,'selection':SELECTION}),'utf8')
-            process=await asyncio.create_subprocess_exec(str(exe),str(inputs),str(RELEASE),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,env=dict(os.environ,PSAICANVAS_DATA_DIR=str(OUT/'isolated-profile'),PSAIFILL_STARTUP_MODE='bridge'))
+            process=await asyncio.create_subprocess_exec(str(exe),str(inputs),str(RELEASE),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,env=dict(os.environ,RECAST_DATA_DIR=str(OUT/'isolated-profile'),PSAIFILL_STARTUP_MODE='bridge'))
             # A timeout is not retried or force-killed during an uncertain COM write.
             stdout,stderr=await process.communicate()
             (OUT/'production.log').write_bytes(stdout+stderr)

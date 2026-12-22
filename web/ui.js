@@ -5,6 +5,30 @@
   let restoringDraft=false, awaitingDraft=!!native, pendingDraftSave=false, saveDraft=()=>{};
   let draftSequence = 0, latestDraftId = '';
   const draftKey = 'recast-taskbar-draft';
+  // v1.2.7 renamed the local recovery key. Keep the old key as a one-time
+  // migration/compatibility alias so an upgrade cannot resurrect an outdated
+  // prompt or references, and so older installed WebViews are harmless.
+  const legacyDraftKey = 'ai-fill-taskbar-draft';
+  function readLocalDraft() {
+    try {
+      const current = localStorage.getItem(draftKey);
+      if (current !== null) return JSON.parse(current || '{}');
+      const legacy = localStorage.getItem(legacyDraftKey);
+      if (legacy === null) return {};
+      const value = JSON.parse(legacy || '{}');
+      localStorage.setItem(draftKey, JSON.stringify(value));
+      localStorage.removeItem(legacyDraftKey);
+      return value;
+    } catch { return {}; }
+  }
+  function writeLocalDraft(value) {
+    const serialized = JSON.stringify(value);
+    localStorage.setItem(draftKey, serialized);
+    // Keep a blank/identical legacy alias only while an older test or an
+    // already-open previous WebView may still read it. This is deliberately
+    // not an independent source of truth and is always overwritten together.
+    localStorage.setItem(legacyDraftKey, serialized);
+  }
   function warnDraft(text) {
     const label = document.getElementById('status');
     if (label) label.textContent = label.title = text;
@@ -51,11 +75,11 @@
       if (latestDraftId && data.id === latestDraftId) {
         if (!data.ok) warnDraft('草稿保存失败，请先复制提示词再退出。');
         else try {
-          const local = JSON.parse(localStorage.getItem(draftKey) || '{}');
+          const local = readLocalDraft();
           editedFields.clear(); editedSkillCounts.clear();
           if (local.pendingId === latestDraftId) {
             delete local.pendingId; delete local.pendingFields; delete local.pendingSkills;
-            localStorage.setItem(draftKey, JSON.stringify(local));
+            writeLocalDraft(local);
           }
         } catch { warnDraft('已保存到本机，但无法更新快速恢复副本。'); }
         latestDraftId = '';
@@ -101,7 +125,7 @@
   if (document.getElementById('prompt')) {
     const controls = ['prompt', 'count', 'mode', 'workflow', 'promptMode'];
     try {
-      const saved = JSON.parse(localStorage.getItem(draftKey) || '{}');
+      const saved = readLocalDraft();
       // Only unacknowledged edits outrank the host. A local file can never restore a PS session.
       if (native && saved.pendingId) {
         for (const id of saved.pendingFields || []) if (controls.includes(id)) editedFields.add(id);
@@ -139,7 +163,7 @@
       latestDraftId = native ? `ui-taskbar-${Date.now()}-${++draftSequence}` : '';
       const local = {...draft, workflow:draft.workflow==='move-repair'?'':draft.workflow, moveRepairSession:'',
         pendingId:latestDraftId, pendingFields:[...editedFields], pendingSkills:[...editedSkillCounts]};
-      try { localStorage.setItem(draftKey, JSON.stringify(local)); }
+      try { writeLocalDraft(local); }
       catch { warnDraft('快速恢复空间不足，请等待本机保存或复制提示词。'); }
       clearTimeout(timer);
       if (awaitingDraft) { pendingDraftSave=true;return; }

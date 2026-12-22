@@ -127,7 +127,7 @@ class FillIntegrationTests {
                 File.WriteAllText(Path.Combine(profile,"settings.json"),"{\"baseUrl\":\"http://127.0.0.1:1/v1\",\"imageModel\":\"image-test\"}");
                 File.WriteAllText(Path.Combine(profile,"results.json"),Json.Encode(new[]{new{Id="runtime-test",File="runtime-test.png",Meta=nativeMeta,Pending=true,Instruction="isolated test",Prompt="isolated test",Created=DateTime.Now.ToString("s")}}));
                 string executable=Path.Combine(Directory.GetParent(folder).Parent.FullName,"dist","AI-Fill","PSAIFill.exe");
-                var start=new System.Diagnostics.ProcessStartInfo(executable){UseShellExecute=false,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(executable)};start.EnvironmentVariables["PSAICANVAS_DATA_DIR"]=profile;
+                var start=new System.Diagnostics.ProcessStartInfo(executable){UseShellExecute=false,WindowStyle=System.Diagnostics.ProcessWindowStyle.Hidden,WorkingDirectory=Path.GetDirectoryName(executable)};start.EnvironmentVariables["RECAST_DATA_DIR"]=profile;
                 int layersBefore=Convert.ToInt32(Run("for(var i=0;i<app.documents.length;i++)if(app.documents[i].id==="+session["test"]+")return app.documents[i].layers.length;return 0;"));
                 foregroundBefore=GetForegroundWindow();
                 using(var host=System.Diagnostics.Process.Start(start))try {

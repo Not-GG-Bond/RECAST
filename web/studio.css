@@ -303,7 +303,8 @@
 :root[data-ui=ios][data-theme] .taskbar-composer #cancel[data-symbol=stop].symbol-only::after{content:'停止';display:block!important;font:11px/1 'Microsoft YaHei UI',sans-serif;white-space:nowrap}
 
 /* Larger reference targets, neutral lighter surfaces, unchanged saved window. */
-:root[data-ui=ios][data-theme] .taskbar-composer .composer-top{--reference-size:46px;min-height:var(--reference-size);height:var(--reference-size)}
+:root[data-ui=ios][data-theme] .taskbar-composer{--reference-size:46px}
+:root[data-ui=ios][data-theme] .taskbar-composer .composer-top{min-height:var(--reference-size);height:var(--reference-size)}
 :root[data-ui=ios][data-theme] .taskbar-composer #references-panel{height:var(--reference-size);min-height:var(--reference-size);gap:6px}
 :root[data-ui=ios][data-theme] .taskbar-composer #reference-list{height:var(--reference-size);gap:6px;max-width:calc(100% - 76px)}
 :root[data-ui=ios][data-theme] .taskbar-composer .reference-card{width:var(--reference-size);height:var(--reference-size);min-height:var(--reference-size);flex:0 0 var(--reference-size);border-radius:10px}

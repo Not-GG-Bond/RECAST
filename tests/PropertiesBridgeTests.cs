@@ -12,7 +12,7 @@ class PropertiesBridgeTests {
     static Dictionary<string,object> Object(object value){return Json.Object(Json.Encode(value));}
     static string Send(int port,string path,string body,string extra="",string method="POST",string host=null){
         using(var client=new TcpClient("127.0.0.1",port))using(var stream=client.GetStream()){
-            byte[] bytes=Encoding.UTF8.GetBytes(body);string head=method+" "+path+" HTTP/1.1\r\nHost: "+(host??"127.0.0.1:"+port)+"\r\nContent-Type: application/json\r\nX-AI-Fill-Panel: 1\r\nContent-Length: "+bytes.Length+"\r\n"+extra+"\r\n";
+            byte[] bytes=Encoding.UTF8.GetBytes(body);string head=method+" "+path+" HTTP/1.1\r\nHost: "+(host??"127.0.0.1:"+port)+"\r\nContent-Type: application/json\r\nX-RECAST-Panel: 1\r\nContent-Length: "+bytes.Length+"\r\n"+extra+"\r\n";
             stream.ReadTimeout=5000;byte[] raw=Encoding.ASCII.GetBytes(head);stream.Write(raw,0,raw.Length);stream.Write(bytes,0,bytes.Length);
             var response=new MemoryStream();int state=0;while(state<4){int value=stream.ReadByte();if(value<0)throw new Exception("Incomplete response headers");response.WriteByte((byte)value);state=value==(state%2==0?13:10)?state+1:value==13?1:0;}
             string responseHead=Encoding.ASCII.GetString(response.ToArray());int length=int.Parse(responseHead.Split(new[]{"\r\n"},StringSplitOptions.None).First(x=>x.StartsWith("Content-Length:")).Substring(15));

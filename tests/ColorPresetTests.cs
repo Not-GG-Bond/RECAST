@@ -30,7 +30,7 @@ class ColorPresetTests {
     static object RunPs(string code){try{return typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{code});}catch(TargetInvocationException ex){throw ex.InnerException??ex;}}
     static object HostCall(FillBar host,string method,params object[] args){return typeof(FillBar).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic).Invoke(host,args);}
     static void HostBatch(string folder) {
-        string profile=Path.Combine(folder,"host-profile"),old=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");Directory.CreateDirectory(profile);Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",profile);
+        string profile=Path.Combine(folder,"host-profile"),old=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");Directory.CreateDirectory(profile);Environment.SetEnvironmentVariable("RECAST_DATA_DIR",profile);
         int docId=Convert.ToInt32(RunPs("var previous=app.documents.length?app.activeDocument:null,d=app.documents.add(UnitValue(256,'px'),UnitValue(128,'px'),72,'AI Fill color preset TEST',NewDocumentMode.RGB,DocumentFill.WHITE,1,BitsPerChannelType.EIGHT,'sRGB IEC61966-2.1'),id=d.id;if(previous)app.activeDocument=previous;return id;"));
         try {using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var host=new FillBar(signal)) {
             HostCall(host,"LoadData");var results=(List<FillResult>)typeof(FillBar).GetField("results",BindingFlags.Instance|BindingFlags.NonPublic).GetValue(host);
@@ -51,7 +51,7 @@ class ColorPresetTests {
             Check(BatchLayer.Apply(first,results[0].Meta,layer,allowed,true)==layer && File.ReadAllBytes(first).SequenceEqual(rendered),"switching a processed variant preserves its pixels without reapplying the preset");
             Check(File.ReadAllText(Path.Combine(profile,"results.json")).Split(new[]{"\"colorPresetApplied\":true"},StringSplitOptions.None).Length==4,"all three processed states are persisted in the isolated host profile");
         }}finally {
-            try{RunPs("var previous=app.documents.length?app.activeDocument.id:0;for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].id==="+docId+")app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===previous)app.activeDocument=app.documents[i];return true;");}finally{Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",old);}
+            try{RunPs("var previous=app.documents.length?app.activeDocument.id:0;for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].id==="+docId+")app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===previous)app.activeDocument=app.documents[i];return true;");}finally{Environment.SetEnvironmentVariable("RECAST_DATA_DIR",old);}
         }
     }
     [STAThread]static void Main(string[] args){try{string folder=Path.Combine(Path.GetFullPath(args[0]),Guid.NewGuid().ToString("N"));Console.WriteLine("ARTIFACTS: "+folder);Run(folder);HostBatch(folder);}catch(Exception e){Console.WriteLine("FAIL: "+e);Environment.ExitCode=1;}}

@@ -37,6 +37,7 @@ class PromptEditingTests : Form {
     void Message(object sender,CoreWebView2WebMessageReceivedEventArgs args){
         var message=Json.Object(args.WebMessageAsJson);string command=Json.Str(message,"command");object value=true;
         if(command=="init")value=new{settings=new{baseUrl="https://example.com/v1",imageModel="gemini-nano-banana-2.1",imageProtocol="gemini",resolution="auto"},models=ModelCatalog.Presets,panel=new{pinned=true}};
+        if(command=="ui-init")value=new{appearance="ios",theme="dark",taskbar=new{prompt="",count="1",workflow="",mode="auto",promptMode="direct"}};
         if(command=="ui-taskbar")nativeTaskbarPrompt=Json.Str((System.Collections.Generic.Dictionary<string,object>)message["data"],"prompt");
         web.CoreWebView2.PostWebMessageAsJson(Json.Encode(new{id=Json.Str(message,"id"),ok=true,value=value}));
     }

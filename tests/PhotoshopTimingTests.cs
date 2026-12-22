@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -9,10 +9,10 @@ class PhotoshopTimingTests {
     static int passed;
     static void Check(bool valid,string name){if(!valid)throw new Exception(name);Console.WriteLine("PASS: "+name);passed++;}
     static void Main(string[] args){
-        string previous=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");
+        string previous=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");
         try{
             string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);
-            Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
+            Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
             string path=Path.Combine(folder,"photoshop-operations.log");
             var timing=new PhotoshopDiagnostics(PhotoshopDiagnosticOperation.Placement);
             timing.Stage(PhotoshopDiagnosticStage.PreparationBegin);
@@ -40,11 +40,11 @@ class PhotoshopTimingTests {
             string all=File.ReadAllText(path);
             Check(!all.Contains(folder) && !all.Contains("data:image") && !all.Contains("DoJavaScript"),"Log contains no profile path, pixels or script body");
             string blocked=Path.Combine(folder,"not-a-folder");File.WriteAllText(blocked,"fixture");
-            Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",blocked);
+            Environment.SetEnvironmentVariable("RECAST_DATA_DIR",blocked);
             using(var unavailable=new PhotoshopDiagnostics()){unavailable.Stage(PhotoshopDiagnosticStage.Connected);unavailable.Complete();}
             Check(true,"Unavailable diagnostics destination does not fail the operation");
             Console.WriteLine("RESULT: "+passed+" PASS / 0 FAIL");
         }catch(Exception e){Console.WriteLine(e);Environment.ExitCode=1;}
-        finally{Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",previous);}
+        finally{Environment.SetEnvironmentVariable("RECAST_DATA_DIR",previous);}
     }
 }

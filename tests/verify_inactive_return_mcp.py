@@ -66,7 +66,7 @@ return out;
                     inputs = folder / "inputs.json"
                     inputs.write_text(json.dumps({"a": a, "b": b, "folder": str(folder)}), "utf8")
                     run = await asyncio.create_subprocess_exec(sys.argv[3], str(inputs), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
-                        env=dict(os.environ, PSAICANVAS_DATA_DIR=str(folder / "isolated-profile")))
+                        env=dict(os.environ, RECAST_DATA_DIR=str(folder / "isolated-profile")))
                     stdout, stderr = await run.communicate()
                     (folder / "production.log").write_bytes(stdout + stderr)
                     report["helperExit"] = run.returncode

@@ -75,7 +75,7 @@ class FillHostWorkflowTests {
     static async Task Choose(int number){Value(await Panel("/v1/select",FillCapture.ActiveLayerInfo(),variants[number-1].Id));}
     static void SelectBatchLayer(){Run("var r=new ActionReference();r.putIdentifier(charIDToTypeID('Lyr '),"+variants[0].Meta["layerId"]+");var p=new ActionDescriptor();p.putReference(charIDToTypeID('null'),r);p.putBoolean(charIDToTypeID('MkVs'),false);executeAction(charIDToTypeID('slct'),p,DialogModes.NO);return true;");}
     [STAThread]static void Main(string[] args){
-        profile=Path.GetFullPath(args[0]);Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",profile);
+        profile=Path.GetFullPath(args[0]);Environment.SetEnvironmentVariable("RECAST_DATA_DIR",profile);
         try{
             Check(Process.GetProcessesByName("PSAIFill").Length==0,"no user generation is running during the workflow regression");
             timer.Tick+=async delegate{if(checking)return;checking=true;try{await Tick();}catch(Exception ex){Fail(ex.Message);}finally{checking=false;}};

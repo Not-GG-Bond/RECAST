@@ -27,6 +27,7 @@ async function prepareReferenceData(snapshot) {
   if (!ctx) throw new Error('无法处理参考图。');
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const outputWidth = canvas.width, outputHeight = canvas.height;
   let dataUrl = canvas.toDataURL('image/png');
   const byteSize = url => Math.floor((url.length - url.indexOf(',') - 1) * 3 / 4);
   if (byteSize(dataUrl) > 30 * 1024 * 1024) {
@@ -35,6 +36,7 @@ async function prepareReferenceData(snapshot) {
     dataUrl = canvas.toDataURL('image/jpeg', 0.94);
   }
 
+  const result = { name: String(snapshot.name || '当前画面.png').slice(0, 260), dataUrl, role: 'auto', note: '', bytes: byteSize(dataUrl), width: outputWidth, height: outputHeight };
   canvas.width = canvas.height = 0;
-  return { name: String(snapshot.name || '当前画面.png').slice(0, 260), dataUrl, role: 'auto', note: '', bytes: byteSize(dataUrl), width: canvas.width, height: canvas.height };
+  return result;
 }

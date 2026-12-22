@@ -42,13 +42,13 @@ class PanelSettingsTests {
         Check(collision && Convert.ToBase64String(File.ReadAllBytes(saved))==Convert.ToBase64String(png) && Directory.GetFiles(custom,"*.tmp").Length==0,"a filename collision preserves the existing image and cleans temporary files");
         File.WriteAllText(Path.Combine(profile,"results.json"),Json.Encode(new[]{legacy,result}));
         File.WriteAllText(Path.Combine(profile,"settings.json"),Json.Encode(new{outputDirectory=Path.Combine(profile,"next folder")}));
-        string previous=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",profile);
+        string previous=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");Environment.SetEnvironmentVariable("RECAST_DATA_DIR",profile);
         try {
             using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))using(var host=new FillBar(signal)) {
                 Call(host,"LoadData");var restored=(List<FillResult>)Get(host,"results");
                 Check(restored.Count==2 && (string)typeof(FillBar).GetMethod("ResultPath",BindingFlags.NonPublic|BindingFlags.Instance).Invoke(host,new object[]{restored[1]})==saved,"real host reload resolves custom and legacy history independently of the newly selected output folder");
             }
-        }finally{Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",previous);}
+        }finally{Environment.SetEnvironmentVariable("RECAST_DATA_DIR",previous);}
         string offline=custom+" offline";Directory.Move(custom,offline);
         Check(ResultStorage.Keep(original,result) && !File.Exists(ResultStorage.PathFor(original,result)),"disconnected custom directories retain their result history for later reconnection");Directory.Move(offline,custom);
         foreach(string invalid in new[]{"relative","C:relative","\\relative"}){bool rejected=false;try{ResultStorage.Normalize(invalid);}catch(ArgumentException){rejected=true;}Check(rejected,"relative result directory is rejected: "+invalid);}
@@ -57,7 +57,7 @@ class PanelSettingsTests {
     }
     [STAThread]static void Main(string[] args){try{
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
+        string folder=Path.GetFullPath(args[0]);Directory.CreateDirectory(folder);Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
         AtomicPersistence(folder);
         string settings="{\"baseUrl\":\"http://127.0.0.1:1/v1\",\"imageModel\":\"image-test\"}";
         File.WriteAllText(Path.Combine(folder,"settings.json"),settings);

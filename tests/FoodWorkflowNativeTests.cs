@@ -21,7 +21,7 @@ class FoodWorkflowNativeTests {
     static void Native(string folder,string apiUrl){
         Directory.CreateDirectory(folder);Directory.CreateDirectory(Path.Combine(folder,"temp"));
         var docs=new List<int>();string original=State();File.WriteAllText(Path.Combine(folder,"state-before.json"),original);var initial=Json.Object(original);int originalId=Convert.ToInt32(initial["active"]);batchCompleted=false;
-        string old=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",folder);
+        string old=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");Environment.SetEnvironmentVariable("RECAST_DATA_DIR",folder);
         try {
             Dictionary<string,object> full=null;
             foreach(bool selected in new[]{false,true}){
@@ -80,7 +80,7 @@ class FoodWorkflowNativeTests {
             }
         } finally {
             try{Ps("var ids=','+"+Json.Encode(docs)+".join(',')+',';for(var i=app.documents.length-1;i>=0;i--)if(ids.indexOf(','+app.documents[i].id+',')>=0)app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var j=0;j<app.documents.length;j++)if(app.documents[j].id==="+originalId+"){app.activeDocument=app.documents[j];break;}return true;");}
-            finally{Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",old);}
+            finally{Environment.SetEnvironmentVariable("RECAST_DATA_DIR",old);}
             string restored=State();File.WriteAllText(Path.Combine(folder,"state-after.json"),restored);
             Check(restored==original,"only isolated food documents were closed; original document IDs, active layer and selection bounds are unchanged");
         }

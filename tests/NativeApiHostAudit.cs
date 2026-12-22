@@ -31,7 +31,7 @@ class NativeApiAudit : Form {
     async Task Run(){
         Environment.SetEnvironmentVariable("PSAIFILL_STARTUP_MODE","webview");Environment.SetEnvironmentVariable("PSAIFILL_PROPERTIES_PORT","0");Environment.SetEnvironmentVariable("PSAIFILL_VERIFY_FLOWITH_ONCE",null);
         foreach(string scenario in new[]{"missing-channel","flowith","designflow"}){
-            string profile=Path.Combine(output,scenario);Directory.CreateDirectory(profile);Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",profile);
+            string profile=Path.Combine(output,scenario);Directory.CreateDirectory(profile);Environment.SetEnvironmentVariable("RECAST_DATA_DIR",profile);
             var initial=new Dictionary<string,object>{{"baseUrl","https://example.invalid/v1"},{"imageModel","gemini-nano-banana-2.1"},{"imageProtocol","gemini"},{"extra","{}"},{"geminiExtra","{}"},{"remember",true},{"unrelated","keep"},{"flowithModel","fixture-flow"},{"designflowModel","fixture-des"}};
             if(scenario!="missing-channel")initial["generationChannel"]=scenario;
             File.WriteAllText(Path.Combine(profile,"settings.json"),Json.Encode(initial));

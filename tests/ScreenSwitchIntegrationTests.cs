@@ -107,7 +107,7 @@ rect(.32,.35,.68,.65,'37764E');d.selection.deselect();return true;");}
         monitorFolder=folder;
         monitorRoot=(IntPtr)typeof(Photoshop).Assembly.GetType("PSAICanvas.PhotoshopWindow").GetMethod("Find",BindingFlags.Static|BindingFlags.NonPublic,null,Type.EmptyTypes,null).Invoke(null,null);
         if(monitorRoot==IntPtr.Zero || GetWindowThreadProcessId(monitorRoot,out monitorPid)==0)throw new Exception("Could not identify the Photoshop fixture window.");
-        string old=Environment.GetEnvironmentVariable("PSAICANVAS_DATA_DIR");Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",Path.Combine(folder,"profile"));
+        string old=Environment.GetEnvironmentVariable("RECAST_DATA_DIR");Environment.SetEnvironmentVariable("RECAST_DATA_DIR",Path.Combine(folder,"profile"));
         Dictionary<string,object> session=null;Thread monitor=null;
         try{
             session=(Dictionary<string,object>)Ps("var previous=app.documents.length?app.activeDocument.id:0,d=app.documents.add(UnitValue(1200,'px'),UnitValue(800,'px'),72,'AI Fill return target TEST',NewDocumentMode.RGB,DocumentFill.WHITE,1,BitsPerChannelType.EIGHT,'sRGB IEC61966-2.1');d.selection.select([[200,140],[1000,140],[1000,660],[200,660]]);return {previous:previous,target:d.id};");
@@ -156,7 +156,7 @@ rect(.32,.35,.68,.65,'37764E');d.selection.deselect();return true;");}
         finally{
             Interlocked.Exchange(ref stop,1);if(monitor!=null)monitor.Join(2000);
             if(session!=null)try{Ps("var s="+Json.Encode(session)+";for(var i=app.documents.length-1;i>=0;i--)if(app.documents[i].id===s.target || app.documents[i].id===s.working)app.documents[i].close(SaveOptions.DONOTSAVECHANGES);for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===s.previous)app.activeDocument=app.documents[i];return true;");}catch(Exception e){Console.WriteLine("CLEANUP: "+e.Message);Environment.ExitCode=1;}
-            Environment.SetEnvironmentVariable("PSAICANVAS_DATA_DIR",old);
+            Environment.SetEnvironmentVariable("RECAST_DATA_DIR",old);
         }
     }
 }

@@ -187,7 +187,7 @@
 :root[data-ui=ios][data-theme] #settings .check input:checked{background:var(--ds-accent);border-color:var(--ds-accent)}
 :root[data-ui=ios][data-theme] #settings .check input{transition:background-color 180ms,border-color 180ms}
 :root[data-ui=ios][data-theme] #settings .check input::after{transition:transform 220ms var(--ds-ease)}
-@media(max-width:560px){:root[data-ui=ios][data-theme] #messages{padding:22px 17px 8px}:root[data-ui=ios][data-theme] footer{padding:6px 10px 8px}:root[data-ui=ios][data-theme] #settings{padding:18px}.settings-nav{top:-18px}.settings-nav button{padding:7px 10px}}
+@media(max-width:560px){:root[data-ui=ios][data-theme] #messages{padding:22px 17px 8px}:root[data-ui=ios][data-theme] footer{padding:3px 8px 4px}:root[data-ui=ios][data-theme] #composer{padding:8px 10px 6px}:root[data-ui=ios][data-theme] #input{min-height:44px}:root[data-ui=ios][data-theme] .composer-hint{margin-top:3px}:root[data-ui=ios][data-theme] #settings{padding:18px}.settings-nav{top:-18px}.settings-nav button{padding:7px 10px}}
 @media(min-width:620px){:root[data-ui=ios][data-theme] .taskbar-composer .composer-utilities :is(.icon,.grip,.pin){width:28px;height:28px}}
 @media(prefers-reduced-motion:reduce){:root[data-ui=ios] *, :root[data-ui=ios] *::before{transition:none!important;animation:none!important}.motion-exit{display:none!important}}
 

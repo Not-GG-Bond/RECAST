@@ -39,7 +39,7 @@ async def main():
                 owned.append({'document_id':d['id'],'expected_name':d['name']})
             report['owned']=owned;save()
             inputs=OUT/'inputs.json';inputs.write_text(json.dumps({'a':owned[0],'b':owned[1],'baseline':BASELINE}),'utf8')
-            process=await asyncio.create_subprocess_exec(str(exe),str(inputs),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,env=dict(os.environ,PSAICANVAS_DATA_DIR=str(OUT/'isolated-profile'),PSAIFILL_STARTUP_MODE='bridge'))
+            process=await asyncio.create_subprocess_exec(str(exe),str(inputs),stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.PIPE,env=dict(os.environ,RECAST_DATA_DIR=str(OUT/'isolated-profile'),PSAIFILL_STARTUP_MODE='bridge'))
             stdout,stderr=await process.communicate();(OUT/'production.log').write_bytes(stdout+stderr);report['helperExit']=process.returncode
         finally:
             for d in reversed(owned):await call('ps_close_test_document',**d)

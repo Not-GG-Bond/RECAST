@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'test-results/prompt-editing-runner'
 OUT.mkdir(parents=True,exist_ok=True)
 release=ROOT/'dist/AI-Fill'
-for name in ('PSAIFill.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'):
+for name in ('PSAIFill.exe','RECAST.exe','Microsoft.Web.WebView2.Core.dll','Microsoft.Web.WebView2.WinForms.dll','WebView2Loader.dll'):
     shutil.copy2(release/name,OUT/name)
 compiler='C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'
 exe=OUT/'PromptEditingTests.exe'
