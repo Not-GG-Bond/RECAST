@@ -2,7 +2,7 @@
 param(
     [string]$PhotoshopRoot,
     [string]$InstallPath,
-    [string]$ReleaseTag = 'v1.2.7-ref30'
+    [string]$ReleaseTag = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,8 +10,8 @@ $ErrorActionPreference = 'Stop'
 # Photoshop may remain open during an update. We only restart the RECAST helper
 # process that owns the web UI; Photoshop itself is never stopped by this installer.
 $Repo = 'Not-GG-Bond/RECAST'
-$AssetName = 'RECAST-1.2.7-Windows-x64.zip'
-$ChecksumName = $AssetName + '.sha256'
+$AssetName = $null
+$ChecksumName = $null
 function Get-GitHubHeaders {
     $headers = @{ 'User-Agent' = 'RECAST-installer'; Accept = 'application/vnd.github+json' }
     try {
@@ -187,19 +187,30 @@ $parent = Split-Path -Parent $InstallPath
 if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
 
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('RECAST-install-' + [guid]::NewGuid().ToString('N'))
-$zip = Join-Path $temp $AssetName
 $extract = Join-Path $temp 'extract'
 $backupRoot = Join-Path $env:LOCALAPPDATA ('RECAST\install-backups\' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
 $hostRestarted = $false
 try {
     New-Item -ItemType Directory -Path $temp -Force | Out-Null
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/tags/$ReleaseTag" -Headers $ApiHeaders
-    $asset = $release.assets | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
-    if (-not $asset) { Fail "GitHub Release $ReleaseTag 中缺少 $AssetName。" }
+    $releaseUri = if ([string]::IsNullOrWhiteSpace($ReleaseTag)) {
+        "https://api.github.com/repos/$Repo/releases/latest"
+    } else {
+        "https://api.github.com/repos/$Repo/releases/tags/$ReleaseTag"
+    }
+    $release = Invoke-RestMethod -Uri $releaseUri -Headers $ApiHeaders
+    if ([string]::IsNullOrWhiteSpace($AssetName)) {
+        $asset = $release.assets | Where-Object { $_.name -match '^RECAST-[0-9]+\.[0-9]+\.[0-9]+-Windows-x64\.zip$' } | Sort-Object name -Descending | Select-Object -First 1
+    } else {
+        $asset = $release.assets | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
+    }
+    if (-not $asset) { Fail "GitHub Release $($release.tag_name) 中缺少 Windows x64 安装包。" }
+    $AssetName = [string]$asset.name
+    $ChecksumName = $AssetName + '.sha256'
+    $zip = Join-Path $temp $AssetName
     DownloadAsset $asset $zip
     if ((Get-Item -LiteralPath $zip).Length -lt 1MB) { Fail '下载的安装包不完整。' }
     $checksumAsset = $release.assets | Where-Object { $_.name -eq $ChecksumName } | Select-Object -First 1
-    if (-not $checksumAsset) { Fail "GitHub Release $ReleaseTag 中缺少 $ChecksumName。" }
+    if (-not $checksumAsset) { Fail "GitHub Release $($release.tag_name) 中缺少 $ChecksumName。" }
     $checksumPath = Join-Path $temp $ChecksumName
     DownloadAsset $checksumAsset $checksumPath
     $expected = ((Get-Content -LiteralPath $checksumPath -Raw) -split '\s+')[0].Trim().ToLowerInvariant()
