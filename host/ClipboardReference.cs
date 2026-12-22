@@ -7,7 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 namespace PSAICanvas {
 public static class ClipboardReference {
-    static object Item(byte[] bytes,string name){if(bytes.Length>30*1024*1024)throw new Exception("剪贴板参考图超过 30 MB，请裁剪后添加。");return new{name=name,dataUrl=ApiClient.DataUrl(bytes)};}
+    static object Item(byte[] bytes,string name){return new{name=name,dataUrl=ApiClient.DataUrl(bytes)};}
     public static object[] Read(int available){return ReadData(Clipboard.GetDataObject(),available);}
     // Separated so regression tests never overwrite or poll the user's clipboard.
     public static object[] ReadData(IDataObject data,int available) {
@@ -15,7 +15,7 @@ public static class ClipboardReference {
         if(data.GetDataPresent(DataFormats.FileDrop)) {
             var paths=(data.GetData(DataFormats.FileDrop) as string[]??new string[0]).Where(p=>new[]{".png",".jpg",".jpeg",".webp"}.Contains(Path.GetExtension(p).ToLowerInvariant())).ToArray();
             if(paths.Length>available)throw new Exception("参考图数量已满，请先移除一张再粘贴。");
-            foreach(string path in paths){if(new FileInfo(path).Length>30*1024*1024)throw new Exception("复制的参考图超过 30 MB。");items.Add(Item(File.ReadAllBytes(path),Path.GetFileName(path)));}
+            foreach(string path in paths)items.Add(Item(File.ReadAllBytes(path),Path.GetFileName(path)));
             return items.ToArray();
         }
         foreach(string format in new[]{"PNG","image/png"})if(data.GetDataPresent(format)) {

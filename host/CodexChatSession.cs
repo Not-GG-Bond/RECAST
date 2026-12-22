@@ -64,7 +64,7 @@ public sealed partial class CodexChatSession : IDisposable {
             try {
                 if(Path.GetFileName(name)!=name)continue;
                 string file=Path.Combine(folder,"chat-attachments",name);
-                if(File.Exists(file) && new FileInfo(file).Length<=30*1024*1024) {
+                if(File.Exists(file)) {
                     string mime=name.EndsWith(".png",StringComparison.OrdinalIgnoreCase)?"image/png":name.EndsWith(".jpg",StringComparison.OrdinalIgnoreCase)?"image/jpeg":name.EndsWith(".webp",StringComparison.OrdinalIgnoreCase)?"image/webp":null;
                     if(mime!=null) {
                         object preview;

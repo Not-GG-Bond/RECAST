@@ -3,7 +3,6 @@
 async function prepareReference(file) {
   const missingType = file && (!file.type || file.type === 'application/octet-stream');
   if (!file || (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) && !(missingType && /\.(png|jpe?g|webp)$/i.test(file.name || '')))) throw new Error('参考图支持 PNG、JPEG 或 WebP。');
-  if (file.size > 30 * 1024 * 1024) throw new Error('原始参考图不能超过 30 MB。');
   const data = await new Promise((resolve, reject) => {
     const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = () => reject(new Error('无法读取参考图。')); reader.readAsDataURL(file);
   });

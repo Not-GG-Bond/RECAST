@@ -77,7 +77,6 @@ public sealed partial class ApiClient : IDisposable {
         if (mime != "image/png" && mime != "image/jpeg" && mime != "image/webp") throw new Exception("仅支持 PNG、JPEG、WebP 图片。");
         payload=data.Substring(comma+1);
         byte[] bytes = Convert.FromBase64String(payload);
-        if (bytes.Length > 30*1024*1024) throw new Exception("单张参考图不能超过 30 MB。");
         return new KeyValuePair<string,byte[]>(mime,bytes);
     }
     public static int ValidateReferenceImage(string data) {
@@ -356,12 +355,10 @@ public sealed partial class ApiClient : IDisposable {
         return "data:"+ImageMime(bytes)+";base64,"+CanonicalPayload(payload,bytes);
     }
     internal static string ReferenceUrl(byte[] bytes) {
-        if(bytes.Length>30*1024*1024)throw new Exception("单张参考图不能超过 30 MB。");
         return DataUrl(bytes);
     }
     internal static void ValidateReferenceFile(string path) {
         using(var file=File.OpenRead(path)){
-            if(file.Length>30L*1024*1024)throw new Exception("单张参考图不能超过 30 MB。");
             using(var reader=new BinaryReader(file))ImageMime(reader.ReadBytes(12));
         }
     }

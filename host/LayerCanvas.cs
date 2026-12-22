@@ -121,7 +121,6 @@ public sealed partial class FillBar {
             using(var dialog=new OpenFileDialog{Filter="图片|*.png;*.jpg;*.jpeg;*.webp"}){
                 if(dialog.ShowDialog(this)!=DialogResult.OK)return;
                 try{
-                    if(new FileInfo(dialog.FileName).Length>30*1024*1024)throw new Exception("单张参考图不能超过 30 MB");
                     SetReference(File.ReadAllBytes(dialog.FileName));
                 }catch(Exception ex){info.Text=ex.Message;}
             }

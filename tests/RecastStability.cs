@@ -70,9 +70,11 @@ internal static class StabilityChecks {
             using(var image=new System.Drawing.Bitmap(Path.Combine(root,file)))Check(image.Width==64 && image.Height==48 && image.GetPixel(3,4).ToArgb()==System.Drawing.Color.Red.ToArgb(),"PNG dimensions and pixel");
         }
         byte[] large=new byte[50*1024*1024+1];large[0]=255;large[1]=216;large[2]=255;
-        Reject(()=>ApiClient.ImageMime(large),"50 MB");Reject(()=>ApiClient.ReferenceUrl(large),"30 MB");
-        string big=Path.Combine(root,"large");using(var f=File.Create(big)){f.Write(large,0,12);f.SetLength(30*1024*1024);}ApiClient.ValidateReferenceFile(big);
-        using(var f=File.OpenWrite(big))f.SetLength(30*1024*1024+1);Reject(()=>ApiClient.ValidateReferenceFile(big),"file limit");
+        Reject(()=>ApiClient.ImageMime(large),"50 MB");
+        byte[] overFormerLimit=new byte[30*1024*1024+1];overFormerLimit[0]=0x89;overFormerLimit[1]=0x50;overFormerLimit[2]=0x4e;overFormerLimit[3]=0x47;
+        Check(ApiClient.ReferenceUrl(overFormerLimit).Length>0,"reference over former 30 MB limit accepted");
+        Check(ApiClient.ValidateReferenceImage(ApiClient.ReferenceUrl(overFormerLimit))==overFormerLimit.Length,"encoded reference over former 30 MB limit accepted");
+        string big=Path.Combine(root,"large");using(var f=File.Create(big)){f.Write(overFormerLimit,0,12);f.SetLength(overFormerLimit.Length);}ApiClient.ValidateReferenceFile(big);
         Console.WriteLine("Passed: "+checks+" offline checks");
     }
 }

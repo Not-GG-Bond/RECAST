@@ -24,4 +24,14 @@ python -B tests/check_recast_stability.py --deps D:/RECAST-sdk --scratch D:/RECA
 
 通过 23 组 JS 离线检查、39 项主程序检查、聊天计时器检查。默认包 120 个条目通过校验，web 和 properties 目录的 40 个 JS 文件通过语法检查。普通生成跳过图层路径遍历；引用当前图层仍在副本上隔离图层。选区、裁剪工具及图层行为以模拟环境验证。
 
-本轮为本地候选包，未安装或发布。待另行授权后在 Photoshop 用临时文档验收启动、面板连接、嵌套图层引用和选区回填；真实渠道调用及计费另行确认。
+本轮已发布 Windows x64 完整包 `v1.2.6-ref30`。安装前请退出 Photoshop；真实渠道调用及计费仍按用户配置执行。
+
+## 一键安装（Windows x64）
+
+退出 Photoshop 后，在 Codex 中执行：
+
+```powershell
+$d = Join-Path $env:TEMP ('RECAST-install-' + [guid]::NewGuid().ToString('N')); git clone --depth 1 --branch codex/recast-1.2.7-ref30 https://github.com/Not-GG-Bond/RECAST.git $d; powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $d 'install.ps1')
+```
+
+安装器会自动下载固定 Release、识别 Photoshop 安装目录、备份旧版并校验文件；不会强制关闭 Photoshop。找不到 Photoshop 时可补充 `-PhotoshopRoot` 指向安装目录。
