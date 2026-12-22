@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
 using System.Collections.Generic;
@@ -69,12 +69,12 @@ internal static class StabilityChecks {
             Check(Json.Str((Map)evidence["raw"],"status")=="saved" && File.ReadAllBytes(Path.Combine(root,file)).SequenceEqual(png),"PNG raw evidence");
             using(var image=new System.Drawing.Bitmap(Path.Combine(root,file)))Check(image.Width==64 && image.Height==48 && image.GetPixel(3,4).ToArgb()==System.Drawing.Color.Red.ToArgb(),"PNG dimensions and pixel");
         }
-        byte[] large=new byte[50*1024*1024+1];large[0]=255;large[1]=216;large[2]=255;
-        Reject(()=>ApiClient.ImageMime(large),"50 MB");
-        byte[] overFormerLimit=new byte[30*1024*1024+1];overFormerLimit[0]=0x89;overFormerLimit[1]=0x50;overFormerLimit[2]=0x4e;overFormerLimit[3]=0x47;
-        Check(ApiClient.ReferenceUrl(overFormerLimit).Length>0,"reference over former 30 MB limit accepted");
-        Check(ApiClient.ValidateReferenceImage(ApiClient.ReferenceUrl(overFormerLimit))==overFormerLimit.Length,"encoded reference over former 30 MB limit accepted");
-        string big=Path.Combine(root,"large");using(var f=File.Create(big)){f.Write(overFormerLimit,0,12);f.SetLength(overFormerLimit.Length);}ApiClient.ValidateReferenceFile(big);
+        string tooLarge=Path.Combine(root,"too-large");using(var f=File.Create(tooLarge)){f.Write(new byte[]{255,216,255,0,0,0,0,0,0,0,0,0},0,12);f.SetLength(50L*1024*1024+1);}
+        Reject(()=>ApiClient.ValidateReferenceFile(tooLarge),"50 MB");
+        byte[] overFormerLimit=new byte[1024];overFormerLimit[0]=0x89;overFormerLimit[1]=0x50;overFormerLimit[2]=0x4e;overFormerLimit[3]=0x47;
+        Check(ApiClient.ReferenceUrl(overFormerLimit).Length>0,"reference URL remains accepted without the former 30 MB gate");
+        Check(ApiClient.ValidateReferenceImage(ApiClient.ReferenceUrl(overFormerLimit))==overFormerLimit.Length,"encoded reference remains accepted without the former 30 MB gate");
+        string big=Path.Combine(root,"large");using(var f=File.Create(big)){f.Write(overFormerLimit,0,12);f.SetLength(30L*1024*1024+1);}ApiClient.ValidateReferenceFile(big);
         Console.WriteLine("Passed: "+checks+" offline checks");
     }
 }

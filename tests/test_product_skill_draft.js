@@ -14,7 +14,7 @@ function realm(saved={}){
     addEventListener(type,fn){(this.listeners[type]??=[]).push(fn);},
     dispatchEvent(e){for(const fn of this.listeners[e.type]||[])fn(e);},focus(){},setAttribute(){},setSelectionRange(){}
   }]));
-  const document={querySelector:()=>null,documentElement:{dataset:{}},getElementById:id=>nodes[id]||null,
+  const document={body:{classList:{contains(){return false;},toggle(){}}},querySelector:()=>null,documentElement:{dataset:{}},getElementById:id=>nodes[id]||null,
     addEventListener(type,fn){(listeners[type]??=[]).push(fn);},dispatchEvent(e){for(const fn of listeners[e.type]||[])fn(e);}};
   const ready=new Promise(resolve=>document.addEventListener('taskbar-draft-restored',resolve));
   const chrome={webview:{addEventListener(type,fn){receivers.push(fn);},postMessage:m=>sent.push(m)}};
@@ -22,7 +22,7 @@ function realm(saved={}){
     Event:function(type){this.type=type;},localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},
     setTimeout(fn){timers.set(++sequence,fn);return sequence;},clearTimeout(id){timers.delete(id);},
     native:true,submission:0,draftUndo:null, referencesOpen:false,settingsLoaded:true, composing:false, settingsAttempt:null,settingsDirty:()=>false,
-    syncJob(){ctx.busy=ctx.generating;},generating:false,
+    syncJob(){ctx.busy=ctx.generating;},acceptsNext:false,generating:false,
     $:id=>nodes[id],moveRepairSession:'',moveRepairPreparing:false,busy:false,importing:false,switching:false,initializing:false,opening:false,
     waitForInitialDraft:()=>ready,references:[],settings:{generationChannel:'flowith',flowithModel:'original',flowithFreeMode:true},defaults:{},fields:[],key:'',
     mentions:{close(){}},referenceBusy(){},renderReferences(){},updateLayout:async()=>{},isDesignFlow:()=>false,isFlowith:()=>true,status(){},

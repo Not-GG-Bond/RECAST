@@ -2,12 +2,12 @@
 param(
     [string]$PhotoshopRoot,
     [string]$InstallPath,
-    [string]$ReleaseTag = 'v1.2.6-ref30'
+    [string]$ReleaseTag = 'v1.2.7-ref30'
 )
 
 $ErrorActionPreference = 'Stop'
 $Repo = 'Not-GG-Bond/RECAST'
-$AssetName = 'RECAST-1.2.6-reference-limit-fix-Windows-x64.zip'
+$AssetName = 'RECAST-1.2.7-Windows-x64.zip'
 $ChecksumName = $AssetName + '.sha256'
 function Get-GitHubHeaders {
     $headers = @{ 'User-Agent' = 'RECAST-installer'; Accept = 'application/vnd.github+json' }

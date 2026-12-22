@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
@@ -140,7 +140,12 @@ public sealed partial class ApiClient : IDisposable {
                     if (!string.IsNullOrEmpty(key)) message = message.Replace(key,"[密钥已隐藏]");
                     throw new Exception(message.Length > 650 ? message.Substring(0,650) : message);
                 }
-                if (result == null) throw new Exception("接口未返回 JSON。请核对 API 基础地址和接口路径。");
+                if (result == null) {
+                    string preview=(text??"").Replace("\r"," ").Replace("\n"," ").Trim();
+                    if(preview.Length>240)preview=preview.Substring(0,240)+"…";
+                    if(!string.IsNullOrEmpty(key))preview=preview.Replace(key,"[密钥已隐藏]");
+                    throw new Exception("接口未返回 JSON。"+(preview.Length>0?" 返回内容："+preview:" 请核对 API 基础地址和接口路径。"));
+                }
                 return result;
             }
         }
@@ -171,7 +176,7 @@ public sealed partial class ApiClient : IDisposable {
     }
     public async Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide,Action submissionStarting,Action downloading=null,Action<string> rememberDownload=null) {
         string protocol = Json.Str(settings,"imageProtocol","openai");
-        if (protocol == "gemini") return await GenerateGemini(settings,key,prompt,images,token,mask,rectangleGuide,submissionStarting);
+        if (protocol == "gemini") return await GenerateGemini(settings,key,prompt,images,token,mask,rectangleGuide,submissionStarting,false,downloading);
         if (protocol != "openai") throw new Exception("未知图片接口格式，请在 API 设置中重新选择。");
         string model = Json.Str(settings,"imageModel").Trim();
         if (model.Length == 0) throw new Exception("请在 API 设置中填写图片模型名称。");
@@ -303,7 +308,7 @@ public sealed partial class ApiClient : IDisposable {
             }
         }
     }
-    async Task<string[]> GenerateGemini(IDictionary<string,object> settings,string key,string prompt,string[] images,CancellationToken token,string mask,string rectangleGuide,Action submissionStarting,bool layerOutput=false) {
+    async Task<string[]> GenerateGemini(IDictionary<string,object> settings,string key,string prompt,string[] images,CancellationToken token,string mask,string rectangleGuide,Action submissionStarting,bool layerOutput=false,Action downloading=null) {
         if(string.IsNullOrWhiteSpace(Json.Str(settings,"imageModel")))throw new Exception("请填写图片模型 ID。");
         if(images.Length>16)throw new Exception("最多使用 16 张参考图。");
         var fields = Extra(settings,"geminiExtra");
@@ -324,6 +329,7 @@ public sealed partial class ApiClient : IDisposable {
         generation["responseModalities"]=new[] {"TEXT","IMAGE"};fields["generationConfig"]=generation;
         var result=await Send(GeminiEndpoint(settings),new StringContent(Json.Encode(fields),Encoding.UTF8,"application/json"),key,token,true,submissionStarting);
         var outputs=new List<string>();var notes=new List<string>();
+        Action<string> addBase64 = payload => { if(!string.IsNullOrWhiteSpace(payload))outputs.Add(EncodedImage(payload)); };
         var feedback=result.ContainsKey("promptFeedback")?result["promptFeedback"] as Dictionary<string,object>:null;
         if(feedback!=null)notes.Add(Json.Str(feedback,"blockReason"));
         foreach(object item in Json.Array(result,"candidates")) {
@@ -334,8 +340,21 @@ public sealed partial class ApiClient : IDisposable {
                 var part=value as Dictionary<string,object>;if(part==null || Json.Bool(part,"thought"))continue;
                 object raw;var inline=part.TryGetValue("inlineData",out raw)?raw as Dictionary<string,object>:null;
                 if(inline==null && part.TryGetValue("inline_data",out raw))inline=raw as Dictionary<string,object>;
-                if(inline!=null && Json.Str(inline,"data").Length>0)outputs.Add(EncodedImage(Json.Str(inline,"data")));
+                if(inline!=null && Json.Str(inline,"data").Length>0)addBase64(Json.Str(inline,"data"));
                 else if(Json.Str(part,"text").Length>0)notes.Add(Json.Str(part,"text"));
+            }
+        }
+        // Some compatible gateways keep the Gemini route but normalize the
+        // image payload to OpenAI's data[].b64_json shape. Accept that shape as
+        // well; it is still the same synchronous response and costs no retry.
+        if(outputs.Count==0)foreach(object item in Json.Array(result,"data")){
+            var image=item as Dictionary<string,object>;if(image==null)continue;
+            string b64=Json.Str(image,"b64_json");if(b64.Length>0){addBase64(b64);continue;}
+            string address=Json.Str(image,"url");
+            if(address.Length>0){
+                if(downloading!=null)downloading();
+                ValidateUrl(address);
+                outputs.Add(await DownloadImage(address,token).ConfigureAwait(false));
             }
         }
         if(outputs.Count==0) {
@@ -358,6 +377,9 @@ public sealed partial class ApiClient : IDisposable {
         return DataUrl(bytes);
     }
     internal static void ValidateReferenceFile(string path) {
+        var info=new FileInfo(path);
+        if(!info.Exists)throw new FileNotFoundException("参考图文件不存在。",path);
+        if(info.Length>50L*1024*1024)throw new Exception("图片内容为空或超过 50 MB。");
         using(var file=File.OpenRead(path)){
             using(var reader=new BinaryReader(file))ImageMime(reader.ReadBytes(12));
         }

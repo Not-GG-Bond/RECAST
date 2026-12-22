@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace PSAICanvas {
 // A single current-user encrypted checkpoint per file. Only the primary write
@@ -145,7 +146,21 @@ internal static class ProfileData {
     }
 }
 internal static class SafeLog {
-    internal static string Error(Exception error){return error.GetType().Name+" 0x"+error.HResult.ToString("X8");}
+    internal static string Error(Exception error){
+        if(error==null)return "未知错误";
+        var parts=new List<string>();
+        for(Exception current=error;current!=null && parts.Count<3;current=current.InnerException){
+            string message=(current.Message??"").Replace("\r"," ").Replace("\n"," ").Trim();
+            message=Regex.Replace(message,@"(?i)(api[-_ ]?key|authorization|bearer|token|secret|password)\s*[:=]\s*[^\s,;]+","$1=[已隐藏]");
+            message=Regex.Replace(message,@"\b[A-Z0-9_]{12,}\b","[已隐藏]");
+            message=Regex.Replace(message,@"(?i)\bsk-[a-z0-9_-]{10,}","[已隐藏]");
+            if(message.Length>220)message=message.Substring(0,220)+"…";
+            string item=current.GetType().Name+" 0x"+current.HResult.ToString("X8");
+            if(message.Length>0)item+="："+message;
+            parts.Add(item);
+        }
+        return string.Join(" <- ",parts);
+    }
     internal static string Normalization(string id,string phase,object detail){
         Guid operation;
         if(!Guid.TryParseExact(id,"N",out operation))id="-";
