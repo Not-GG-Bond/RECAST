@@ -37,6 +37,10 @@ public static class ApiSettingsPersistence {
                 }else if(File.Exists(path))File.Delete(path);
                 credentialCommitted=true;
             }
+            // Keep this migration hint consistent for ordinary API saves. It must never be
+            // required as a prerequisite for generation, but writing it makes new and upgraded
+            // installations behave identically. Other providers retain their own active channel.
+            if(Json.Str(next,"generationChannel","api")=="api") next["apiRouting"]="direct-v1";
             writeSettings(Json.Encode(next));
             return key;
         }catch(Exception error){

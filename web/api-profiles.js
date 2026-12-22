@@ -157,7 +157,7 @@ window.createApiProfiles=function({overview,detail,overviewEntries,showConnectio
       if(!key||typeof key!=='string')throw Error('请在管理平台中填写此平台的密钥。');
       const old={id:s.apiProfileId||'builtin',name:s.apiProfileName||'内置 API',remember:!!s.remember,generationPath:s.generationPath,apiModelCatalog:s.apiModelCatalog||models};
       for(const k of fields)old[k]=s[k]||'';
-      const next={...s,apiProfileId:id,apiProfileName:p.name,remember:!!p.remember,apiModelCatalog:p.apiModelCatalog,generationChannel:'api',generationPath:p.generationPath||'/images/generations',resolution:'auto'};
+      const next={...s,apiProfileId:id,apiProfileName:p.name,remember:!!p.remember,apiModelCatalog:p.apiModelCatalog,generationChannel:'api',apiRouting:'direct-v1',generationPath:p.generationPath||'/images/generations',resolution:'auto'};
       for(const k of fields)next[k]=p[k]||'';
       next.imageModel=modelId;next.imageProtocol=protocol;
       next.apiProfiles=s.apiProfiles.filter(item=>item.id!==id);
@@ -171,7 +171,7 @@ window.createApiProfiles=function({overview,detail,overviewEntries,showConnectio
       if(changed && s.baseUrl!==endpoint)throw Error('地址已变化，请重新填写密钥。');
       if(changed)s.apiModelCatalog=s.imageModel?[{id:s.imageModel,label:s.imageModel,protocol:s.imageProtocol}]:[];
       if(!revision)return;
-      if(active.baseUrl){if(!changed)s.apiModelCatalog=active.apiModelCatalog;s.generationPath=active.generationPath||'/images/generations';s.resolution='auto';s.generationChannel='api';}
+      if(active.baseUrl){if(!changed)s.apiModelCatalog=active.apiModelCatalog;s.generationPath=active.generationPath||'/images/generations';s.resolution='auto';s.generationChannel='api';s.apiRouting='direct-v1';}
       s.apiProfileId=active.id;s.apiProfileName=active.name;s.apiProfiles=profiles;
     }
   };

@@ -23,6 +23,7 @@ class ApiSettingsPersistenceTests {
             Check(key=="VIRTUAL-KEY-ONE" && ReadKey(folder)==key,channel+": explicit virtual key encrypted/decrypted with CurrentUser DPAPI");
             var reopened=Json.Object(File.ReadAllText(file));
             Check(Json.Str(reopened,"baseUrl")=="https://changed.invalid/v1" && Json.Str(reopened,"generationChannel")==channel,channel+": edited provider persists without changing active generation channel");
+            Check(channel=="api" ? Json.Str(reopened,"apiRouting")=="direct-v1" : Json.Str(reopened,"apiRouting")!="direct-v1",channel+": direct API route marker is normalized only for the active API channel");
             Check(Json.Str(reopened,"unrelated")=="keep" && Json.Str(reopened,"resolution")=="2K",channel+": unrelated user configuration preserved");
             Check(!File.ReadAllText(file).Contains("VIRTUAL-KEY") && !File.ReadAllBytes(Path.Combine(folder,"credential.bin")).SequenceEqual(Encoding.UTF8.GetBytes(key)),channel+": no plaintext key in settings or credential bytes");
             byte[] old=File.ReadAllBytes(Path.Combine(folder,"credential.bin"));

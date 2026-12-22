@@ -53,7 +53,12 @@ public sealed partial class FillBar {
                     requestedCount="2";
                     count=maximumCount=2;countExplicit=true;
                 }
-                if(workflow==null && Json.Str(inputSettings,"generationChannel","api")=="api" && Json.Str(inputSettings,"apiRouting")!="direct-v1")throw new Exception("请先检查云端模型目录与 API 地址。");
+                // apiRouting is a migration/catalog hint, not proof that the user's API is valid.
+                // Normal API settings are allowed to generate directly after the user saves an
+                // address, model, protocol and key; the real endpoint/key validation below remains
+                // the source of truth and produces the provider's actual error if it fails.
+                if(workflow==null && Json.Str(inputSettings,"generationChannel","api")=="api")
+                    ApiClient.ValidateSettings(inputSettings);
                 var snapshot=workflow!=null?new Dictionary<string,object>(inputSettings):FlowithJobs.Snapshot(inputSettings);
                 string key=frozenApiKey??apiKey;ColorPreset.Selected(snapshot);
                 if(workflow==null && string.IsNullOrEmpty(Json.Str(snapshot,"imageModel")))throw new Exception("先在设置里填写图片模型和 API 地址。");
