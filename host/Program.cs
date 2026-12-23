@@ -621,7 +621,20 @@ public sealed partial class FillBar : Form {
                     previewFile=Path.ChangeExtension(previewFile,".full.png");
                     if(!File.Exists(previewFile))throw new Exception("完整扩图已移动或删除。");
                 }
+                if(Json.Bool(data,"original")){
+                    task.TrySetResult(await Task.Run(()=>VariantPreview.OriginalPreview(previewFile,previewMeta)));return;
+                }
                 task.TrySetResult(await Task.Run(()=>VariantPreview.FullPreview(previewFile,previewMeta)));return;
+            }
+            if(path=="/v1/reuse"){
+                if(!initialized)throw new Exception("RECAST 正在准备界面，请稍候。");
+                var reuseResult=results.FirstOrDefault(r=>r.Id==Json.Str(data,"resultId"));
+                if(reuseResult==null)throw new Exception("找不到该方案的提示词记录。");
+                string text=(reuseResult.Instruction??"").Trim();
+                if(text.Length==0)throw new Exception("该方案没有记录可复用的提示词。");
+                if(taskbarResting){taskbarResting=false;ResizeTaskbar();}
+                Post(new{reusePrompt=text,reuseModel=Json.Str(reuseResult.Meta,"requestedModel")});
+                task.TrySetResult(new{ok=true});return;
             }
             if(path=="/v1/upscale4k"){
                 if(!initialized)throw new Exception("RECAST 正在准备界面，请稍候。");
@@ -1996,6 +2009,36 @@ public sealed partial class FillBar : Form {
                 } finally {preparingUpdate=false;}
                 break;
             case "api-profile-test":value=await ApiProfiles.Test(data);break;
+            case "api-ping":{
+                string rawUrl=Json.Str(data,"baseUrl");if(rawUrl.Length==0)rawUrl=Json.Str(settings,"baseUrl",ModelCatalog.DefaultBaseUrl);
+                var uri=ApiClient.ValidateUrl(rawUrl);
+                value=await Task.Run(()=>{
+                    var sw=System.Diagnostics.Stopwatch.StartNew();
+                    try{
+                        var req=(System.Net.HttpWebRequest)System.Net.WebRequest.Create(uri);
+                        req.Method="HEAD";req.Timeout=5000;req.ReadWriteTimeout=5000;req.AllowAutoRedirect=true;
+                        try{using(var resp=(System.Net.HttpWebResponse)req.GetResponse()){sw.Stop();int ms=(int)sw.ElapsedMilliseconds;return (object)new{ok=true,ms=ms,statusCode=(int)resp.StatusCode,grade=ms<300?"极速":ms<800?"正常":"偏慢"};}}
+                        catch(System.Net.WebException wex){
+                            sw.Stop();
+                            var errResp=wex.Response as System.Net.HttpWebResponse;
+                            if(errResp!=null){int code=(int)errResp.StatusCode;errResp.Dispose();int ms=(int)sw.ElapsedMilliseconds;return (object)new{ok=true,ms=ms,statusCode=code,grade=ms<300?"极速":ms<800?"正常":"偏慢"};}
+                            return (object)new{ok=false,ms=(int)sw.ElapsedMilliseconds,error=wex.Message};
+                        }
+                    }catch(Exception ex){sw.Stop();return (object)new{ok=false,ms=(int)sw.ElapsedMilliseconds,error=ex.Message};}
+                });
+                break;
+            }
+            case "usage-stats":{
+                var now=DateTime.Now;var today=now.Date;var weekAgo=today.AddDays(-6);
+                int todayCount=0,weekCount=0,today4k=0;
+                foreach(var r in results){
+                    DateTime created;if(!DateTime.TryParse(r.Created,out created))continue;
+                    if(created.Date==today){todayCount++;if(string.Equals(Json.Str(r.Meta,"requestedResolution"),"4K",StringComparison.OrdinalIgnoreCase))today4k++;}
+                    if(created.Date>=weekAgo)weekCount++;
+                }
+                value=new{todayCount=todayCount,weekCount=weekCount,today4k=today4k,totalCount=results.Count};
+                break;
+            }
             case "api-profile-lock":
             case "api-profile-unlock":value=ApiProfiles.Credential(command,data);break;
             case "settings-read":

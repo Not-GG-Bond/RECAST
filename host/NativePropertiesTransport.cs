@@ -56,7 +56,7 @@ internal sealed class NativePropertiesTransport : IDisposable {
             // the original promise before the accepted selection finishes.
             if(active.Contains(key))return;
             if(active.Count>=8)throw new Exception("属性窗正在处理请求，请稍后重试");
-            if(path!="/v1/health" && path!="/v1/context" && path!="/v1/view" && path!="/v1/select" && path!="/v1/preview" && path!="/v1/upscale4k")throw new Exception("不支持的属性操作");
+            if(path!="/v1/health" && path!="/v1/context" && path!="/v1/view" && path!="/v1/select" && path!="/v1/preview" && path!="/v1/upscale4k" && path!="/v1/reuse")throw new Exception("不支持的属性操作");
             active.Add(key);tracked=true;object value;
             if(path=="/v1/health")value=await health();
             else {

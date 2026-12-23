@@ -144,9 +144,39 @@ async function request(path, data) {
   if (!response.ok) throw new Error('本机面板连接失败（' + response.status + '）');
   const result = await response.json(); if (!result.ok) throw new Error(result.error || '切换未完成'); return result.value;
 }
-let promptGroup=null,upscaling4k=false;
+let promptGroup=null,upscaling4k=false,comparingOriginal=false,compareCacheId='',compareCacheImg='',compareActiveThumb='';
+function stopCompare(){
+  if(!comparingOriginal)return;
+  comparingOriginal=false;
+  const badge=$('compare-badge'),img=$('selected-image');
+  if(badge)badge.hidden=true;
+  if(img && compareActiveThumb)attribute(img,'src',compareActiveThumb);
+}
+async function startCompare(selected){
+  if(!visible||!selected||comparingOriginal)return;
+  const img=$('selected-image'),badge=$('compare-badge');
+  if(!img)return;
+  compareActiveThumb=selected.thumbnail||img.getAttribute('src')||'';
+  comparingOriginal=true;
+  if(compareCacheId===selected.id && compareCacheImg){
+    attribute(img,'src',compareCacheImg);
+    if(badge)badge.hidden=false;
+    return;
+  }
+  try{
+    const res=await request('/v1/preview',{resultId:selected.id,original:true});
+    if(res && res.image){
+      compareCacheId=selected.id;compareCacheImg=res.image;
+      if(comparingOriginal){attribute(img,'src',res.image);if(badge)badge.hidden=false;}
+    }
+  }catch(err){
+    comparingOriginal=false;
+    if(badge)badge.hidden=true;
+    text($('status'),err&&err.message?err.message:'当前方案无原图对比');$('status').hidden=false;
+  }
+}
 function updateGroup(view,selected){
-  const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect'),upscale=$('upscale-4k');
+  const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect'),upscale=$('upscale-4k'),compare=$('compare-original'),reuse=$('reuse-group');
   const fallback=$('copy-fallback'),group=view.matched?(view.batchId||view.layerName||''):null;
   const prompt=view.instruction||'';
   function toggle(open){
@@ -155,7 +185,7 @@ function updateGroup(view,selected){
     button.className=open?'expanded':'';
     fallback.hidden=true;fallback.value='';field.hidden=false;text(copy,'复制');
   }
-  if(promptGroup!==group){promptGroup=group;toggle(false);}
+  if(promptGroup!==group){promptGroup=group;toggle(false);stopCompare();compareCacheId='';compareCacheImg='';}
   text(field,prompt||'未记录');copy.hidden=body.hidden||!prompt;copy.disabled=!prompt;
   button.onclick=()=>toggle(body.hidden);
   copy.onclick=async()=>{
@@ -172,6 +202,29 @@ function updateGroup(view,selected){
   protect.hidden=!view.hasFullOutpaint;protect.disabled=!view.canSelect||view.selecting||!selected;
   protect.textContent='原图保护　'+(view.unprotected?'关':'开');protect.setAttribute('aria-pressed',String(!view.unprotected));
   protect.onclick=()=>{if(selected && !protect.disabled)controller.select(selected.id,!view.unprotected);};
+  if(compare){
+    const canCompare=!!(view.matched && selected && !selected.pending && !selected.unavailable && selected.thumbnail);
+    compare.hidden=!canCompare;compare.disabled=!canCompare;
+    compare.onpointerdown=e=>{if(!compare.disabled){e.preventDefault();startCompare(selected);}};
+    compare.onpointerup=stopCompare;compare.onpointerleave=stopCompare;compare.onpointercancel=stopCompare;
+    compare.onmousedown=e=>{if(!compare.disabled){e.preventDefault();startCompare(selected);}};
+    compare.onmouseup=stopCompare;compare.onmouseleave=stopCompare;
+    compare.onkeydown=e=>{if(!compare.disabled && !e.repeat && (e.key==='Enter'||e.key===' ')){e.preventDefault();startCompare(selected);}};
+    compare.onkeyup=stopCompare;compare.onblur=stopCompare;
+  }
+  if(reuse){
+    const canReuse=!!(view.matched && selected && prompt);
+    reuse.hidden=!canReuse;reuse.disabled=!canReuse;
+    reuse.onclick=async()=>{
+      if(reuse.disabled||!selected)return;
+      try{
+        await request('/v1/reuse',{resultId:selected.id});
+        text(reuse,'已回填');setTimeout(()=>{if(reuse)text(reuse,'复用提示词');},1500);
+      }catch(err){
+        text($('status'),err&&err.message?err.message:'回填提示词失败');$('status').hidden=false;
+      }
+    };
+  }
   if(upscale){
     const canUpscale=!!(view.matched && selected && !selected.pending && !selected.unavailable && String(view.requestedResolution||'').toUpperCase()!=='4K');
     upscale.hidden=!canUpscale;
@@ -190,11 +243,12 @@ function updateGroup(view,selected){
       }
     };
   }
-  const actions=[button,copy,protect].concat(upscale?[upscale]:[]);
+  const actions=[button,copy,protect].concat(upscale?[upscale]:[]).concat(reuse?[reuse]:[]);
   for(const action of actions){
     action.setAttribute('aria-disabled',String(!!action.disabled));
     action.onkeydown=event=>{if(!action.disabled && !event.repeat && (event.key==='Enter'||event.key===' ')){event.preventDefault();action.onclick();}};
   }
+  if(compare)compare.setAttribute('aria-disabled',String(!!compare.disabled));
 }
 function render(view) {
   if (!visible) return;

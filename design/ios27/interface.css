@@ -412,3 +412,26 @@
 :root[data-ui=ios][data-theme] body #settings input[type=checkbox]:disabled{opacity:.4;cursor:default}
 
 @media(prefers-reduced-motion:reduce){:root[data-ui=ios] body *,:root[data-ui=ios] body *::before,:root[data-ui=ios] body *::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+/* Stage 2 UI polish: unified subtle scrollbars, 4K high-cost guard, API ping & usage bar */
+:root[data-ui=ios] ::-webkit-scrollbar{width:6px;height:6px}
+:root[data-ui=ios] ::-webkit-scrollbar-track{background:transparent}
+:root[data-ui=ios] ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:999px}
+:root[data-ui=ios] ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.32)}
+:root[data-ui=ios][data-theme=light] ::-webkit-scrollbar-thumb{background:rgba(17,24,39,.18)}
+:root[data-ui=ios][data-theme=light] ::-webkit-scrollbar-thumb:hover{background:rgba(17,24,39,.32)}
+:root[data-ui=ios] .high-cost-warn{border-color:rgba(255,159,10,.72)!important;color:#ffd180!important;background:rgba(255,159,10,.14)!important}
+:root[data-ui=ios][data-theme=light] .high-cost-warn{border-color:rgba(217,119,6,.65)!important;color:#b45309!important;background:rgba(245,158,11,.14)!important}
+:root[data-ui=ios] .api-ping-row{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+:root[data-ui=ios] .api-ping-btn{min-height:28px;padding:4px 12px;font-size:12px;border-radius:8px}
+:root[data-ui=ios] .api-ping-result{font-size:12px;color:#9ea6b4;font-variant-numeric:tabular-nums}
+:root[data-ui=ios] .api-ping-result[data-grade=fast]{color:#34d399;font-weight:500}
+:root[data-ui=ios] .api-ping-result[data-grade=ok]{color:#60a5fa;font-weight:500}
+:root[data-ui=ios] .api-ping-result[data-grade=slow]{color:#fbbf24;font-weight:500}
+:root[data-ui=ios] .api-ping-result[data-grade=fail]{color:#f87171}
+:root[data-ui=ios][data-theme=light] .api-ping-result[data-grade=fast]{color:#059669}
+:root[data-ui=ios][data-theme=light] .api-ping-result[data-grade=ok]{color:#2563eb}
+:root[data-ui=ios][data-theme=light] .api-ping-result[data-grade=slow]{color:#d97706}
+:root[data-ui=ios][data-theme=light] .api-ping-result[data-grade=fail]{color:#dc2626}
+:root[data-ui=ios] .usage-stats-bar{margin:10px 0 2px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#a8b0be;font-size:12px;font-variant-numeric:tabular-nums}
+:root[data-ui=ios][data-theme=light] .usage-stats-bar{border-color:rgba(17,24,39,.08);background:rgba(17,24,39,.03);color:#5a6270}

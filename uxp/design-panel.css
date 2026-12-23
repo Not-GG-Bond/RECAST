@@ -38,7 +38,17 @@ body.ios :is(button,[tabindex]):focus-visible{outline:2px solid #5ba8ff;outline-
 /* Adobe supplies the panel title. Keep the four thumbnails mounted. */
 #properties .variation-heading{margin:0 0 12px;font-size:15px;font-weight:600;line-height:24px}
 #properties #count{padding:0;background:transparent;font-size:14px;font-weight:400;color:#bcbcc6}
-#properties .result-preview{display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:9px;cursor:zoom-in;background:#1b1b1d;height:182px}
+#properties .result-preview{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;cursor:zoom-in;background:#1b1b1d;height:182px}
+#properties .compare-badge{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:6px;background:rgba(10,132,255,.92);color:#fff;font-size:11px;font-weight:600;pointer-events:none;letter-spacing:.02em}
+#properties .panel-actions-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+#properties .panel-actions-bar .panel-action{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;min-height:28px;border:1px solid #ffffff1a;border-radius:8px;background:#202329;color:#d6e6fa;font-size:12px;line-height:1;user-select:none}
+#properties .panel-actions-bar .panel-action:hover,#properties .panel-actions-bar .panel-action:focus{border-color:#5ba8ff;background:#26303d;color:#fff}
+#properties .panel-actions-bar .panel-action:active{background:#193554}
+#properties .panel-actions-bar #upscale-4k{border-color:#0a84ff66;background:#0a84ff24;color:#8cc8ff;font-weight:500}
+#properties .panel-actions-bar #upscale-4k:hover{background:#0a84ff40;color:#fff}
+body.theme-light #properties .panel-actions-bar .panel-action{background:#eef1f6;border-color:#11182718;color:#252a32}
+body.theme-light #properties .panel-actions-bar .panel-action:hover{background:#e1ecff;border-color:#0876e8;color:#0765c2}
+body.theme-light #properties .panel-actions-bar #upscale-4k{background:#e4f1ff;border-color:#0876e866;color:#0765c2}
 #properties #selected-image{width:100%;height:100%;object-fit:contain;border-radius:9px}
 #properties .result-strip{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:12px 0}
 #properties #variant-list{display:flex;flex-wrap:nowrap;flex-shrink:0;align-items:center;margin:0 0 0 -2px}

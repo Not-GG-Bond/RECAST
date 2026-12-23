@@ -424,7 +424,10 @@
     const groupModel=!stainless&&(!cropTool||selected)&&prefs.generationChannel==='designflow'?window.aiFillDesignFlow?.models?.().find(m=>m.id===prefs.designflowModel):null;
     const groupSize=Number(groupModel?.capabilities?.generationBatchSize||groupModel?.generationBatchSize||1);
     const label=groupSize>1?`${count} 组 · ${Number(count)*groupSize} 张`:count+' 张';
-    quantityText.textContent = ({auto:'自动',default:'默认'}[$('resolution').value] || $('resolution').value || '自动')+' · '+label;
+    const size = $('resolution').value;
+    const highCost4k = String(size || '').toUpperCase() === '4K' && Number(count) >= 3;
+    quantityText.textContent = ({auto:'自动',default:'默认'}[size] || size || '自动')+' · '+label+(highCost4k?' · 高耗':'');
+    quantity.classList.toggle('high-cost-warn', highCost4k);
     quantity.disabled = window.aiFillSmartOutpaint?.blocked() || stainless;
     for (const button of countButtons) {
       button.setAttribute('aria-pressed', String(button.value === count));
@@ -432,9 +435,8 @@
     }
     outpaint.disabled = !window.aiFillSmartOutpaint || window.aiFillSmartOutpaint.blocked();
     const ratioLabel = syncAspect();
-    const size = $('resolution').value;
     preference.textContent = (size === 'auto' ? '自动尺寸' : size === 'default' || !size ? '默认尺寸' : size.toUpperCase()) + ' · ' + ratioLabel;
-    quantity.title = '数量与尺寸 · '+label+' · '+preference.textContent;
+    quantity.title = (highCost4k ? '提示：4K 多张消耗较高 · ' : '') + '数量与尺寸 · '+label+' · '+preference.textContent;
     quantity.setAttribute('aria-label',quantity.title);
     if (quantity.disabled && !switchingParameter()) closeOptions();
     const cropActive=cropTool&&!selected&&active;

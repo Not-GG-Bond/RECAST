@@ -224,12 +224,52 @@
     }
     const connections=pages[0],overview=document.createElement('section'),detail=document.createElement('section');
     overview.className='settings-card settings-provider-overview';detail.className='settings-provider-detail';detail.hidden=true;
+    // Usage stats bar inside provider overview
+    const usageBar=document.createElement('div');usageBar.id='usage-stats-bar';usageBar.className='usage-stats-bar';usageBar.hidden=true;
+    const refreshUsage=async()=>{
+      if(!window.aiFillSend)return;
+      try{
+        const s=await window.aiFillSend('usage-stats',{});
+        if(s && typeof s.todayCount==='number'){
+          usageBar.textContent='今日生成 '+s.todayCount+' 张'+(s.today4k?'（含 4K '+s.today4k+' 张）':'')+' · 近 7 天 '+s.weekCount+' 张 · 累计 '+s.totalCount+' 张';
+          usageBar.hidden=false;
+        }
+      }catch{}
+    };
+    document.addEventListener('settings-opened',refreshUsage);
+    // API latency ping button right next to baseUrl field
+    const baseUrlInput=document.getElementById('baseUrl');
+    if(baseUrlInput && !document.getElementById('api-ping-btn')){
+      const pingRow=document.createElement('div');pingRow.className='api-ping-row';
+      const pingBtn=document.createElement('button');pingBtn.type='button';pingBtn.id='api-ping-btn';pingBtn.className='secondary api-ping-btn';pingBtn.textContent='线路测速';
+      const pingResult=document.createElement('span');pingResult.id='api-ping-result';pingResult.className='api-ping-result';
+      pingBtn.onclick=async()=>{
+        if(!window.aiFillSend)return;
+        pingBtn.disabled=true;pingBtn.textContent='测速中…';pingResult.textContent='';pingResult.dataset.grade='';
+        try{
+          const res=await window.aiFillSend('api-ping',{baseUrl:baseUrlInput.value.trim()});
+          if(res && res.ok){
+            pingResult.textContent=res.ms+' ms · '+res.grade;
+            pingResult.dataset.grade=res.ms<300?'fast':res.ms<800?'ok':'slow';
+          }else{
+            pingResult.textContent='连接失败：'+(res?.error||'无法访问');
+            pingResult.dataset.grade='fail';
+          }
+        }catch(err){
+          pingResult.textContent='测速失败：'+(err?.message||'请求异常');
+          pingResult.dataset.grade='fail';
+        }finally{pingBtn.disabled=false;pingBtn.textContent='线路测速';}
+      };
+      pingRow.append(pingBtn,pingResult);
+      const urlWrap=baseUrlInput.closest('label')||baseUrlInput.parentElement;
+      if(urlWrap)urlWrap.after(pingRow);
+    }
     const back=document.createElement('button');back.type='button';back.className='settings-provider-back';back.setAttribute('aria-label','返回模型与连接');back.append('管理平台');
     const title=document.createElement('h2');title.tabIndex=-1;
     const channelMeta=document.createElement('div');channelMeta.className='settings-channel-meta';channelMeta.setAttribute('role','status');
     const channelMetaState=document.createElement('strong');const channelMetaNote=document.createElement('span');
     channelMeta.append(channelMetaState,channelMetaNote);
-    detail.append(back,title,channelMeta,...providers.map(provider=>provider.card));connections.append(overview,detail);
+    detail.append(back,title,channelMeta,...providers.map(provider=>provider.card));connections.append(overview,usageBar,detail);
     let activeEntry=null;
     function showConnection(provider,focus=false,entry=null){
       if(entry)activeEntry=entry;

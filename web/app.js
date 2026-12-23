@@ -164,14 +164,41 @@
         pending.delete(id);
         const error = new Error(command === 'settings' ? '尚未收到保存结果，不代表保存失败。可以继续编辑或关闭；点击「确认上次保存」只核对原提交，新草稿不会被覆盖。' : command === 'generate' ? '等待超时，原任务可能仍在运行，请先核对渠道记录。' : '操作超时。');
         error.outcomeUnknown = command === 'settings'; reject(error);
-      }, ['settings', 'init', 'settings-read', 'prepare-ui-reload'].includes(command) ? 8000 : command==='move-repair-begin'?30000:minutes * 60 * 1000);
+      }, ['settings', 'init', 'settings-read', 'prepare-ui-reload', 'api-ping', 'usage-stats'].includes(command) ? 8000 : command==='move-repair-begin'?30000:minutes * 60 * 1000);
       pending.set(id, { resolve, reject, timer, settingsOperationId: command === 'settings' ? data.operationId : null });
       try { chrome.webview.postMessage({ id, command, data }); }
       catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }
     });
   }
+  if (typeof window !== 'undefined') window.aiFillSend = request;
   function loadImage(src) { return new Promise((resolve, reject) => { const image = new Image(); image.onload = () => resolve(image); image.onerror = () => reject(new Error('无法读取生成图片或选区蒙版。')); image.src = src; }); }
   const imageNormalizer = createImageNormalizer({ request, native, getSmartOutpaint: () => smartOutpaintInFlight });
+  const stageTimer = { jobId: '', stage: '', at: 0, buckets: { capture: 0, cloud: 0, compose: 0, place: 0 } };
+  function stageBucket(stage) {
+    if (stage === 'capture' || stage === 'canvas' || stage === 'prepare' || stage === 'refine') return 'capture';
+    if (stage === 'generate' || stage === 'download') return 'cloud';
+    if (stage === 'compose' || stage === 'save') return 'compose';
+    if (stage === 'place' || stage === 'waiting') return 'place';
+    return '';
+  }
+  function trackStageTiming(message) {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (message.busy && message.jobId && message.jobId !== stageTimer.jobId) {
+      stageTimer.jobId = message.jobId; stageTimer.stage = ''; stageTimer.at = now;
+      stageTimer.buckets = { capture: 0, cloud: 0, compose: 0, place: 0 };
+    }
+    const prev = stageBucket(stageTimer.stage);
+    if (prev && stageTimer.at > 0) stageTimer.buckets[prev] += Math.max(0, now - stageTimer.at);
+    stageTimer.stage = message.stage || '';
+    stageTimer.at = now;
+    const b = stageTimer.buckets;
+    const parts = [];
+    if (b.capture >= 100) parts.push('读图 ' + (b.capture / 1000).toFixed(1) + 's');
+    if (b.cloud >= 100) parts.push('云端 ' + (b.cloud / 1000).toFixed(1) + 's');
+    if (b.compose >= 100) parts.push('合成 ' + (b.compose / 1000).toFixed(1) + 's');
+    if (b.place >= 100) parts.push('载入 ' + (b.place / 1000).toFixed(1) + 's');
+    return parts.join(' · ');
+  }
   if (native) chrome.webview.addEventListener('message', event => {
     const message = event.data;
     if (message.cancelNormalizationId) { imageNormalizer.cancel(message.cancelNormalizationId); return; }
@@ -196,12 +223,25 @@
       return;
     }
     if (message.promptFromChat !== undefined) { acceptChatTransfer(message); return; }
+    if (typeof message.reusePrompt === 'string') {
+      const box = $('prompt');
+      if (box) { box.value = message.reusePrompt; box.dispatchEvent(new Event('input', { bubbles: true })); box.focus(); }
+      status('已从属性面板回填提示词，可继续微调');
+      return;
+    }
     if (message.normalizeId) { imageNormalizer.normalize(message); return; }
     if(Array.isArray(message.interrupted)){
       interrupted=message.interrupted;renderQueue();syncJob();
     }
     if (message.status !== undefined) {
-      status(message.status); if (message.resolutionInfo !== undefined) { $('resolution-info').textContent = message.resolutionInfo; $('resolution-info').title = message.resolutionInfo; }
+      const timingSummary = trackStageTiming(message);
+      status(message.status);
+      if (message.resolutionInfo !== undefined) {
+        const infoText = message.resolutionInfo || '';
+        const fullInfo = timingSummary && !message.busy ? (infoText ? infoText + ' · ' + timingSummary : timingSummary) : infoText;
+        $('resolution-info').textContent = fullInfo;
+        $('resolution-info').title = timingSummary ? (infoText ? infoText + '\n耗时分布：' + timingSummary : '耗时分布：' + timingSummary) : infoText;
+      }
       if (!message.busy || message.jobId !== activeJobId) stopping = false;
       if(activeJobId!==message.jobId||!message.busy){stopFor='';stopUntil=0;}
       activeJobId = message.jobId;returnBatch=message.batchId||'';returnList=message.returnList||[];
@@ -698,7 +738,7 @@
     // Opening settings writes values into the existing fields without firing
     // input events. Refresh the provider summary explicitly so a previously
     // shown "待配置" label cannot survive after saved API values are loaded.
-    document.dispatchEvent(new Event('channel-catalog-state')); settingsBaseline = settingsDraftSignature(); expand(true);
+    document.dispatchEvent(new Event('channel-catalog-state')); document.dispatchEvent(new Event('settings-opened')); settingsBaseline = settingsDraftSignature(); expand(true);
     if (submitted) status('上次保存结果尚待确认 · 当前显示的是该次提交，点击「确认上次保存」核对后可继续保存。');
   }
   $('settings-open').onclick = () => {

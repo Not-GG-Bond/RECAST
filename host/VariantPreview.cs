@@ -174,6 +174,18 @@ public static class VariantPreview {
     }
     // Requested explicitly by the inspector, never during polling. Render the
     // complete scene on a bounded canvas; do not enlarge the 320px thumbnail.
+    public static object OriginalPreview(string patchFile,IDictionary<string,object> meta) {
+        string file=BasePath(patchFile,meta);
+        if(file==null)throw new FileNotFoundException("当前方案没有保存原图对比底图。");
+        using(var stream=OpenPng(file,1280))using(var background=Image.FromStream(stream,false,true)) {
+            ValidateSize(background.Width,background.Height,1280);
+            RectangleF frame=Contain(background.Width,background.Height);
+            using(var scene=new Bitmap(Width,Height,PixelFormat.Format32bppArgb)) {
+                using(var graphics=Graphics.FromImage(scene)){graphics.Clear(Color.Transparent);Quality(graphics);graphics.SetClip(frame);Draw(graphics,background,frame);}
+                return new{image=Finish(scene,frame),width=background.Width,height=background.Height,original=true};
+            }
+        }
+    }
     public static object FullPreview(string patchFile,IDictionary<string,object> meta) {
         using(var patchStream=OpenPng(patchFile,32767))using(var rawPatch=Image.FromStream(patchStream,false,true))using(var maskedPatch=ApplyOptionalLayerMask(rawPatch,patchFile,meta)) {
             Image patch=maskedPatch??rawPatch;

@@ -7,7 +7,7 @@
     "SubVersion": 0,
     "ComponentVersionShortNum": 1,
     "ComponentVersionMinorRevNum": 3,
-    "ComponentVersionDotRevNum": 3,
+    "ComponentVersionDotRevNum": 4,
     "ComponentName": "RECAST",
     "CodeEntryPointWin64": "AutoPluginMain",
     "EnableInfo": "true",
