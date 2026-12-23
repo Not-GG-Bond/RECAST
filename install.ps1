@@ -167,6 +167,24 @@ if (-not $InstallPath) {
         if (-not (Test-Path -LiteralPath (Join-Path $PhotoshopRoot 'Photoshop.exe'))) { Fail "找不到 Photoshop.exe：$PhotoshopRoot" }
         $InstallPath = $candidate
     } else {
+        # Prefer the Photoshop instance the user is actually running.  A
+        # machine can have PS 2020/2023/2026 side by side; selecting by folder
+        # name alone can silently install into a different version than the
+        # one that will load the plugin.
+        $running = @(Get-Process -Name Photoshop -ErrorAction SilentlyContinue | ForEach-Object {
+            try {
+                $path = [IO.Path]::GetFullPath($_.Path)
+                if ([IO.Path]::GetFileName($path) -ieq 'Photoshop.exe') {
+                    [pscustomobject]@{ Root = [IO.Path]::GetDirectoryName($path); Started = $_.StartTime }
+                }
+            } catch { }
+        } | Sort-Object Started -Descending)
+        if ($running.Count -gt 0) {
+            $InstallPath = Join-Path $running[0].Root 'Plug-ins\RECAST'
+            Write-Host "检测到正在运行的 Photoshop，安装目标：$($running[0].Root)" -ForegroundColor Cyan
+        }
+        if ($InstallPath) { }
+        else {
         $roots = @(
             'C:\Program Files\Adobe',
             'C:\Program Files\Common Files\Adobe',
@@ -180,6 +198,7 @@ if (-not $InstallPath) {
         $exe = $found | Sort-Object FullName -Descending | Select-Object -First 1
         if (-not $exe) { Fail '没有自动找到 Photoshop.exe。请使用 -PhotoshopRoot "Photoshop安装目录" 重新执行。' }
         $InstallPath = Join-Path $exe.DirectoryName 'Plug-ins\RECAST'
+        }
     }
 }
 $InstallPath = [IO.Path]::GetFullPath($InstallPath)
