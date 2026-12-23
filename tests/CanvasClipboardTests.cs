@@ -33,16 +33,16 @@ class CanvasClipboardTests {
             string path=System.Text.Encoding.Unicode.GetString(drop,fileAt,drop.Length-fileAt).TrimEnd('\0');
             Check(BitConverter.ToInt32(drop,16)!=0 && Path.IsPathRooted(path) && File.ReadAllBytes(path).SequenceEqual(expected),"Native CF_HDROP points to an existing byte-identical PNG file");
             byte[] legacy=ReadMemory(8),modern=ReadMemory(17);
-            Check(BitConverter.ToInt32(legacy,0)==40 && BitConverter.ToInt32(legacy,16)==3 && BitConverter.ToInt16(legacy,14)==32,"CF_DIB has 40-byte bitfields header");
-            Check(BitConverter.ToInt32(modern,0)==124 && BitConverter.ToInt32(modern,16)==0 && BitConverter.ToInt16(modern,14)==32,"CF_DIBV5 has 124-byte RGB header");
+            Check(BitConverter.ToInt32(legacy,0)==40 && BitConverter.ToInt32(legacy,8)==64 && BitConverter.ToInt32(legacy,16)==0 && BitConverter.ToInt16(legacy,14)==32,"CF_DIB has 40-byte bottom-up BI_RGB header");
+            Check(BitConverter.ToInt32(modern,0)==124 && BitConverter.ToInt32(modern,8)==64 && BitConverter.ToInt32(modern,16)==0 && BitConverter.ToInt16(modern,14)==32,"CF_DIBV5 has 124-byte bottom-up BI_RGB header");
             Check(ReadMemory((uint)DataFormats.GetFormat("PNG").Id).Take(expected.Length).SequenceEqual(expected),"Read back exact source PNG bytes");
             IntPtr handle=GetClipboardData(2);NativeBitmap description;
             Check(ReadBitmap(handle,Marshal.SizeOf(typeof(NativeBitmap)),out description)>0 && description.planes*description.bitsPixel==32,"CF_BITMAP reports 32 bits per pixel");
             using(var image=Image.FromHbitmap(handle)){
                 Check(image.Width==4608 && image.Height==64 && image.GetPixel(3,12).R==223,"CF_BITMAP dimensions and opaque RGB pixel "+image.Size+" "+image.GetPixel(3,12));
             }
-            int offset=(31*4608+4217)*4;
-            Check(legacy[52+offset]==207 && modern[124+offset+3]==128,"Read back semitransparent BGRA bytes");
+            int offset=((64-1-31)*4608+4217)*4;
+            Check(legacy[40+offset]==207 && modern[124+offset+3]==128,"Read back bottom-up semitransparent BGRA bytes");
         }finally{CloseClipboard();}
     }
     static void Check(bool ok,string text){if(!ok)throw new Exception(text);Console.WriteLine("PASS: "+text);}
@@ -54,8 +54,8 @@ class CanvasClipboardTests {
         var data=CanvasClipboard.BuildData(png);
         foreach(string format in new[]{"PNG","image/png"})Check(((MemoryStream)data.GetData(format,false)).ToArray().SequenceEqual(png),"Original PNG bytes remain identical in "+format+", including transparency, dimensions and ICC metadata");
         byte[] dib=((MemoryStream)data.GetData(DataFormats.GetFormat(17).Name,false)).ToArray();
-        Check(BitConverter.ToInt32(dib,0)==124 && BitConverter.ToInt32(dib,4)==4608 && BitConverter.ToInt32(dib,8)==-64,"Windows DIBV5 keeps dimensions beyond the reference-image 4096 limit");
-        int pixel=124+(31*4608+4217)*4;
+        Check(BitConverter.ToInt32(dib,0)==124 && BitConverter.ToInt32(dib,4)==4608 && BitConverter.ToInt32(dib,8)==64,"Windows bottom-up DIBV5 keeps dimensions beyond the reference-image 4096 limit");
+        int pixel=124+((64-1-31)*4608+4217)*4;
         Check(dib[pixel]==207 && dib[pixel+1]==123 && dib[pixel+2]==91 && dib[pixel+3]==128,"Native clipboard fallback preserves straight RGB and semi-transparent alpha without lossy recompression");
         Check(dib[124]==0 && dib[127]==0,"Transparent canvas pixels remain transparent in DIBV5");
         Check(BitConverter.ToUInt32(dib,56)==0x4d424544 && BitConverter.ToInt32(dib,112)==124+4608*64*4 && BitConverter.ToInt32(dib,116)>0,"DIBV5 carries the original ICC profile, rather than assigning a different color space");

@@ -69,14 +69,18 @@ public static class MoveRepairGeometry {
         }}
         byte[] source=new byte[width*height*4],dest=new byte[source.Length];
         for(int i=3;i<source.Length;i+=4){source[i]=255;dest[i]=255;}
-        // Include actual antialiased cutout pixels and a small document-grid
-        // cleanup rim. The LLM's rectangular search area never becomes a mask.
-        int rim=Math.Max(1,Math.Min(6,(int)Math.Ceiling(Math.Min(bounds.Width,bounds.Height)*.02)));
+        // Include actual antialiased cutout pixels plus separate outer cleanup rims:
+        // source A needs wider expansion to remove residual contact shadows and
+        // fringe halos; destination B stays tighter to blend edges without
+        // disturbing surrounding pixels. The LLM search box never becomes a mask.
+        int minSide=Math.Min(bounds.Width,bounds.Height);
+        int sourceRim=Math.Max(4,Math.Min(20,(int)Math.Ceiling(minSide*.04)));
+        int destRim=Math.Max(2,Math.Min(8,(int)Math.Ceiling(minSide*.02)));
         for(int y=top;y<bottom;y++){token.ThrowIfCancellationRequested();for(int x=left;x<right;x++){
             if(layer.Bytes[(y*width+x)*4+3]<=8)continue;
             Set(dest,width,height,x,y);Set(source,width,height,x-left+best.X,y-top+best.Y);
         }}
-        source=Dilate(source,width,height,rim,token);dest=Dilate(dest,width,height,rim,token);
+        source=Dilate(source,width,height,sourceRim,token);dest=Dilate(dest,width,height,destRim,token);
         // Cleanup belongs outside the object. Even a 1px enclosed transparent
         // hole is protected; plain dilation would otherwise close it.
         var holes=InteriorHoles(layer.Bytes,width,bounds,token);

@@ -49,28 +49,27 @@ public static class CanvasClipboard {
         using(var bitmap=new Bitmap(input))
         using(var buffer=new MemoryStream(checked(124+pixels+profile.Length)))
         using(var writer=new BinaryWriter(buffer)){
-            writer.Write((uint)124);writer.Write(width);writer.Write(-height);writer.Write((ushort)1);writer.Write((ushort)32);
+            // Standard bottom-up (+height) BI_RGB 32bpp BGRA DIBV5 + DIB so
+            // Chromium/Electron/Feishu/WeChat/Office paste previews work reliably.
+            writer.Write((uint)124);writer.Write(width);writer.Write(height);writer.Write((ushort)1);writer.Write((ushort)32);
             WriteMetrics(writer,0,pixels,bitmap);
             writer.Write(0x00ff0000u);writer.Write(0x0000ff00u);writer.Write(0x000000ffu);writer.Write(0xff000000u);
             writer.Write(profile.Length>0?0x4d424544u:0x57696e20u);
             writer.Write(new byte[48]);writer.Write(4);writer.Write(profile.Length>0?124+pixels:0);writer.Write(profile.Length);writer.Write(0);
-            // Give OLE an actual HBITMAP representation. Windows may invert or
-            // discard pixels when synthesizing one from top-down packed DIBs.
             data.SetData(DataFormats.Bitmap,false,bitmap.Clone(new Rectangle(0,0,width,height),PixelFormat.Format32bppArgb));
             var bits=bitmap.LockBits(new Rectangle(0,0,width,height),ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
             try {
                 byte[] row=new byte[checked(width*4)];
-                for(int y=0;y<height;y++){
+                for(int y=height-1;y>=0;y--){
                     Marshal.Copy(IntPtr.Add(bits.Scan0,y*bits.Stride),row,0,row.Length);
                     writer.Write(row);
                 }
             } finally {bitmap.UnlockBits(bits);}
             writer.Write(profile);writer.Flush();
             data.SetData(DataFormats.GetFormat(17).Name,false,new MemoryStream(buffer.GetBuffer(),0,(int)buffer.Length,false,true));
-            using(var legacy=new MemoryStream(checked(52+pixels)))using(var header=new BinaryWriter(legacy)){
-                header.Write(40);header.Write(width);header.Write(-height);header.Write((ushort)1);header.Write((ushort)32);
-                WriteMetrics(header,3,pixels,bitmap);
-                header.Write(0x00ff0000u);header.Write(0x0000ff00u);header.Write(0x000000ffu);
+            using(var legacy=new MemoryStream(checked(40+pixels)))using(var header=new BinaryWriter(legacy)){
+                header.Write(40);header.Write(width);header.Write(height);header.Write((ushort)1);header.Write((ushort)32);
+                WriteMetrics(header,0,pixels,bitmap);
                 header.Write(buffer.GetBuffer(),124,pixels);header.Flush();
                 data.SetData(DataFormats.Dib,false,new MemoryStream(legacy.GetBuffer(),0,(int)legacy.Length,false,true));
             }
