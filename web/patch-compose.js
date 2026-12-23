@@ -262,7 +262,8 @@ async function composePatch(image, mask, reference, plan, options = {}) {
   // would throw away a native 2K/4K result before it reaches the layer. The
   // hard mask still uses nearest-neighbour sampling to preserve its boundary.
   const hardSelection = options.fullImage !== true && options.autoExpand !== true && !(Number(plan.selectionFeatherFraction) > 0);
-  const geometry = patchCanvasDimensions(smartTransparentOutpaint || plan.sourceSize ? {width:plan.width,height:plan.height} : crop, plan, options.autoExpand === true), { width, height } = geometry;
+  const targetDims = (smartTransparentOutpaint || plan.sourceSize || crop.width > plan.width || crop.height > plan.height) ? { width: plan.width, height: plan.height } : crop;
+  const geometry = patchCanvasDimensions(targetDims, plan, options.autoExpand === true), { width, height } = geometry;
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';

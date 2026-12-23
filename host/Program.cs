@@ -1272,6 +1272,7 @@ public sealed partial class FillBar : Form {
         if(closing || preparingUpdate)return;
         UpdateBridgeActivity();
         if(pluginUpdates!=null && !startupMode.IsDiagnostic && Environment.GetEnvironmentVariable("RECAST_DATA_DIR")==null && DateTime.UtcNow>=nextUpdateCheck){nextUpdateCheck=DateTime.UtcNow.AddMinutes(10);pluginUpdates.Check(false);}
+        if(initialized && !startupMode.IsDiagnostic && imageProcessor==null && !closing && !IsDisposed){try{imageProcessor=new CanvasImageProcessor(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web"),FilePath("image-processing"),NormalizationLog);}catch{}}
         if(PhotoshopScriptGate.Executing)return;
         if(signal.WaitOne(0))userHidden=false;
         if(startupMode.IsDiagnostic && (startupMode.Name=="bridge" || startupMode.Name=="webview")){

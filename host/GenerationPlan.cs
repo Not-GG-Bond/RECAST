@@ -102,11 +102,14 @@ public sealed class GenerationPlan {
         int index=NativeAspectIndex(model,aspect);
         if(index>=0) {
             if(width<=banana1K[index,0] && height<=banana1K[index,1])return "1K";
-            return width<=banana2K[index,0] && height<=banana2K[index,1]?"2K":"4K";
+            if((width<=banana2K[index,0] && height<=banana2K[index,1]) || Math.Min(width,height)<=1600)return "2K";
+            return "4K";
         }
         // Unknown model/aspect contracts keep the conservative compatibility rule.
         double maxDim=Math.Max(Math.Max(width,height*outputRatio),Math.Max(height,width/outputRatio));
-        return maxDim<=1024?"1K":maxDim>2048?"4K":"2K";
+        if(maxDim<=1024)return "1K";
+        if(maxDim<=2048 || Math.Min(width,height)<=1600)return "2K";
+        return "4K";
     }
     static double Ratio(string value) {var p=value.Split(':');double a,b;if(p.Length!=2 || !double.TryParse(p[0],out a) || !double.TryParse(p[1],out b) || a<=0 || b<=0 || double.IsInfinity(a/b) || double.IsNaN(a/b))throw new Exception("生成宽高比无效。");return a/b;}
     static Dictionary<string,object> Object(Dictionary<string,object> parent,string key) {

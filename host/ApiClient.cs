@@ -282,48 +282,73 @@ public sealed partial class ApiClient : IDisposable {
     static ImageCodecInfo JpegCodec() {
         return ImageCodecInfo.GetImageEncoders().FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
     }
-    // Compress opaque PNG wire inputs to JPEG Q92 when it shrinks payload by >=15%.
-    // Masks and images with real alpha transparency are always preserved as PNG.
-    public static string OptimizeWireImage(string data) {
+    // Compress & cap wire inputs to maxEdge (1536 for 1K/2K, 2048 for 4K) and JPEG Q90
+    // for opaque images. Local full-resolution reference & mask for Photoshop are untouched.
+    public static string OptimizeWireImage(string data, int maxEdge = 1536) {
         if (string.IsNullOrEmpty(data)) return data;
         var decoded = DecodeImage(data);
-        if (decoded.Key != "image/png" || decoded.Value.Length < 64 * 1024) return data;
         var codec = JpegCodec();
-        if (codec == null) return data;
         try {
             using (var input = new MemoryStream(decoded.Value))
             using (var bmp = new Bitmap(input)) {
-                bool hasAlpha = (bmp.PixelFormat & PixelFormat.Alpha) != 0;
-                if (hasAlpha) {
-                    using (var rgba = new Bitmap(bmp.Width, bmp.Height, PixelFormat.Format32bppArgb)) {
+                int w = bmp.Width, h = bmp.Height;
+                bool needsResize = maxEdge > 0 && Math.Max(w, h) > maxEdge;
+                int tw = w, th = h;
+                if (needsResize) {
+                    double scale = (double)maxEdge / Math.Max(w, h);
+                    tw = Math.Max(1, (int)Math.Round(w * scale));
+                    th = Math.Max(1, (int)Math.Round(h * scale));
+                }
+                if (!needsResize && (decoded.Key != "image/png" || decoded.Value.Length < 64 * 1024)) return data;
+                bool hasTransparent = false;
+                if ((bmp.PixelFormat & PixelFormat.Alpha) != 0) {
+                    using (var rgba = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
                         using (var g = Graphics.FromImage(rgba)) {
                             g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                            g.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel);
+                            g.DrawImage(bmp, new Rectangle(0, 0, w, h), 0, 0, w, h, GraphicsUnit.Pixel);
                         }
-                        var rect = new Rectangle(0, 0, rgba.Width, rgba.Height);
+                        var rect = new Rectangle(0, 0, w, h);
                         var bits = rgba.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
                         try {
-                            byte[] row = new byte[rgba.Width * 4];
-                            for (int y = 0; y < rgba.Height; y++) {
+                            byte[] row = new byte[w * 4];
+                            for (int y = 0; y < h && !hasTransparent; y++) {
                                 System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(bits.Scan0, y * bits.Stride), row, 0, row.Length);
                                 for (int x = 3; x < row.Length; x += 4) {
-                                    if (row[x] < 255) return data;
+                                    if (row[x] < 255) { hasTransparent = true; break; }
                                 }
                             }
                         } finally { rgba.UnlockBits(bits); }
                     }
                 }
-                using (var rgb = new Bitmap(bmp.Width, bmp.Height, PixelFormat.Format24bppRgb)) {
+                if (hasTransparent) {
+                    if (!needsResize) return data;
+                    using (var resized = new Bitmap(tw, th, PixelFormat.Format32bppArgb)) {
+                        using (var g = Graphics.FromImage(resized)) {
+                            g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                            g.DrawImage(bmp, new Rectangle(0, 0, tw, th), 0, 0, w, h, GraphicsUnit.Pixel);
+                        }
+                        using (var output = new MemoryStream()) {
+                            resized.Save(output, ImageFormat.Png);
+                            return "data:image/png;base64," + Convert.ToBase64String(output.ToArray());
+                        }
+                    }
+                }
+                if (codec == null) return data;
+                using (var rgb = new Bitmap(tw, th, PixelFormat.Format24bppRgb)) {
                     using (var g = Graphics.FromImage(rgb)) {
                         g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                        g.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel);
+                        g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                        g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                        g.DrawImage(bmp, new Rectangle(0, 0, tw, th), 0, 0, w, h, GraphicsUnit.Pixel);
                     }
                     using (var encParams = new EncoderParameters(1))
                     using (var output = new MemoryStream()) {
-                        encParams.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 92L);
+                        encParams.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 90L);
                         rgb.Save(output, codec, encParams);
                         byte[] jpg = output.ToArray();
-                        if (jpg.Length > 0 && jpg.Length < (long)(decoded.Value.Length * 0.85))
+                        if (jpg.Length > 0 && (needsResize || jpg.Length < (long)(decoded.Value.Length * 0.85)))
                             return "data:image/jpeg;base64," + Convert.ToBase64String(jpg);
                     }
                 }
@@ -383,8 +408,8 @@ public sealed partial class ApiClient : IDisposable {
             }
         }
     }
-    static object GeminiImage(string data, bool optimizeWire = false) {
-        string wire = optimizeWire ? OptimizeWireImage(data) : data;
+    static object GeminiImage(string data, bool optimizeWire = false, int maxEdge = 1536) {
+        string wire = optimizeWire ? OptimizeWireImage(data, maxEdge) : data;
         string payload;var image = DecodeImage(wire,out payload);
         return new { inlineData = new { mimeType = image.Key, data = CanonicalPayload(payload,image.Value) } };
     }
@@ -406,28 +431,35 @@ public sealed partial class ApiClient : IDisposable {
         string header=generativeFill?GenerativeFillInstruction(prompt):EditInstruction(prompt);
         return header+"\n"+MaskInstruction+(generativeFill?"":"编辑范围可能包含多个片区、凹形和保护内孔。请逐一检查所有白色区域中的修改目标，完整落实每一处要求，不要只修改最明显的一个主体或最大的一块区域。")+(string.IsNullOrEmpty(rectangleGuide)?"":"\n"+rectangleGuide);
     }
-    static string VisualMask(string data) {
+    static string VisualMask(string data, int maxEdge = 1536) {
         // The PS mask has transparent editable pixels. Gemini needs a visible, opaque guide.
         var decoded = DecodeImage(data);
         using(var input = new MemoryStream(decoded.Value))
         using(var source = new Bitmap(input)) {
             if((long)source.Width*source.Height>64*1000*1000)throw new Exception("选区蒙版过大。");
-            using(var output = new Bitmap(source.Width,source.Height,PixelFormat.Format24bppRgb)) {
+            int tw = source.Width, th = source.Height;
+            if (maxEdge > 0 && Math.Max(tw, th) > maxEdge) {
+                double scale = (double)maxEdge / Math.Max(tw, th);
+                tw = Math.Max(1, (int)Math.Round(tw * scale));
+                th = Math.Max(1, (int)Math.Round(th * scale));
+            }
+            using(var output = new Bitmap(tw, th, PixelFormat.Format24bppRgb)) {
             // LockBits keeps large selections from blocking the UI with per-pixel GDI calls.
-            using(var rgba = new Bitmap(source.Width,source.Height,PixelFormat.Format32bppArgb)) {
+            using(var rgba = new Bitmap(tw, th, PixelFormat.Format32bppArgb)) {
                 using(var graphics = Graphics.FromImage(rgba)){
                     // A mask's DPI is metadata, not an edit-coordinate scale.
                     graphics.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                    graphics.DrawImage(source,new Rectangle(0,0,source.Width,source.Height),0,0,source.Width,source.Height,GraphicsUnit.Pixel);
+                    graphics.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+                    graphics.DrawImage(source,new Rectangle(0,0,tw,th),0,0,source.Width,source.Height,GraphicsUnit.Pixel);
                 }
-                var rect = new Rectangle(0,0,source.Width,source.Height);
+                var rect = new Rectangle(0,0,tw,th);
                 var src = rgba.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
                 var dst = output.LockBits(rect,ImageLockMode.WriteOnly,PixelFormat.Format24bppRgb);
                 try {
-                    byte[] row = new byte[source.Width*4], gray = new byte[source.Width*3];
-                    for(int y=0;y<source.Height;y++) {
+                    byte[] row = new byte[tw*4], gray = new byte[tw*3];
+                    for(int y=0;y<th;y++) {
                         System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(src.Scan0,y*src.Stride),row,0,row.Length);
-                        for(int x=0;x<source.Width;x++) {
+                        for(int x=0;x<tw;x++) {
                             byte value=(byte)(255-row[x*4+3]);gray[x*3]=value;gray[x*3+1]=value;gray[x*3+2]=value;
                         }
                         System.Runtime.InteropServices.Marshal.Copy(gray,0,IntPtr.Add(dst.Scan0,y*dst.Stride),gray.Length);
@@ -443,25 +475,27 @@ public sealed partial class ApiClient : IDisposable {
         if(images.Length>16)throw new Exception("最多使用 16 张参考图。");
         var fields = Extra(settings,"geminiExtra");
         foreach(string reserved in new[] {"model","prompt","n","size","image","images","mask","stream","contents","systemInstruction","tools"})fields.Remove(reserved);
-        var parts = new List<object>();
-        bool coordinates=images.Length>0 && !string.IsNullOrEmpty(mask) && !string.IsNullOrEmpty(rectangleGuide);
-        parts.Add(new { text = layerOutput ? prompt : generativeFill && images.Length>0 ? GenerativeFillInstruction(prompt)+(coordinates?"\n"+rectangleGuide:"") : coordinates ? prompt+"\n"+rectangleGuide : images.Length>0?EditInstruction(prompt):prompt });
-        foreach(string image in images)parts.Add(GeminiImage(image,true));
-        if(!coordinates && !string.IsNullOrEmpty(mask) && images.Length>0) {
-            parts.Add(new {text=MaskInstruction});
-            string guide=await Task.Run(()=>VisualMask(mask),token);
-            parts.Add(GeminiImage(guide,false));
-        }
-        fields["contents"]=new[] {new {role="user",parts=parts.ToArray()}};
         object config;
         Dictionary<string,object> generation = fields.TryGetValue("generationConfig",out config) ? config as Dictionary<string,object> : new Dictionary<string,object>();
         if(generation==null)throw new Exception("Gemini generationConfig 需要是 JSON 对象。");
-        generation["responseModalities"]=new[] {"TEXT","IMAGE"};fields["generationConfig"]=generation;
-        int geminiTimeout = 180;
+        bool isFourK = false;
         object imgCfgObj;
         if (generation.TryGetValue("imageConfig", out imgCfgObj) && imgCfgObj is Dictionary<string,object>) {
-            if (Json.Str((Dictionary<string,object>)imgCfgObj, "imageSize") == "4K") geminiTimeout = 240;
+            isFourK = Json.Str((Dictionary<string,object>)imgCfgObj, "imageSize") == "4K";
         }
+        int wireMaxEdge = isFourK ? 2048 : 1536;
+        int geminiTimeout = isFourK ? 240 : 180;
+        var parts = new List<object>();
+        bool coordinates=images.Length>0 && !string.IsNullOrEmpty(mask) && !string.IsNullOrEmpty(rectangleGuide);
+        parts.Add(new { text = layerOutput ? prompt : generativeFill && images.Length>0 ? GenerativeFillInstruction(prompt)+(coordinates?"\n"+rectangleGuide:"") : coordinates ? prompt+"\n"+rectangleGuide : images.Length>0?EditInstruction(prompt):prompt });
+        foreach(string image in images)parts.Add(GeminiImage(image,true,wireMaxEdge));
+        if(!coordinates && !string.IsNullOrEmpty(mask) && images.Length>0) {
+            parts.Add(new {text=MaskInstruction});
+            string guide=await Task.Run(()=>VisualMask(mask,wireMaxEdge),token);
+            parts.Add(GeminiImage(guide,false,wireMaxEdge));
+        }
+        fields["contents"]=new[] {new {role="user",parts=parts.ToArray()}};
+        generation["responseModalities"]=new[] {"TEXT","IMAGE"};fields["generationConfig"]=generation;
         var result=await Send(GeminiEndpoint(settings),new StringContent(Json.Encode(fields),Encoding.UTF8,"application/json"),key,token,true,submissionStarting,false,geminiTimeout);
         var outputs=new List<string>();var notes=new List<string>();
         Action<string> addBase64 = payload => { if(!string.IsNullOrWhiteSpace(payload))outputs.Add(EncodedImage(payload)); };
