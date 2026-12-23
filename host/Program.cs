@@ -590,10 +590,12 @@ public sealed partial class FillBar : Form {
             }
             if(path=="/v1/context"){
                 bool native=Json.Str(data,"panelRevision")==PropertiesBridge.NativeCandidateRuntime;
-                // Legacy panels did not label timer refreshes. Treat their
-                // context reads as passive; /v1/select still validates afresh.
-                bool passive=PropertiesReadPolicy.PassiveContext(native,Json.Bool(data,"passive"));
-                task.TrySetResult(ReadPropertiesContext(passive,native && !passive));return;
+                // Legacy panels did not label timer refreshes. When a panel
+                // explicitly sends passive:false (user clicked a variant card),
+                // honor it immediately so clicking never drops behind input-idle defer.
+                bool explicitPassive=data.ContainsKey("passive");
+                bool passive=explicitPassive?Json.Bool(data,"passive",true):PropertiesReadPolicy.PassiveContext(native,false);
+                task.TrySetResult(ReadPropertiesContext(passive,!passive));return;
             }
             if(path=="/v1/view"){
                 // Cached UXP runtimes send generation:true without a context.

@@ -15,9 +15,9 @@ body.ios .prompt-heading{font-size:11px;color:#9999a5;margin-bottom:9px}
 body.ios #instruction{padding:12px 14px;background:#202125;border:1px solid #414146;border-radius:14px;line-height:1.85;color:#e2e2e9;min-height:68px}
 body.ios .variation-heading{margin-top:24px;margin-bottom:13px;font-size:12px;font-weight:600}
 body.ios #count{background:#253b55;border-radius:10px;padding:3px 8px;color:#99caff;font-size:10px}
-body.ios .variant-card{border-color:#414146;background:#202125;border-radius:14px}
+body.ios .variant-card{border-color:#414146;background:#202125;border-radius:12px}
 body.ios .variant-card img{border-radius:8px}
-body.ios .variant-card:hover{border-color:#6c7d95}
+body.ios .variant-card:hover{border-color:#75b8ff;background:#282c34}
 body.ios .variant-card.selected{border-color:#0a84ff;background:#203951}
 body.ios .variant-card:focus{border-color:#75b8ff}
 body.ios .variant-number{background:#353538;color:#f2f2f7;border:1px solid #55565d;border-radius:6px}

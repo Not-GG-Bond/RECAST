@@ -373,13 +373,41 @@
   --n-action:#80c5ff;--n-on-action:#102940;--n-accent:#87caff;--n-tint:#283f54;
 }
 :root[data-ui=ios][data-theme=light]{--n-action:#126aca;--n-on-action:white;--n-accent:#105eb7;--n-tint:#dfeeff}
-:root[data-ui=ios][data-theme]{--blur:none;--n-raised:var(--n-field);--n-ease:cubic-bezier(.22,.78,.26,1)}
+:root[data-ui=ios][data-theme]{--blur:none;--n-raised:var(--n-field);--n-ease:cubic-bezier(.22,1,.36,1);--n-spring:cubic-bezier(.34,1.38,.64,1);--n-rim:inset 0 1px 0 rgba(255,255,255,.10);--n-elev:0 14px 36px rgba(0,0,0,.38)}
+:root[data-ui=ios][data-theme=light]{--n-rim:inset 0 1px 0 rgba(255,255,255,.80);--n-elev:0 12px 30px rgba(0,0,0,.11)}
 :root[data-ui=ios][data-theme] body :is(dialog,#reference-manager)::backdrop{backdrop-filter:none;background:#0005}
 :root[data-ui=ios][data-theme] body :is(#settings,#reference-manager,#composer,#creation-scene,#chat-sidebar,.channel-model-menu,.liquid-select-menu,#reference-mentions,#composer-skills-panel){backdrop-filter:none!important;background:var(--n-surface)!important;color:var(--n-text)}
-:root[data-ui=ios][data-theme] body #settings .settings-card{border:0;border-radius:15px;padding:14px;background:var(--n-field);box-shadow:none}
+:root[data-ui=ios][data-theme] body #settings .settings-card{border:0;border-radius:16px;padding:16px;background:var(--n-field);box-shadow:var(--n-rim)}
 :root[data-ui=ios][data-theme] body #settings :is(input:not([type=checkbox],[type=radio],[type=range]),textarea,select){border-radius:9px;background-color:var(--n-bg);color:var(--n-text);border-color:var(--n-line)}
 :root[data-ui=ios][data-theme] body.chat-studio :is(#creation-scene,#composer){border:1px solid var(--n-line);border-radius:18px;box-shadow:none}
 :root[data-ui=ios][data-theme] body.chat-studio #composer:focus-within{border-color:var(--n-accent)}
 :root[data-ui=ios][data-theme] body.chat-studio #send:enabled,:root[data-ui=ios][data-theme] body #settings .primary:enabled{color:var(--n-on-action);background:var(--n-action)}
 :root[data-ui=ios][data-theme] body.chat-studio .creation-version[data-selected=true]{border-color:var(--n-accent);background:var(--n-tint)}
+
+/* v1.2.18: Concentric radii, specular top rim, spring popovers, hover lift & jelly toggles. */
+@keyframes recast-pop-in{from{opacity:0;transform:translateY(6px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes recast-pulse-ring{0%,100%{box-shadow:0 0 0 0 rgba(128,197,255,.32)}50%{box-shadow:0 0 0 4px rgba(128,197,255,.0)}}
+:root[data-ui=ios][data-theme] body.fill-taskbar .taskbar.composer-layout{border-radius:20px;box-shadow:var(--n-rim)}
+:root[data-ui=ios][data-theme] body.fill-taskbar .composer-editor{border-radius:12px;transition:background-color 160ms var(--n-ease),outline-color 160ms var(--n-ease)}
+:root[data-ui=ios][data-theme] body :is(.liquid-select-menu,.channel-model-menu,#composer-skills-panel,#reference-mentions,#generation-mode-menu,#taskbar-quantity-panel){border-radius:16px!important;padding:6px;box-shadow:var(--n-rim),var(--n-elev)!important}
+:root[data-ui=ios][data-theme] body :is(.liquid-select-menu,.channel-model-menu,#composer-skills-panel,#reference-mentions,#generation-mode-menu,#taskbar-quantity-panel):not([hidden]){animation:recast-pop-in 180ms var(--n-ease) both}
+:root[data-ui=ios][data-theme] body :is(.liquid-select-option,.skill-choice,.skill-option,#conversation-menu button){border-radius:10px;transition:background-color 150ms var(--n-ease),color 150ms var(--n-ease),transform 160ms var(--n-ease),box-shadow 160ms var(--n-ease)}
+:root[data-ui=ios][data-theme] body .skill-choice{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;text-align:left}
+:root[data-ui=ios][data-theme] body .skill-choice:enabled:hover,:root[data-ui=ios][data-theme] body #settings .settings-subpage-link:enabled:hover{transform:translateY(-1px);box-shadow:var(--n-rim)}
+:root[data-ui=ios][data-theme] body .skill-choice:enabled:active,:root[data-ui=ios][data-theme] body #settings .settings-subpage-link:enabled:active{transform:scale(.985);transition-duration:60ms}
+:root[data-ui=ios][data-theme] body.fill-taskbar :is(#generate,#cancel){transition:background-color 180ms var(--n-ease),color 180ms var(--n-ease),transform 180ms var(--n-spring),box-shadow 180ms var(--n-ease),width 200ms var(--n-ease)}
+:root[data-ui=ios][data-theme] body.fill-taskbar #generate:enabled{box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 8px rgba(0,0,0,.22)}
+:root[data-ui=ios][data-theme] body.fill-taskbar #generate:enabled:hover{transform:translateY(-.5px) scale(1.02);filter:brightness(1.06)}
+:root[data-ui=ios][data-theme] body.fill-taskbar #generate:enabled:active,:root[data-ui=ios][data-theme] body.fill-taskbar #cancel:enabled:active{transform:scale(.94);transition-duration:60ms}
+:root[data-ui=ios][data-theme] body.fill-taskbar #cancel:not([hidden]){animation:recast-pulse-ring 1.8s var(--n-ease) infinite}
+:root[data-ui=ios][data-theme] body #settings .settings-card{border-radius:16px;padding:16px;box-shadow:var(--n-rim)}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .settings-update-group{border-radius:12px;padding:12px 14px;box-shadow:var(--n-rim)}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;flex:0 0 38px;width:38px;height:22px;margin:0;border:1px solid var(--n-line);border-radius:999px;background:var(--n-bg);cursor:pointer;transition:background-color 200ms var(--n-ease),border-color 200ms var(--n-ease);vertical-align:middle}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]::after{content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:999px;background:var(--n-text);box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform 240ms var(--n-spring),width 140ms var(--n-ease),background-color 180ms var(--n-ease)}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]:active::after{width:21px}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]:checked{background:var(--n-action);border-color:transparent}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]:checked::after{transform:translateX(16px);background:var(--n-on-action)}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]:checked:active::after{transform:translateX(11px);width:21px}
+:root[data-ui=ios][data-theme] body #settings input[type=checkbox]:disabled{opacity:.4;cursor:default}
+
 @media(prefers-reduced-motion:reduce){:root[data-ui=ios] body *,:root[data-ui=ios] body *::before,:root[data-ui=ios] body *::after{transition-duration:0s!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
