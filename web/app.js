@@ -548,9 +548,16 @@
     restoreChannelCount();
     const list=window.aiFillFlowith?.models() || [];
     $('model').replaceChildren();
-    if(Array.isArray(settings.apiModelCatalog))models=settings.apiModelCatalog;
+    const mergeApiCatalog=(catalog,base)=>{
+      const merged=[],seen=new Set();
+      const add=m=>{if(!m||!m.id)return;const k=(m.protocol||'gemini')+':'+m.id;if(seen.has(k))return;seen.add(k);merged.push(m);};
+      if(Array.isArray(catalog))for(const m of catalog)add(m);
+      if(Array.isArray(base))for(const m of base)add(m);
+      return merged;
+    };
+    const apiModels=mergeApiCatalog(settings.apiModelCatalog,models);
     const cloud=document.createElement('optgroup');cloud.label='云端模型';
-    for(const m of models)cloud.append(new Option(m.label,m.id));
+    for(const m of apiModels)cloud.append(new Option(m.label||m.id,m.id));
     cloud.append(new Option('自定义模型…','custom'));$('model').append(cloud);
     const flow=document.createElement('optgroup');flow.label='Flowith';
     for(const m of list)flow.append(new Option(m.title || m.id,'flowith:'+m.id));$('model').append(flow);
@@ -725,7 +732,7 @@
     settingsAttempt = null; settingsWait(false);
     if (message.ok) {
       if(window.recastSafety?.blocked()==='platform')window.recastSafety.clear();
-      if(attempt.onSwitch)attempt.onSwitch();else window.apiProfiles?.commit(); settings = attempt.data.settings; key = attempt.data.apiKey; if(Array.isArray(settings.apiModelCatalog))models=settings.apiModelCatalog; modelOptions();
+      if(attempt.onSwitch)attempt.onSwitch();else window.apiProfiles?.commit(); settings = attempt.data.settings; key = attempt.data.apiKey; modelOptions();
       $('error').hidden = true;
       if (opening) settingsBaseline = attempt.signature;
       if (!attempt.timedOut && unchanged && opening) finishSettings();

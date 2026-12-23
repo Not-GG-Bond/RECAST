@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CSC = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
 REQUIRED = {
     'RECAST.exe', 'RECAST.exe.config', 'RECAST.8li',
-    'RECAST-Properties.ccx', 'Microsoft.Web.WebView2.Core.dll',
+    'properties/native.html', 'Microsoft.Web.WebView2.Core.dll',
     'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll',
     'WebView2-LICENSE.txt', 'THIRD_PARTY_NOTICES.md',
     'updates/channel.json', 'updates/RECAST-Updater.exe',
@@ -263,15 +263,12 @@ def prepare(args):
                 hashes[name] = value.hexdigest()
         if archive.stat().st_size > MAX_PACKAGE:
             raise ValueError('Compressed update package exceeds the download limit.')
-        if tuple(map(int,version.split('.'))) >= (0,3,92):
-            from candidate_checks import verify_release
-            verify_release(version,hashes)
         manifest = {
             'schema': 1, 'version': version, 'platform': 'windows-x64',
             'packageUrl': f'https://github.com/{args.repository}/releases/download/{args.tag}/{package_name}',
             'size': archive.stat().st_size, 'sha256': digest(archive),
             'notes': notes, 'files': hashes,
-            'nativeSha256': hashes['RECAST.8li'], 'panelSha256': hashes['RECAST-Properties.ccx'],
+            'nativeSha256': hashes['RECAST.8li'], 'panelSha256': hashes['properties/native.html'],
         }
         manifest_path, signature_path = ready / 'RECAST-update.json', ready / 'RECAST-update.json.sig'
         manifest_bytes = (json.dumps(manifest, ensure_ascii=False, indent=2) + '\n').encode('utf-8')

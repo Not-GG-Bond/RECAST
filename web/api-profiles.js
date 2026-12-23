@@ -169,7 +169,11 @@ window.createApiProfiles=function({overview,detail,overviewEntries,showConnectio
     commit(){if(draft)session=new Map(draft);},
     save(s){if(editing||busy)throw Error('请先选择「保留为备用」「切换使用」或返回管理平台。');const changed=s.baseUrl!==undefined && s.baseUrl!==active.originalUrl;
       if(changed && s.baseUrl!==endpoint)throw Error('地址已变化，请重新填写密钥。');
-      if(changed)s.apiModelCatalog=s.imageModel?[{id:s.imageModel,label:s.imageModel,protocol:s.imageProtocol}]:[];
+      if(changed){
+        const baseCatalog=Array.isArray(active.apiModelCatalog)&&active.apiModelCatalog.length?active.apiModelCatalog.slice():[];
+        if(s.imageModel&&!baseCatalog.some(m=>m.id===s.imageModel&&m.protocol===s.imageProtocol))baseCatalog.unshift({id:s.imageModel,label:s.imageModel,protocol:s.imageProtocol||'gemini'});
+        s.apiModelCatalog=baseCatalog;
+      }
       if(!revision)return;
       if(active.baseUrl){if(!changed)s.apiModelCatalog=active.apiModelCatalog;s.generationPath=active.generationPath||'/images/generations';s.resolution='auto';s.generationChannel='api';s.apiRouting='direct-v1';}
       s.apiProfileId=active.id;s.apiProfileName=active.name;s.apiProfiles=profiles;

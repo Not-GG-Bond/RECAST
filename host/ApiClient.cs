@@ -63,7 +63,15 @@ public sealed partial class ApiClient : IDisposable {
         string path = Json.Str(settings,key,fallback).Trim();
         if (path.Contains("://") || path.Contains("?") || path.Contains("#") || path.Contains(".."))
             throw new Exception("接口路径请填写相对路径，例如 /images/generations。");
-        return ValidateUrl(baseUrl + "/" + path.TrimStart('/'));
+        string cleanPath = path.TrimStart('/');
+        // If the user enters a bare host (e.g. https://api.juaihub.cn) without /v1,
+        // automatically append /v1 for standard OpenAI-compatible relative routes.
+        if ((baseUri.AbsolutePath == "/" || string.IsNullOrEmpty(baseUri.AbsolutePath)) &&
+            !cleanPath.StartsWith("v1/", StringComparison.OrdinalIgnoreCase) &&
+            !cleanPath.StartsWith("v1beta/", StringComparison.OrdinalIgnoreCase)) {
+            baseUrl = baseUrl + "/v1";
+        }
+        return ValidateUrl(baseUrl + "/" + cleanPath);
     }
     static KeyValuePair<string,byte[]> DecodeImage(string data) {
         string payload;
@@ -127,7 +135,17 @@ public sealed partial class ApiClient : IDisposable {
             }
             token.ThrowIfCancellationRequested();
             if(submissionStarting!=null)submissionStarting();
-            using (var response = await http.SendAsync(request,token)) {
+            HttpResponseMessage response;
+            try {
+                response = await http.SendAsync(request,token);
+            } catch (TaskCanceledException) {
+                if (token.IsCancellationRequested) throw;
+                throw new Exception("API 请求超时（服务器长时间未返回），请检查网络连接或稍后重试。");
+            } catch (HttpRequestException ex) {
+                string detail = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
+                throw new Exception("API 网络连接失败：" + detail);
+            }
+            using (response) {
                 string text = await response.Content.ReadAsStringAsync();
                 Dictionary<string,object> result = null;
                 try { result = Json.Object(text); } catch { }

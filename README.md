@@ -1,4 +1,4 @@
-﻿# RECAST 1.2.14 · Windows x64
+﻿# RECAST 1.2.15 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,13 +13,13 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.2.14）
+## 当前版本（1.2.15）
 
-- **修复新设备默认内置 API 体验问题**：
-  - 未连接/未使用 Flowith 时，不再把 Flowith 网络检查错误覆盖到主状态栏，也不再在模型菜单左下角弹出「免费资格读取失败」，防止掩盖内置 API 的真实状态与报错；
-  - 修复 `apiModelCatalog` 为空时「内置 API」列表只剩 1 个模型的问题，自动回退显示全部内置预设模型（Banana 2 / 2.1 / 3 / pro / Image 2.5 / 即梦）。
-- **画布内直接编辑 / Nano Banana 3 闭环打通**、**PS 复制按钮 → 飞书预览修复**、**移动修复残边 & 产品偏色/Logo 保真**、**Flowith 自动免费优先 + 无免费自动付费**、**跨文档零切换 & 零吞输入回填**。
-- **单一版本号统一**：`1.2.14`。
+- **模型选择器仅显示已接入平台**：新设备未接入 Flowith / 即梦 / LibTV 时，模型选择器左侧不再显示未接入渠道，顶部「只看免费」也仅在 Flowith 已接入时显示；需接入时点左下角「管理平台」。
+- **保留内置 API 全部预设模型**：修复修改 API 地址后「内置 API」被清空成只剩 1 个模型的问题，始终保留全部内置预设模型（Banana 2 / 2.1 / 3 / pro / Image 2.5 / 即梦）并合并用户自定义模型。
+- **兼容 `https://api.juaihub.cn`（不带 `/v1`）与清晰网络报错**：裸域名自动适配 OpenAI `/v1` 与 Gemini `/v1beta` 路由及参考价格显示，API 超时/网络异常返回明确中文提示且不再被 Flowith 状态覆盖。
+- **开启插件在线检查更新**：配置 `Not-GG-Bond/RECAST` 签名更新通道，设置页「插件更新 → 检查更新」现已可用，支持检查新版本、后台下载验签、一键安装重载与回退。
+- **单一版本号统一**：`1.2.15`。
 
 ## 长期交付验收标准
 

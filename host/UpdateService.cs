@@ -76,8 +76,8 @@ public sealed class UpdateService : IDisposable {
     public string StagedManifestPath {get{lock(gate)return ready==null?"":Path.Combine(ready.Folder,"RECAST-update.json");}}
     public string StagedSignaturePath {get{lock(gate)return ready==null?"":Path.Combine(ready.Folder,"RECAST-update.json.sig");}}
     public bool RequiresPhotoshopExit {get{lock(gate){if(ready==null)return false;try{
-        string native=Path.Combine(application,"RECAST.8li"),panel=Path.Combine(application,"RECAST-Properties.ccx");
-        return !File.Exists(native)||!File.Exists(panel)||!UpdatePackage.HashEquals(UpdatePackage.FileHash(native),ready.Manifest.NativeSha256)||!UpdatePackage.HashEquals(UpdatePackage.FileHash(panel),ready.Manifest.PanelSha256);
+        string native=Path.Combine(application,"RECAST.8li"),panel=Path.Combine(application,"properties","native.html");
+        return !File.Exists(native)||!File.Exists(panel)||!UpdatePackage.HashEquals(UpdatePackage.FileHash(native),ready.Manifest.NativeSha256);
     }catch(IOException){}catch(UnauthorizedAccessException){}return true;}}}
     public bool CanRollback {get{
         try{var pointer=Read(Path.Combine(updates,"last-install.json"));string backup=Get(pointer,"backupFolder"),target=Get(pointer,"target");if(backup.Length==0||!SamePath(target,application))return false;string root=Path.Combine(updates,"backups");backup=Path.GetFullPath(backup);Guid id;if(!SamePath(Path.GetDirectoryName(backup),root)||!Guid.TryParseExact(Path.GetFileName(backup),"N",out id)||!Directory.Exists(backup)||Redirected(root,backup))return false;var record=Read(Path.Combine(backup,"transaction.json"));return Get(record,"schema")=="1"&&SamePath(Get(record,"target"),application)&&Get(record,"state")=="installed";}catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}return false;

@@ -60,7 +60,7 @@
   // Published CNY per-request fallback for the built-in catalog only. Never convert credits.
   const tariff=Object.freeze({'gemini-nano-banana-3':12,'gemini-nano-banana-2.1':10,'gemini-3-pro-image-preview':12,'gemini-3.1-flash-image-preview':10,'seedream-5.5':13,'seedream-5-pro':13});
   function builtinPrice(id,base,requests=0){
-    if(!/^https:\/\/api\.juaihub\.cn\/v1\/?$/i.test(base||''))return '';
+    if(!/^https:\/\/api\.juaihub\.cn(\/v1)?\/?$/i.test((base||'').trim()))return '';
     const cents=tariff[String(id||'').replace(/^(cloud|api):/,'')];if(!Number.isFinite(cents))return '';
     const rate='约¥'+(cents/100).toFixed(2)+'/次';
     return requests>0?rate+' · 本次约 ¥'+(cents*requests/100).toFixed(2):rate;
@@ -218,7 +218,14 @@
       const id='backup-'+i;backupIds.push(id);titles[id]=p.name;
       for(const m of p.apiModelCatalog||[])if(m.id&&m.protocol)options.push({value:JSON.stringify([p.id,m.protocol,m.id]),label:m.label||m.id,backupChannel:id,profileId:p.id,backupModel:m});
     }
-    const all=['cloud',...backupIds,'dreamina','libtv','flowith','designflow'].filter(c=>c!=='designflow'||options.some(o=>source(o.value)===c));
+    const externalConnected=c=>{
+      const s=stateFor(c);
+      return s.phase==='ready' && options.some(o=>source(o.value)===c);
+    };
+    const hasFlowith=externalConnected('flowith');
+    if(!hasFlowith && freeOnly){freeOnly=false;freeFilter.setAttribute('aria-pressed','false');}
+    freeFilter.hidden=!hasFlowith;
+    const all=['cloud',...backupIds,...['dreamina','libtv','flowith','designflow'].filter(externalConnected)];
     if(!all.includes(platform))platform='cloud';
     const across=!!query||freeOnly;
     channels.hidden=across;

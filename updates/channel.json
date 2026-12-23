@@ -1,6 +1,6 @@
 {
-  "schema": 1,
-  "publicKeyXml": "",
-  "repository": "",
-  "repositoryLocked": true
+    "schema":  1,
+    "publicKeyXml":  "\u003cRSAKeyValue\u003e\u003cModulus\u003e402KxxyLBw4R1CamwZIrtkG2mH4bGYFWZllB8F1J497OICNR7JWRjDAEBnuF6RY4LLv9t8GnU/dtQ1jduH584tHcO3yNUesNHiOzstg3yCAsYAzWKgacze+fJncOchEKqPRf/Q+hV+jwqLGXVGSKqBZVa2+wEZr2zxikOOd/SK4IXdkRzvUZyX31uTxM23pwv7NCyA+bkWhehT6yOWoTbqAmZIZsJWGV1VzZzcOSmsAG+E3WvH2QrlCGMKk+VnCeX3qoPYOSzgSWkQZ8z+pbit8Ma8Sqa/SxALFNFj5ANKob1ka30bW7Pi8Zow52mX4HVMfun5p73ji+NegTjJooPQ==\u003c/Modulus\u003e\u003cExponent\u003eAQAB\u003c/Exponent\u003e\u003c/RSAKeyValue\u003e",
+    "repository":  "Not-GG-Bond/RECAST",
+    "repositoryLocked":  true
 }
