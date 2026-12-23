@@ -558,10 +558,10 @@ public sealed partial class FillBar : Form {
         // Network generation is not a Photoshop transaction. Keep the same
         // foreground-only read/cache rule while its immutable input is in flight.
         IntPtr foreground=GetForegroundWindow();
-        if(PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid) || (nativeProperties!=null && nativeProperties.OwnsForeground(foreground))){
-            if(passive && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
-            try{if(force || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
-            catch(PhotoshopBusyException){return new{contextPending=true};}
+        if(foreground==Handle || PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid) || (nativeProperties!=null && nativeProperties.OwnsForeground(foreground))){
+            if(passive && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return lastPropertiesContext??(object)new{contextDeferred=true};
+            try{if(force || lastPropertiesContext==null || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
+            catch(PhotoshopBusyException){return lastPropertiesContext??(object)new{contextPending=true};}
             return lastPropertiesContext;
         }
         return lastPropertiesContext??(object)new{contextPending=true};
@@ -646,7 +646,7 @@ public sealed partial class FillBar : Form {
             else FillCapture.SelectVariant(meta,siblings.Where(PendingPlacement.Loaded).Select(r=>new Dictionary<string,object>{{"id",r.Id},{"file",r.File},{"layerId",r.Meta.ContainsKey("layerId")?r.Meta["layerId"]:0}}).ToArray(),chosen.Id);
             LayerProperties.RememberChoice(siblings,chosen,current,Json.Bool(data,"unprotected"));
             foreach(var sibling in siblings)sibling.Selected=sibling.Id==chosen.Id;SaveResults();
-            lastPropertiesContext=null;propertiesContextReadAt=DateTime.MinValue;
+            propertiesContextReadAt=DateTime.MinValue;
             var selectedContext=FillCapture.ActiveLayerInfo();lastPropertiesContext=selectedContext;propertiesContextReadAt=DateTime.UtcNow;
             placing=false;propertiesWrite=false;UpdateBridgeActivity();
             if(job==null)Status("已切换到方案 "+VariantGallery.Number(chosen),"complete");
@@ -1731,7 +1731,7 @@ public sealed partial class FillBar : Form {
                 }
                 result.Meta.Remove("_offlinePrepackSig");
             }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background,displayProof);result.Selected=VariantGallery.Number(result)==1;}
-            lastPropertiesContext=null;propertiesContextReadAt=DateTime.MinValue;
+            propertiesContextReadAt=DateTime.MinValue;
             foreach(var mp in mergedPending){mp.Pending=false;mp.Meta.Remove("placementStarted");placementPolling.Complete(mp.Id);}
             TraceReturn("loaded");
             timing.Stage(PhotoshopDiagnosticStage.PlacementComplete);

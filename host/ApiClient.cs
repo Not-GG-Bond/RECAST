@@ -121,12 +121,14 @@ public sealed partial class ApiClient : IDisposable {
         Endpoint(settings,"generationPath","/images/generations");Endpoint(settings,"editPath","/images/edits");
         Endpoint(settings,"chatPath","/chat/completions");GeminiEndpoint(settings);
     }
-    async Task<Dictionary<string,object>> Send(Uri url, HttpContent content, string key, CancellationToken token, bool gemini = false,Action submissionStarting=null,bool interactions=false) {
+    async Task<Dictionary<string,object>> Send(Uri url, HttpContent content, string key, CancellationToken token, bool gemini = false,Action submissionStarting=null,bool interactions=false,int timeoutSeconds=180) {
         // Redact exactly the credential sent on the wire, including when the
         // saved setting contains incidental leading/trailing whitespace.
         key = (key ?? "").Trim();
         var servicePoint=ServicePointManager.FindServicePoint(url);servicePoint.ConnectionLimit=Math.Max(4,servicePoint.ConnectionLimit);
+        using (var requestCts = CancellationTokenSource.CreateLinkedTokenSource(token))
         using (var request = new HttpRequestMessage(HttpMethod.Post,url)) {
+            if (timeoutSeconds > 0) requestCts.CancelAfter(TimeSpan.FromSeconds(timeoutSeconds));
             request.Content = content;
             if (!string.IsNullOrWhiteSpace(key)) {
                 if(interactions)request.Headers.Add("Api-Revision","2026-05-20");
@@ -137,10 +139,10 @@ public sealed partial class ApiClient : IDisposable {
             if(submissionStarting!=null)submissionStarting();
             HttpResponseMessage response;
             try {
-                response = await http.SendAsync(request,token);
+                response = await http.SendAsync(request,requestCts.Token);
             } catch (TaskCanceledException) {
                 if (token.IsCancellationRequested) throw;
-                throw new Exception("API 请求超时（服务器长时间未返回），请检查网络连接或稍后重试。");
+                throw new Exception("API 请求超时（超过 " + timeoutSeconds + " 秒未返回），请检查网络连接或稍后重试。");
             } catch (HttpRequestException ex) {
                 string detail = ex.InnerException != null ? ex.InnerException.Message : ex.Message;
                 throw new Exception("API 网络连接失败：" + detail);
@@ -192,9 +194,9 @@ public sealed partial class ApiClient : IDisposable {
     public Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide) {
         return Generate(settings,key,prompt,images,size,token,mask,rectangleGuide,null);
     }
-    public async Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide,Action submissionStarting,Action downloading=null,Action<string> rememberDownload=null) {
+    public async Task<string[]> Generate(IDictionary<string,object> settings, string key, string prompt, string[] images, string size, CancellationToken token, string mask,string rectangleGuide,Action submissionStarting,Action downloading=null,Action<string> rememberDownload=null,bool generativeFill=false) {
         string protocol = Json.Str(settings,"imageProtocol","openai");
-        if (protocol == "gemini") return await GenerateGemini(settings,key,prompt,images,token,mask,rectangleGuide,submissionStarting,false,downloading);
+        if (protocol == "gemini") return await GenerateGemini(settings,key,prompt,images,token,mask,rectangleGuide,submissionStarting,false,downloading,generativeFill);
         if (protocol != "openai") throw new Exception("未知图片接口格式，请在 API 设置中重新选择。");
         string model = Json.Str(settings,"imageModel").Trim();
         if (model.Length == 0) throw new Exception("请在 API 设置中填写图片模型名称。");
@@ -243,7 +245,8 @@ public sealed partial class ApiClient : IDisposable {
             } catch { form.Dispose(); throw; }
         } else body = new StringContent(Json.Encode(fields),Encoding.UTF8,"application/json");
         bool generationRoute=images.Length==0 || jsonEdit;
-        var result = await Send(Endpoint(settings,generationRoute ? "generationPath" : "editPath", generationRoute ? "/images/generations" : "/images/edits"),body,key,token,false,submissionStarting);
+        int openAiTimeout = size != null && (size.Contains("4K") || size.Contains("4096")) ? 240 : 180;
+        var result = await Send(Endpoint(settings,generationRoute ? "generationPath" : "editPath", generationRoute ? "/images/generations" : "/images/edits"),body,key,token,false,submissionStarting,false,openAiTimeout);
         var outputs = new List<string>();
         foreach (object item in Json.Array(result,"data")) {
             var image = item as Dictionary<string,object>;
@@ -276,11 +279,119 @@ public sealed partial class ApiClient : IDisposable {
         try { var result=text.Length==0 ? new Dictionary<string,object>() : Json.Object(text);if(result==null)throw new Exception();return result; }
         catch { throw new Exception("附加参数需要是 JSON 对象。"); }
     }
-    static object GeminiImage(string data) {
-        string payload;var image = DecodeImage(data,out payload);
+    static ImageCodecInfo JpegCodec() {
+        return ImageCodecInfo.GetImageEncoders().FirstOrDefault(c => c.FormatID == ImageFormat.Jpeg.Guid);
+    }
+    // Compress opaque PNG wire inputs to JPEG Q92 when it shrinks payload by >=15%.
+    // Masks and images with real alpha transparency are always preserved as PNG.
+    public static string OptimizeWireImage(string data) {
+        if (string.IsNullOrEmpty(data)) return data;
+        var decoded = DecodeImage(data);
+        if (decoded.Key != "image/png" || decoded.Value.Length < 64 * 1024) return data;
+        var codec = JpegCodec();
+        if (codec == null) return data;
+        try {
+            using (var input = new MemoryStream(decoded.Value))
+            using (var bmp = new Bitmap(input)) {
+                bool hasAlpha = (bmp.PixelFormat & PixelFormat.Alpha) != 0;
+                if (hasAlpha) {
+                    using (var rgba = new Bitmap(bmp.Width, bmp.Height, PixelFormat.Format32bppArgb)) {
+                        using (var g = Graphics.FromImage(rgba)) {
+                            g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                            g.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel);
+                        }
+                        var rect = new Rectangle(0, 0, rgba.Width, rgba.Height);
+                        var bits = rgba.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                        try {
+                            byte[] row = new byte[rgba.Width * 4];
+                            for (int y = 0; y < rgba.Height; y++) {
+                                System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(bits.Scan0, y * bits.Stride), row, 0, row.Length);
+                                for (int x = 3; x < row.Length; x += 4) {
+                                    if (row[x] < 255) return data;
+                                }
+                            }
+                        } finally { rgba.UnlockBits(bits); }
+                    }
+                }
+                using (var rgb = new Bitmap(bmp.Width, bmp.Height, PixelFormat.Format24bppRgb)) {
+                    using (var g = Graphics.FromImage(rgb)) {
+                        g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                        g.DrawImage(bmp, new Rectangle(0, 0, bmp.Width, bmp.Height), 0, 0, bmp.Width, bmp.Height, GraphicsUnit.Pixel);
+                    }
+                    using (var encParams = new EncoderParameters(1))
+                    using (var output = new MemoryStream()) {
+                        encParams.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, 92L);
+                        rgb.Save(output, codec, encParams);
+                        byte[] jpg = output.ToArray();
+                        if (jpg.Length > 0 && jpg.Length < (long)(decoded.Value.Length * 0.85))
+                            return "data:image/jpeg;base64," + Convert.ToBase64String(jpg);
+                    }
+                }
+            }
+        } catch { }
+        return data;
+    }
+    // For empty-prompt Generative Fill, punch out editable (mask-transparent) pixels
+    // with neutral matte gray so the model reconstructs background seamlessly without
+    // leaving ghosts of the removed object. Protected pixels remain untouched.
+    public static string PunchSelectionHole(string imageData, string maskData) {
+        if (string.IsNullOrEmpty(imageData) || string.IsNullOrEmpty(maskData)) return imageData;
+        var imgDec = DecodeImage(imageData);
+        var mskDec = DecodeImage(maskData);
+        using (var imgStream = new MemoryStream(imgDec.Value))
+        using (var mskStream = new MemoryStream(mskDec.Value))
+        using (var imgSrc = new Bitmap(imgStream))
+        using (var mskSrc = new Bitmap(mskStream)) {
+            int w = imgSrc.Width, h = imgSrc.Height;
+            using (var rgba = new Bitmap(w, h, PixelFormat.Format32bppArgb))
+            using (var maskRgba = new Bitmap(w, h, PixelFormat.Format32bppArgb)) {
+                using (var g = Graphics.FromImage(rgba)) {
+                    g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    g.DrawImage(imgSrc, new Rectangle(0, 0, w, h), 0, 0, imgSrc.Width, imgSrc.Height, GraphicsUnit.Pixel);
+                }
+                using (var g = Graphics.FromImage(maskRgba)) {
+                    g.CompositingMode = System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    g.DrawImage(mskSrc, new Rectangle(0, 0, w, h), 0, 0, mskSrc.Width, mskSrc.Height, GraphicsUnit.Pixel);
+                }
+                var rect = new Rectangle(0, 0, w, h);
+                var imgBits = rgba.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+                var mskBits = maskRgba.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+                try {
+                    byte[] imgRow = new byte[w * 4], mskRow = new byte[w * 4];
+                    for (int y = 0; y < h; y++) {
+                        IntPtr imgPtr = IntPtr.Add(imgBits.Scan0, y * imgBits.Stride);
+                        System.Runtime.InteropServices.Marshal.Copy(imgPtr, imgRow, 0, imgRow.Length);
+                        System.Runtime.InteropServices.Marshal.Copy(IntPtr.Add(mskBits.Scan0, y * mskBits.Stride), mskRow, 0, mskRow.Length);
+                        for (int x = 0; x < w; x++) {
+                            int idx = x * 4;
+                            int keep = mskRow[idx + 3]; // 255 = protected, 0 = editable
+                            if (keep < 255) {
+                                int hole = 255 - keep;
+                                imgRow[idx]     = (byte)((imgRow[idx]     * keep + 128 * hole + 127) / 255);
+                                imgRow[idx + 1] = (byte)((imgRow[idx + 1] * keep + 128 * hole + 127) / 255);
+                                imgRow[idx + 2] = (byte)((imgRow[idx + 2] * keep + 128 * hole + 127) / 255);
+                                imgRow[idx + 3] = 255;
+                            }
+                        }
+                        System.Runtime.InteropServices.Marshal.Copy(imgRow, 0, imgPtr, imgRow.Length);
+                    }
+                } finally { rgba.UnlockBits(imgBits); maskRgba.UnlockBits(mskBits); }
+                using (var output = new MemoryStream()) {
+                    rgba.Save(output, ImageFormat.Png);
+                    return DataUrl(output.ToArray());
+                }
+            }
+        }
+    }
+    static object GeminiImage(string data, bool optimizeWire = false) {
+        string wire = optimizeWire ? OptimizeWireImage(data) : data;
+        string payload;var image = DecodeImage(wire,out payload);
         return new { inlineData = new { mimeType = image.Key, data = CanonicalPayload(payload,image.Value) } };
     }
     const string MaskInstruction="最后一张图片是定位用的编辑范围图，不是素材或效果参考：白色内允许修改，黑色内保持原样。它与第一张原图逐像素对应。范围边缘只用于定位，不代表物体边缘；严禁沿其形状画描边、白圈、黑边、轮廓、孔洞、切口或浮雕。过渡区请延续第一张原图的真实纹理与结构，局部编辑应自然融入原图。只返回第一张原图编辑后的完整画面，不要返回范围图。";
+    static string GenerativeFillInstruction(string prompt) {
+        return "你在执行 Photoshop 创成式填充（无提示词自动填充）。第一张底图中蒙版白色对应的灰色镂空区域是需要彻底清除并无缝补全的区域，蒙版黑色区域必须保持原样。请依据选区外四周的真实背景、材质、纹理、透视、光照与色彩，自然延展并无缝补全白色区域：彻底消除原有杂物、物体、阴影或瑕疵，还原干净连贯的背景或表面；若为空白/缺口，自然延续周围画面补齐。严禁在选区内凭空添加无关的新物体或装饰，严禁保留灰色占位、空白、残影或选区描边。保持底图画幅、构图、白平衡、色温与曝光，直接返回完整修复后的画面，不返回蒙版或对比图。"+(string.IsNullOrWhiteSpace(prompt)?"":"\n补充说明："+prompt);
+    }
     static string EditInstruction(string prompt) {
         return "你在执行 Photoshop 局部图像编辑。先理解第一张底图和整张场景，再结合选区周边真实物体、材质、纹理、透视、光线及空间关系判断该区域原本应该有什么。若有整画面定位图或未标注的选区细节图，按提示词中的编号使用它们辅助理解；内部上下文图不是用户参考，不得复制其画幅或取代第一张底图。蒙版白色是需要编辑的区域，黑色必须保持原样。空白、白块、纯色占位或缺失内容都是待处理目标；用户没有明确要求保留时，必须在白色可编辑区域生成可见、连贯的新内容，不得原样返回空白或未修改的底图。用户明确要求移除、留白或保留时则照做。严格落实用户描述，依据邻近场景补齐并匹配原有颜色、颗粒、光照、透视和结构；不确定时延续最接近的可见内容，不凭空添加无关物体。保护蒙版外原图，保持底图画幅、构图、透视及主体位置；未要求重新调色时保持白平衡、色温与曝光，不添加额外暖色或红色滤镜。直接返回完整编辑图，不返回蒙版、局部裁图、拼图或对比图。用户要求："+prompt;
     }
@@ -290,9 +401,10 @@ public sealed partial class ApiClient : IDisposable {
         if(string.IsNullOrEmpty(mask) || images.Length==0)return images;
         return images.Concat(new[]{VisualMask(mask)}).ToArray();
     }
-    public static string ReferenceEditPrompt(string prompt,string mask,string rectangleGuide) {
+    public static string ReferenceEditPrompt(string prompt,string mask,string rectangleGuide,bool generativeFill=false) {
         if(string.IsNullOrEmpty(mask))return prompt;
-        return EditInstruction(prompt)+"\n"+MaskInstruction+"编辑范围可能包含多个片区、凹形和保护内孔。请逐一检查所有白色区域中的修改目标，完整落实每一处要求，不要只修改最明显的一个主体或最大的一块区域。"+(string.IsNullOrEmpty(rectangleGuide)?"":"\n"+rectangleGuide);
+        string header=generativeFill?GenerativeFillInstruction(prompt):EditInstruction(prompt);
+        return header+"\n"+MaskInstruction+(generativeFill?"":"编辑范围可能包含多个片区、凹形和保护内孔。请逐一检查所有白色区域中的修改目标，完整落实每一处要求，不要只修改最明显的一个主体或最大的一块区域。")+(string.IsNullOrEmpty(rectangleGuide)?"":"\n"+rectangleGuide);
     }
     static string VisualMask(string data) {
         // The PS mask has transparent editable pixels. Gemini needs a visible, opaque guide.
@@ -326,26 +438,31 @@ public sealed partial class ApiClient : IDisposable {
             }
         }
     }
-    async Task<string[]> GenerateGemini(IDictionary<string,object> settings,string key,string prompt,string[] images,CancellationToken token,string mask,string rectangleGuide,Action submissionStarting,bool layerOutput=false,Action downloading=null) {
+    async Task<string[]> GenerateGemini(IDictionary<string,object> settings,string key,string prompt,string[] images,CancellationToken token,string mask,string rectangleGuide,Action submissionStarting,bool layerOutput=false,Action downloading=null,bool generativeFill=false) {
         if(string.IsNullOrWhiteSpace(Json.Str(settings,"imageModel")))throw new Exception("请填写图片模型 ID。");
         if(images.Length>16)throw new Exception("最多使用 16 张参考图。");
         var fields = Extra(settings,"geminiExtra");
         foreach(string reserved in new[] {"model","prompt","n","size","image","images","mask","stream","contents","systemInstruction","tools"})fields.Remove(reserved);
         var parts = new List<object>();
         bool coordinates=images.Length>0 && !string.IsNullOrEmpty(mask) && !string.IsNullOrEmpty(rectangleGuide);
-        parts.Add(new { text = layerOutput ? prompt : coordinates ? prompt+"\n"+rectangleGuide : images.Length>0?EditInstruction(prompt):prompt });
-        foreach(string image in images)parts.Add(GeminiImage(image));
+        parts.Add(new { text = layerOutput ? prompt : generativeFill && images.Length>0 ? GenerativeFillInstruction(prompt)+(coordinates?"\n"+rectangleGuide:"") : coordinates ? prompt+"\n"+rectangleGuide : images.Length>0?EditInstruction(prompt):prompt });
+        foreach(string image in images)parts.Add(GeminiImage(image,true));
         if(!coordinates && !string.IsNullOrEmpty(mask) && images.Length>0) {
             parts.Add(new {text=MaskInstruction});
             string guide=await Task.Run(()=>VisualMask(mask),token);
-            parts.Add(GeminiImage(guide));
+            parts.Add(GeminiImage(guide,false));
         }
         fields["contents"]=new[] {new {role="user",parts=parts.ToArray()}};
         object config;
         Dictionary<string,object> generation = fields.TryGetValue("generationConfig",out config) ? config as Dictionary<string,object> : new Dictionary<string,object>();
         if(generation==null)throw new Exception("Gemini generationConfig 需要是 JSON 对象。");
         generation["responseModalities"]=new[] {"TEXT","IMAGE"};fields["generationConfig"]=generation;
-        var result=await Send(GeminiEndpoint(settings),new StringContent(Json.Encode(fields),Encoding.UTF8,"application/json"),key,token,true,submissionStarting);
+        int geminiTimeout = 180;
+        object imgCfgObj;
+        if (generation.TryGetValue("imageConfig", out imgCfgObj) && imgCfgObj is Dictionary<string,object>) {
+            if (Json.Str((Dictionary<string,object>)imgCfgObj, "imageSize") == "4K") geminiTimeout = 240;
+        }
+        var result=await Send(GeminiEndpoint(settings),new StringContent(Json.Encode(fields),Encoding.UTF8,"application/json"),key,token,true,submissionStarting,false,geminiTimeout);
         var outputs=new List<string>();var notes=new List<string>();
         Action<string> addBase64 = payload => { if(!string.IsNullOrWhiteSpace(payload))outputs.Add(EncodedImage(payload)); };
         var feedback=result.ContainsKey("promptFeedback")?result["promptFeedback"] as Dictionary<string,object>:null;

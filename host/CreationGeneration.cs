@@ -164,7 +164,9 @@ public sealed partial class FillBar {
                         FlowithJobs.ValidateInputs(flowithModel,0);
                     }
                     bool fullImage=Json.Bool(meta,"global");
-                    if(instruction.Length==0)instruction=fullImage?"根据当前整张画面进行自然、协调的整体优化，保持原有主体身份、结构、标识和构图，改善整体画面质量，不额外添加或移除无关内容。":Json.Bool(meta,"expand")?"自然延续原图，补全扩展画布的空白区域，匹配原图透视、光照、纹理与背景，保持已有主体和构图不变。":GenerationPromptBatch.DefaultSelectionInstruction;
+                    bool emptyUserPrompt=string.IsNullOrWhiteSpace(instruction);
+                    bool generativeFill=emptyUserPrompt && !fullImage && !Json.Bool(meta,"expand") && references.Length==0 && workflow==null && productWorkflow==null && !moveRepair;
+                    if(emptyUserPrompt)instruction=fullImage?"根据当前整张画面进行自然、协调的整体优化，保持原有主体身份、结构、标识和构图，改善整体画面质量，不额外添加或移除无关内容。":Json.Bool(meta,"expand")?"自然延续原图，补全扩展画布的空白区域，匹配原图透视、光照、纹理与背景，保持已有主体和构图不变。":GenerationPromptBatch.DefaultSelectionInstruction;
                     string reference=(string)captured["image"],mask=(string)captured["mask"];
                     var plan=GenerationPlan.Create(snapshot,Convert.ToInt32(meta["pixelWidth"]),Convert.ToInt32(meta["pixelHeight"]),flowithModel);
                     plan.ConfigureRequestColorIntent(data,instruction,creationId.Length>0,moveRepair);
@@ -179,6 +181,7 @@ public sealed partial class FillBar {
                     plan.applyUserPreset=ColorPreset.Selected(snapshot)==ColorPreset.Id;
                     var prepared=await ProcessImages("prepare",new[]{reference},mask,plan,null,Json.Bool(meta,"autoExpand"),fullImage,job.Token);
                     bool edgeFill=prepared.Context!=null && Json.Bool(prepared.Context,"isEdgeFill"),expanding=Json.Bool(meta,"autoExpand") || edgeFill;
+                    if(expanding)generativeFill=false;
                     count=GenerationBatch.ResolveCount(requestedCount,countExplicit,expanding,workflow!=null);
                     if(productWorkflow!=null){if(expanding)throw new Exception("产品编辑技能不执行扩图，请关闭技能后使用智能扩图。");count=productWorkflow.Count(requestedCount,countExplicit);}
                     batchTotal=count;
@@ -207,13 +210,18 @@ public sealed partial class FillBar {
                     bool hasContextImageRoom=!fullImage && !expanding && references.Length<=contextReferenceLimit;
                     string fullSceneContext=Json.Str(captured,"preview");
                     bool useFullSceneContext=hasContextImageRoom && fullSceneContext.StartsWith("data:image/",StringComparison.Ordinal);
-                    bool useSelectionContext=hasContextImageRoom && prepared.SelectionContext.Length>0;
+                    // Skip the extra zoomed-in selection detail crop during empty-prompt
+                    // Generative Fill (would leak removed object pixels) or when the cropped
+                    // primary frame is already compact (<=1280px), reducing upload payload.
+                    bool compactPrimaryFrame=plan.width<=1280 && plan.height<=1280;
+                    bool useSelectionContext=hasContextImageRoom && !generativeFill && !compactPrimaryFrame && prepared.SelectionContext.Length>0;
                     bool useExpansionAnchor=expanding;
                     if(flowithChannel || designflowChannel){
-                        var contextSlots=ReferenceBudget.Contexts(references.Length,flowithModel.maxReferenceImages,String.IsNullOrEmpty(channelMask)?0:1,!fullImage&&!expanding&&fullSceneContext.StartsWith("data:image/",StringComparison.Ordinal)&&fullSceneContext!=prepared.Images[0],expanding||(!fullImage&&prepared.SelectionContext.Length>0&&prepared.SelectionContext!=prepared.Images[0]&&prepared.SelectionContext!=fullSceneContext));
+                        var contextSlots=ReferenceBudget.Contexts(references.Length,flowithModel.maxReferenceImages,String.IsNullOrEmpty(channelMask)?0:1,!fullImage&&!expanding&&fullSceneContext.StartsWith("data:image/",StringComparison.Ordinal)&&fullSceneContext!=prepared.Images[0],expanding||(!fullImage&&!generativeFill&&!compactPrimaryFrame&&prepared.SelectionContext.Length>0&&prepared.SelectionContext!=prepared.Images[0]&&prepared.SelectionContext!=fullSceneContext));
                         useFullSceneContext=contextSlots[0];useSelectionContext=!expanding&&contextSlots[1];useExpansionAnchor=expanding&&contextSlots[1];
                     }
-                    var inputImages=new[]{prepared.Images[0]}.Concat(references.Select(r=>r.DataUrl)).Concat(useFullSceneContext?new[]{fullSceneContext}:new string[0]).Concat(useSelectionContext?new[]{prepared.SelectionContext}:new string[0]).Concat(useExpansionAnchor?new[]{string.IsNullOrEmpty(prepared.DetailAnchor)?reference:prepared.DetailAnchor}:new string[0]).ToArray();
+                    string primaryInputImage=generativeFill && !string.IsNullOrEmpty(channelMask)?await Task.Run(()=>ApiClient.PunchSelectionHole(prepared.Images[0],channelMask),job.Token):prepared.Images[0];
+                    var inputImages=new[]{primaryInputImage}.Concat(references.Select(r=>r.DataUrl)).Concat(useFullSceneContext?new[]{fullSceneContext}:new string[0]).Concat(useSelectionContext?new[]{prepared.SelectionContext}:new string[0]).Concat(useExpansionAnchor?new[]{string.IsNullOrEmpty(prepared.DetailAnchor)?reference:prepared.DetailAnchor}:new string[0]).ToArray();
                     if(flowithChannel || designflowChannel){
                         inputImages=await Task.Run(()=>ApiClient.ReferenceEditImages(inputImages,channelMask),job.Token);
                         // Include the appended range guide in the actual provider limit.
@@ -227,7 +235,7 @@ public sealed partial class FillBar {
                         return api.Refine(snapshot,key,guided,new[]{reference}.Concat(references.Select(r=>r.DataUrl)).Concat(useFullSceneContext?new[]{fullSceneContext}:new string[0]).Concat(useSelectionContext?new[]{prepared.SelectionContext}:new string[0]).ToArray(),job.Token);
                     };
                     if(promptMode=="codex")Status("Codex 正在结合画面理解要求 · 同步对话模型与推理强度 · 你可以继续编辑","refine");
-                    var promptBatch=await GenerationPromptBatch.Prepare(new CodexPromptPlanner(folder),promptPreferences,promptMode,instruction,reference,references,fullImage,expanding,count,workflow,legacyRefine,job.Token,useSelectionContext,useFullSceneContext,useFullSceneContext?fullSceneContext:null,useSelectionContext?prepared.SelectionContext:null,productWorkflow);
+                    var promptBatch=await GenerationPromptBatch.Prepare(new CodexPromptPlanner(folder),promptPreferences,promptMode,instruction,reference,references,fullImage,expanding,count,workflow,legacyRefine,job.Token,useSelectionContext,useFullSceneContext,useFullSceneContext?fullSceneContext:null,useSelectionContext?prepared.SelectionContext:null,productWorkflow,generativeFill);
                     var understanding=promptBatch.Understanding;
                     generationProgress.Complete("prepare");
                     string batchId=Guid.NewGuid().ToString("N");currentBatchId=batchId;
@@ -243,7 +251,7 @@ public sealed partial class FillBar {
                     var batchPrompts=promptBatch.Prompts;
                     if(flowithChannel || designflowChannel){
                         string rectangleGuide=prepared.Context==null?null:Json.Str(prepared.Context,"rectangleGuide");
-                        batchPrompts=batchPrompts.Select(text=>ApiClient.ReferenceEditPrompt(text,channelMask,rectangleGuide)).ToArray();
+                        batchPrompts=batchPrompts.Select(text=>ApiClient.ReferenceEditPrompt(text,channelMask,rectangleGuide,generativeFill)).ToArray();
                     }
                     var deliveries=Enumerable.Range(1,count).Select(i=>new Dictionary<string,object>{
                         {"plan",Json.Encode(plan)},{"meta",new Dictionary<string,object>(meta)},{"settings",new Dictionary<string,object>(snapshot)},
@@ -289,7 +297,7 @@ public sealed partial class FillBar {
                         }
                     }else await GenerationBatch.Run<string[]>(count,(index,token)=>
                         flowithChannel?Task.Run(()=>flowithJobs.Submit(flowithRequests[index-1],batchPrompts[index-1],Json.Str(snapshot,"imageModel"),plan.aspect,plan.size,inputImages,token,Json.Bool(snapshot,"flowithAllowCredits"),submissionStarting),token):
-                        apiResponses.Request(apiBatch,index,()=>Task.Run(()=>api.Generate(snapshot,key,batchPrompts[index-1],inputImages,plan.size,token,expanding || Json.Bool(snapshot,"sendMask",true)?prepared.Images[1]:null,prepared.Context==null?null:Json.Str(prepared.Context,"rectangleGuide"),submissionStarting,downloading,address=>apiResponses.RememberDownload(apiBatch,index,address)),token)),
+                        apiResponses.Request(apiBatch,index,()=>Task.Run(()=>api.Generate(snapshot,key,batchPrompts[index-1],inputImages,plan.size,token,expanding || Json.Bool(snapshot,"sendMask",true)?prepared.Images[1]:null,prepared.Context==null?null:Json.Str(prepared.Context,"rectangleGuide"),submissionStarting,downloading,address=>apiResponses.RememberDownload(apiBatch,index,address),generativeFill),token)),
                         async (index,images,token)=>{
                         await DeliverGenerated(index,images,token,deliveries[index-1]);
                         if(flowithRequests[index-1]!=null)flowithJobs.MarkDelivered(flowithRequests[index-1].requestId);

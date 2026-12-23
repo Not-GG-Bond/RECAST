@@ -38,7 +38,12 @@ public static class ModelCatalog {
     public static ImageModelPreset[] For(IDictionary<string,object> settings) {
         if(!settings.ContainsKey("apiModelCatalog"))return Presets;
         var list=Json.Array(settings,"apiModelCatalog").OfType<Dictionary<string,object>>()
-            .Select(m=>new ImageModelPreset{id=Json.Str(m,"id"),label=Json.Str(m,"label"),protocol=Json.Str(m,"protocol"),capabilityProfile=Json.Str(m,"capabilityProfile")})
+            .Select(m=>{
+                string id=Json.Str(m,"id"),label=Json.Str(m,"label"),protocol=Json.Str(m,"protocol");
+                var preset=Find(id);
+                if(preset!=null && (string.IsNullOrWhiteSpace(label) || string.Equals(label,id,StringComparison.OrdinalIgnoreCase)))label=preset.label;
+                return new ImageModelPreset{id=id,label=label,protocol=protocol,capabilityProfile=Json.Str(m,"capabilityProfile",preset==null?"":preset.capabilityProfile)};
+            })
             .Where(m=>m.id.Length>0 && (m.protocol=="openai" || m.protocol=="gemini"))
             .Concat(Presets)
             .GroupBy(m=>m.protocol+":"+m.id).Select(g=>g.First()).ToArray();

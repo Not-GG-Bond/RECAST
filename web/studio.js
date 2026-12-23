@@ -6,7 +6,7 @@
     const normalize=()=>{select.value='direct';select.hidden=true;};
     select.addEventListener('change',normalize);document.addEventListener('taskbar-draft-restored',normalize);
     const size=$('resolution');size.setAttribute('aria-label','生成尺寸');
-    for(const option of size.options)option.textContent=({auto:'自动','2K':'2K','4K':'4K',default:'默认'})[option.value]||option.textContent;
+    for(const option of size.options)option.textContent=({auto:'自动','1K':'1K','2K':'2K','4K':'4K',default:'默认'})[option.value]||option.textContent;
     const syncSize=()=>{size.title='生成尺寸：'+(size.selectedOptions[0]?.textContent||'自动');};
     size.addEventListener('change',syncSize);document.addEventListener('taskbar-draft-restored',syncSize);syncSize();
     $('reference-list').addEventListener('wheel',event=>{const list=event.currentTarget;if(!event.ctrlKey&&list.scrollWidth>list.clientWidth&&Math.abs(event.deltaY)>Math.abs(event.deltaX)){list.scrollLeft+=event.deltaY;event.preventDefault();}},{passive:false});

@@ -549,8 +549,14 @@
     const list=window.aiFillFlowith?.models() || [];
     $('model').replaceChildren();
     const mergeApiCatalog=(catalog,base)=>{
-      const merged=[],seen=new Set();
-      const add=m=>{if(!m||!m.id)return;const k=(m.protocol||'gemini')+':'+m.id;if(seen.has(k))return;seen.add(k);merged.push(m);};
+      const merged=[],seen=new Set(),presetLabels=new Map();
+      if(Array.isArray(base))for(const m of base)if(m&&m.id&&m.label&&m.label!==m.id)presetLabels.set(m.id,m.label);
+      const add=m=>{
+        if(!m||!m.id)return;
+        const k=(m.protocol||'gemini')+':'+m.id;if(seen.has(k))return;seen.add(k);
+        const label=(!m.label||m.label===m.id)&&presetLabels.has(m.id)?presetLabels.get(m.id):(m.label||m.id);
+        merged.push({...m,label});
+      };
       if(Array.isArray(catalog))for(const m of catalog)add(m);
       if(Array.isArray(base))for(const m of base)add(m);
       return merged;
@@ -588,11 +594,11 @@
     const preset = models.find(model => model.id === settings.imageModel && model.protocol === settings.imageProtocol);
     const tiers=preset?.supportsResolutionTiers ?? (settings.imageProtocol==='gemini' || ['gpt-image-2.5-sunburst','seedream-5-pro'].includes(settings.imageModel));
     $('resolution').replaceChildren();
-    for(const [value,label] of [['auto','自动清晰度'],['2K','请求 2K'],['4K','请求 4K'],['default','平台默认']]) {
-      if(!tiers && ['2K','4K'].includes(value))continue;
+    for(const [value,label] of [['auto','自动清晰度'],['1K','请求 1K'],['2K','请求 2K'],['4K','请求 4K'],['default','平台默认']]) {
+      if(!tiers && ['1K','2K','4K'].includes(value))continue;
       $('resolution').add(new Option(label,value));
     }
-    if(!tiers && ['2K','4K'].includes(settings.resolution)) {
+    if(!tiers && ['1K','2K','4K'].includes(settings.resolution)) {
       const stale=new Option(settings.resolution+'（未适配，请重新选择）',settings.resolution);stale.disabled=true;$('resolution').add(stale);
     }
     const material=$('workflow').value === 'stainless';

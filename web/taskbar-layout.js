@@ -109,12 +109,13 @@
   function paintBatch(view,data){
     thumbs.replaceChildren();const selected=view.items.find(i=>i.selected&&!i.pending&&!i.unavailable);
     const missing=Math.max(0,data.batchTotal-view.items.length);
-    noteResult(missing?`已生成 ${view.items.length} / ${data.batchTotal}`:`方案 ${selected?.number||'–'} / ${data.batchTotal}`,!!selected);
+    const partialReason=missing&&data.stage==='partial'&&data.status?String(data.status):'';
+    noteResult(partialReason?`已生成 ${view.items.length} / ${data.batchTotal} · ${partialReason}`:missing?`已生成 ${view.items.length} / ${data.batchTotal}`:`方案 ${selected?.number||'–'} / ${data.batchTotal}`,!!selected);
     useResult.disabled=!selected;useResult.textContent='完成';
     for(let n=1;n<=data.batchTotal;n++){
       const item=view.items.find(i=>i.number===n),b=node('button','',thumbs);b.type='button';
       b.disabled=!item||item.pending||item.unavailable;b.setAttribute('aria-pressed',String(!!item?.selected));
-      b.title=b.disabled?`方案 ${n} 暂不可用`:`切换到方案 ${n}，关闭后保留`;b.setAttribute('aria-label',b.title);
+      b.title=b.disabled?(partialReason||`方案 ${n} 暂不可用`):`切换到方案 ${n}，关闭后保留`;b.setAttribute('aria-label',b.title);
       if(item?.thumbnail){const image=node('img','',b);image.alt='';image.src=item.thumbnail;}
       node('span','',b).textContent=item?String(n):'未生成';
       b.onclick=async()=>{

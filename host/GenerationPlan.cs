@@ -93,16 +93,20 @@ public sealed class GenerationPlan {
     static readonly string[] ratios={"1:1","2:3","3:2","3:4","4:3","4:5","5:4","9:16","16:9","21:9"};
     // Banana's tiers are per-aspect pixel budgets, not a 2048px long-edge cap.
     // Source: https://ai.google.dev/gemini-api/docs/image-generation
+    static readonly int[,] banana1K={{1024,1024},{848,1264},{1264,848},{896,1200},{1200,896},{928,1152},{1152,928},{768,1376},{1376,768},{1584,672}};
     static readonly int[,] banana2K={{2048,2048},{1696,2528},{2528,1696},{1792,2400},{2400,1792},{1856,2304},{2304,1856},{1536,2752},{2752,1536},{3168,1344}};
     static int NativeAspectIndex(string model,string aspect) {
         return ModelCatalog.HasLegacyBananaFrame(model)?Array.IndexOf(ratios,aspect):-1;
     }
     static string AutoGeminiSize(string model,string aspect,int width,int height,double outputRatio) {
         int index=NativeAspectIndex(model,aspect);
-        if(index>=0)
+        if(index>=0) {
+            if(width<=banana1K[index,0] && height<=banana1K[index,1])return "1K";
             return width<=banana2K[index,0] && height<=banana2K[index,1]?"2K":"4K";
+        }
         // Unknown model/aspect contracts keep the conservative compatibility rule.
-        return Math.Max(Math.Max(width,height*outputRatio),Math.Max(height,width/outputRatio))>2048?"4K":"2K";
+        double maxDim=Math.Max(Math.Max(width,height*outputRatio),Math.Max(height,width/outputRatio));
+        return maxDim<=1024?"1K":maxDim>2048?"4K":"2K";
     }
     static double Ratio(string value) {var p=value.Split(':');double a,b;if(p.Length!=2 || !double.TryParse(p[0],out a) || !double.TryParse(p[1],out b) || a<=0 || b<=0 || double.IsInfinity(a/b) || double.IsNaN(a/b))throw new Exception("生成宽高比无效。");return a/b;}
     static Dictionary<string,object> Object(Dictionary<string,object> parent,string key) {
@@ -112,7 +116,7 @@ public sealed class GenerationPlan {
     public static GenerationPlan Create(Dictionary<string,object> settings,int width,int height,FlowithModelInfo flowithModel=null) {
         var plan=new GenerationPlan {width=width,height=height};double ratio=(double)width/height,outputRatio=ratio;
         string resolution=Json.Str(settings,"resolution","auto"),model=Json.Str(settings,"imageModel");
-        if(!new[]{"auto","2K","4K","default"}.Contains(resolution))throw new Exception("请选择自动、2K、4K 或平台默认清晰度。");
+        if(!new[]{"auto","1K","2K","4K","default"}.Contains(resolution))throw new Exception("请选择自动、1K、2K、4K 或平台默认清晰度。");
         string level=resolution;int nativeAspect=-1;
         string remoteChannel=Json.Str(settings,"generationChannel","api"),remotePrefix=remoteChannel=="designflow"?"designflow":"flowith";
         if(remoteChannel=="flowith" || remoteChannel=="designflow") {
@@ -153,8 +157,9 @@ public sealed class GenerationPlan {
             var parts=plan.size.Split('x');int w,h;if(parts.Length==2 && int.TryParse(parts[0],out w) && int.TryParse(parts[1],out h) && w>0 && h>0)outputRatio=(double)w/h;
         } else if(model=="seedream-5-pro") {
             if(resolution=="auto")level=Math.Max(width,height)>2048?"4K":"2K";
+            else if(resolution=="1K")level="2K";
             plan.size=resolution=="default"?"":level;plan.label=plan.size.Length>0?plan.size:"平台默认";
-        } else if(resolution=="2K" || resolution=="4K") {
+        } else if(resolution=="1K" || resolution=="2K" || resolution=="4K") {
             throw new Exception("自定义模型请在高级参数填写平台支持的分辨率，清晰度选择“平台默认”或“自动”。");
         }
         plan.paddedWidth=width;plan.paddedHeight=height;
@@ -173,8 +178,8 @@ public sealed class GenerationPlan {
         return plan;
     }
     public static string ResolutionWarning(string requested,int width,int height) {
-        int edge=requested=="4K"?3840:requested=="2K"?1920:0;
-        long area=requested=="4K"?8000000:3000000;
+        int edge=requested=="4K"?3840:requested=="2K"?1920:requested=="1K"?768:0;
+        long area=requested=="4K"?8000000:requested=="2K"?3000000:500000;
         if(edge==0 || (Math.Max(width,height)>=edge && (long)width*height>=area))return "";
         return "未达到请求 "+requested+" · 接口实际返回 "+width+"×"+height;
     }
