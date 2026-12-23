@@ -214,30 +214,9 @@
       const preferences=section('更新偏好','控制检查和后台下载行为。'); if(checks)preferences.append(checks);
       const savePreference=actions?.querySelector('#updates-save');if(savePreference)preferences.append(savePreference);
       const checkUpdate=actions?.querySelector('#updates-check');if(checkUpdate)currentActions.append(checkUpdate);
-      const reload=document.createElement('button');reload.id='reload-recast-ui';reload.type='button';reload.className='secondary';reload.textContent='刷新插件界面';
-      const notice=document.createElement('p');notice.className='settings-group-note';notice.setAttribute('role','status');
-      notice.textContent='仅加载新的界面文件，保留当前草稿和参考图。';
-      reload.onclick=async()=>{
-        if(reload.disabled||settings.inert)return;
-        if(window.recastUpdatePending?.()){notice.textContent='请先保存更新偏好或等待更新操作完成。';return;}
-        if(window.apiProfiles?.hasSessionKeys()){notice.textContent='备用平台有仅在本次会话保留的密钥，已取消刷新。';return;}
-        const state=window.aiFillUpdateSnapshot();
-        if(state.unsavedSettings||state.busy){notice.textContent=state.unsavedSettings?'请先保存或放弃当前设置修改。':'任务处理中，稍后再试。';return;}
-        settings.inert=true;reload.disabled=true;notice.textContent='正在保存草稿…';
-        try{
-          window.recastFlushDraft?.();
-          const ok=await window.aiFillChannelBridge.request('prepare-ui-reload');
-          if(ok!==true)throw Error('草稿未确认保存，已取消刷新。');
-          location.reload();
-        }catch(e){notice.textContent=e.message;settings.inert=false;reload.disabled=false;}
-      };
-      currentActions.append(reload);
-      const installActions=document.createElement('div');installActions.className='updates-inline-actions';
-      for(const id of ['updates-download','updates-install','updates-rollback']){const button=actions?.querySelector('#'+id);if(button)installActions.append(button);}
-      current.append(currentActions,notice);
-      for(const node of [status,progress,error])if(node)current.append(node);
-      if(installActions.childElementCount)current.append(installActions);
-      if(note)current.append(note);
+      for(const id of ['updates-download','updates-install','updates-rollback']){const button=actions?.querySelector('#'+id);if(button)currentActions.append(button);}
+      current.append(currentActions);
+      for(const node of [status,progress,error,note])if(node)current.append(node);
       if(actions)actions.hidden=true;
       const notes=section('版本说明','查看本次发布的变更。'); if(release)notes.append(release);
       if(heading)heading.querySelector('small').textContent='版本、偏好与恢复';

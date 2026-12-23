@@ -125,7 +125,7 @@
 :root[data-ui][data-theme] body .settings-heading {padding:0 0 20px;border:0;background:none}
 :root[data-ui][data-theme] body #settings .settings-heading h1 {font-size:23px;line-height:1.3;letter-spacing:-.6px;margin:0;font-weight:650}
 :root[data-ui][data-theme] body .settings-workspace {display:grid;grid-template-columns:140px minmax(0,1fr);gap:28px;flex:1;min-height:0;overflow:hidden}
-:root[data-ui][data-theme] body #settings #settings-form {display:flex;flex-direction:column;min-height:0;height:100%;overflow:hidden}
+:root[data-ui][data-theme] body #settings #settings-form {display:flex;flex-direction:column;min-height:0;height:100%;overflow-y:auto;overflow-x:hidden;padding-bottom:24px}
 :root[data-ui][data-theme] body #settings .settings-page:not([hidden]) {flex:1;min-height:0;overflow:auto;padding-bottom:4px;scroll-padding-bottom:16px}
 :root[data-ui][data-theme] body #settings .settings-nav {display:flex;flex-direction:column;gap:5px;background:none;border:0;padding:0;box-shadow:none;margin:0;width:140px}
 :root[data-ui][data-theme] body .settings-nav::before {display:none}
@@ -309,7 +309,8 @@
 :root[data-ui=ios][data-theme] body #settings #plugin-updates .settings-update-group{margin:0 0 12px;padding:12px 14px;border:1px solid var(--n-line);border-radius:12px;background:var(--n-surface);overflow:visible}
 :root[data-ui=ios][data-theme] body #settings #plugin-updates .settings-update-group h3{margin:0 0 7px;padding:0;background:none;color:var(--n-text);font-size:12px;font-weight:650;line-height:17px}
 :root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-inline-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
-:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-inline-actions button{min-height:30px;padding:6px 10px;border-radius:8px}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-inline-actions button{min-height:30px;padding:6px 12px;border-radius:8px}
+:root[data-ui=ios][data-theme] body #settings #plugin-updates #updates-install:enabled{background:var(--n-action);color:var(--n-on-action);font-weight:600;box-shadow:inset 0 1px 0 rgba(255,255,255,.32),0 2px 8px rgba(0,0,0,.22)}
 :root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-checks{display:grid;gap:0;margin:0}
 :root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-checks label{display:flex;align-items:center;justify-content:space-between;min-height:34px;margin:0;border-bottom:1px solid var(--n-line)}
 :root[data-ui=ios][data-theme] body #settings #plugin-updates .updates-checks label:last-child{border-bottom:0}
