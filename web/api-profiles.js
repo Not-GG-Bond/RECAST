@@ -47,10 +47,12 @@ window.createApiProfiles=function({overview,detail,overviewEntries,showConnectio
   }
   document.addEventListener('settings-channel-detail',()=>{directory.open=false;refreshDirectory();});
   document.addEventListener('channel-catalog-state',refreshDirectory);
+  document.addEventListener('provider-visibility-sync',()=>filter());
   function filter(){
     const q=$('provider-search').value.trim().toLowerCase();let any=false;
     for(const row of overview.querySelectorAll('.settings-provider-row')){
       const id=row.id.replace('settings-provider-','');
+      if(!q&&row.dataset.unlinked==='true'){row.hidden=true;continue;}
       const models=id==='flowith'?window.aiFillFlowith?.models():id==='cloud'?active?.apiModelCatalog:window.aiFillDesignFlow?.models().filter(m=>m.channel===id);
       const names=(models||[]).map(m=>[m.id,m.title,m.label].join(' ')).join(' ');
       row.hidden=![row.querySelector('strong').textContent,row.dataset.search,names].join(' ').toLowerCase().includes(q);any||=!row.hidden;

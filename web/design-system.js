@@ -413,15 +413,21 @@
         if(!service)continue;
         const state=service.connectionState();
         const substate=entry.channel?state.providers?.[entry.channel]:null;
+        const activeCh=window.aiFillChannelBridge?.settings?.()?.generationChannel||'api';
+        const isActiveCh=(entry.id==='flowith'&&activeCh==='flowith')||(entry.channel&&activeCh==='designflow');
         if(entry.channel&&state.phase==='ready'){
           const negative=substate?.authenticated===false||substate?.available===false||substate?.connected===false;
           const connected=!negative&&substate?.connected===true;
           entry.button.querySelector('span').textContent=negative?'未连接':connected?'已连接':'连接待确认';
-          entry.button.dataset.connection=negative?'disconnected':connected?'connected':'unknown';continue;
+          entry.button.dataset.connection=negative?'disconnected':connected?'connected':'unknown';
+          entry.button.dataset.unlinked=String(!connected&&!isActiveCh);continue;
         }
+        const linked=substate?.connected===true||(state.phase==='ready'&&!entry.channel);
         entry.button.querySelector('span').textContent=substate?.connected===false?'未连接':substate?.connected===true?'已连接':state.phase==='ready'?(state.text||'已读取目录'):state.phase==='error'?'检查失败':state.phase==='disconnected'?'未连接':entry.description;
         entry.button.dataset.connection=substate?.connected===false?'disconnected':substate?.connected===true?'connected':state.phase;
+        entry.button.dataset.unlinked=String(!linked&&!isActiveCh);
       }
+      document.dispatchEvent(new Event('provider-visibility-sync'));
     });
     for(const id of ['baseUrl','imageModel'])document.getElementById(id).addEventListener('input',()=>document.dispatchEvent(new Event('channel-catalog-state')));
     window.apiProfiles=window.createApiProfiles({overview,detail,overviewEntries,showConnection,form});

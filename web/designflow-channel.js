@@ -53,7 +53,7 @@
       catch(error){migrationMessage=' 云端目录未更新：'+error.message;}
       catalog=catalog.filter(m=>m.channel==='dreamina'||m.channel==='libtv');
       open(bridge().settings(),true);$('des-state').textContent=(changed?'检测到 DES 版本变化，已重新核对接口和模型。':'')+state.message+migrationMessage;lastVersion=state.version || '';bridge().refresh();
-    }catch(error){connectionState={phase:'error',message:error.message};catalog=[];canvases=[];bridge().refresh();$('des-state').textContent=error.message;bridge().reportStatus?.(error.message);}
+    }catch(error){connectionState={phase:'error',message:error.message};catalog=[];canvases=[];bridge().refresh();$('des-state').textContent=error.message;if((bridge().settings()?.generationChannel||'api')==='designflow')bridge().reportStatus?.(error.message);}
     finally{loading=false;$('des-check').disabled=false;renderChannelDetail();document.dispatchEvent(new Event('channel-catalog-state'));}
   }
   $('des-check').onclick=check;

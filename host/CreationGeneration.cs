@@ -143,8 +143,12 @@ public sealed partial class FillBar {
                     if(mentionFullPreview.Length>0 || Json.Bool(meta,"global"))RememberMentionPreview(mentionFullPreview.Length>0?mentionFullPreview:Json.Str(captured,"image"));
                     if(creationId.Length>0){meta["creationId"]=creationId;meta["placementState"]="creation-preview";}
                     if(workflow!=null){
-                        var skillState=await Task.Run(()=>DesignFlow.ReadState(Json.Str(snapshot,"designflowCli")));
-                        workflow.ConfigureDreamina(snapshot,skillState);
+                        if(Json.Str(snapshot,"generationChannel","api")=="designflow"){
+                            var skillState=await Task.Run(()=>DesignFlow.ReadState(Json.Str(snapshot,"designflowCli")));
+                            workflow.ConfigureDreamina(snapshot,skillState);
+                        }else{
+                            workflow.Configure(snapshot);
+                        }
                     }
                     FlowithModelInfo flowithModel=null;DesignFlowState designflowState=null;
                     bool designflowChannel=Json.Str(snapshot,"generationChannel")=="designflow";

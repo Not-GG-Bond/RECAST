@@ -342,7 +342,7 @@
     $('settings-open').disabled = switching || initializing || settingsSaving;
     $('promptMode').disabled = busy || importing || switching || initializing;
     $('resolution').disabled = opening || busy || switching || importing || initializing;
-    $('model').disabled = opening || busy || switching || importing || initializing || $('workflow').value === 'stainless';
+    $('model').disabled = opening || busy || switching || importing || initializing;
     $('color-preset').disabled = busy || importing || switching || initializing;
     $('draft-clear').disabled = opening || busy || importing || switching || initializing;
     if (busy || importing) mentions.close();
@@ -883,7 +883,7 @@
     const productSkill=!!window.aiFillProductSkills?.supports(workflow);
     if(workflow==='move-repair' && !moveRepairSession){await reject('请重新选择移动修复，先保存移动前画面。');return;}
     const crop=!chatRequestId&&!workflow&&$('generate').dataset.crop==='true';
-    if (!crop && workflow !== 'stainless' && (isDesignFlow() ? !settings.designflowModel : isFlowith() ? !settings.flowithModel : (!settings.baseUrl || !settings.imageModel))) { if(window.recastSafety)window.recastSafety.warn('platform');else openSettings(); if (chatRequestId) await reject('请先在任务栏设置 API 地址和图片模型。'); return; }
+    if (!crop && (isDesignFlow() ? !settings.designflowModel : isFlowith() ? !settings.flowithModel : (!settings.baseUrl || !settings.imageModel))) { if(window.recastSafety)window.recastSafety.warn('platform');else openSettings(); if (chatRequestId) await reject('请先在任务栏设置 API 地址和图片模型。'); return; }
     const mode = crop?'expand':workflow ? 'material' : (window.aiFillLayout && window.aiFillLayout.active())?($('mode').value==='fill'?'fill':'auto'):$('mode').value || 'auto';
     const prompt = $('prompt').value.trim();
     const invalidReference=()=>Array.from($('prompt').value.matchAll(referenceTokens('（参考图已移除）')))
