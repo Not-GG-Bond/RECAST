@@ -157,23 +157,17 @@ for name in ('index.html', 'chat.html'):
         raise RuntimeError('The production '+name+' page is missing its release UI integration.')
 shutil.copy2(ROOT/'design/ios27/taskbar.css', OUT/'web/taskbar.css')
 copy_assets('presets',OUT/'presets')
-panel_version=json.loads((ROOT/'uxp/manifest.json').read_text('utf-8'))['version']
-if panel_version != VERSION or not re.search(r'PanelVersion="'+re.escape(panel_version)+r'"', (ROOT/'host/PanelInstaller.cs').read_text('utf-8')):
-    raise RuntimeError('UXP, panel installer and host versions must match')
-panel_archive=OUT/'RECAST-Properties.ccx'
-panel_files=dict(asset_files('uxp'))
-# The built-in result window uses the same controller/renderer and result store,
-# without Adobe registration. The optional CCX remains available for docking.
+# The built-in result/properties window uses the same controller/renderer and
+# result store directly inside the plugin folder — zero UXP/CCX/Creative Cloud
+# plugin registration required.
 native_properties = OUT/'properties'
 native_properties.mkdir(exist_ok=True)
 for name in ('native.html','native-platform.js','controller.js','panel.js','panel.css','ios-panel.css','design-panel.css'):
     shutil.copy2(ROOT/'uxp'/name,native_properties/name)
 copy_assets('uxp/icons',native_properties/'icons')
-with zipfile.ZipFile(panel_archive,'x',zipfile.ZIP_DEFLATED) as z:
-    for name,path in sorted(panel_files.items()):z.write(path,name)
 shutil.copy2(ROOT/'THIRD_PARTY_NOTICES.md',OUT/'THIRD_PARTY_NOTICES.md')
 shutil.copy2(ROOT/'docs/RECAST.md',OUT/'使用说明.md')
-for name in ('Install-Properties.cmd','Flowith-Service-Client.ps1','Flowith-Private-Network.ps1','Restore-InstallSnapshot.ps1'):
+for name in ('Flowith-Service-Client.ps1','Flowith-Private-Network.ps1','Restore-InstallSnapshot.ps1'):
     (OUT/name).write_text((ROOT/'scripts'/name).read_text('utf-8-sig'),encoding='utf-8-sig' if name.endswith('.ps1') else 'utf-8')
 (OUT/'RECAST.exe.config').write_text('<?xml version="1.0"?><configuration><startup useLegacyV2RuntimeActivationPolicy="true"><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup></configuration>')
 component_files=[OUT/'flowith-runtime/node.exe',OUT/'Node-LICENSE.txt',*list((OUT/'flowith-cowork').rglob('*'))]

@@ -42,12 +42,15 @@ static class Program {
         try{startupAcquired=startupGate.WaitOne(0);}catch(AbandonedMutexException){startupAcquired=true;}
         if(!startupAcquired)return;
         bool first;Mutex singleton;
-        try{singleton=new Mutex(true,"Local\\RECAST-"+Environment.UserName,out first);}
+        bool diagnostic=StartupDiagnosticMode.FromEnvironment().IsDiagnostic;
+        string instanceSuffix=diagnostic?"-diag-"+UpdatePackage.LockName(launchFolder).Substring(UpdatePackage.LockName(launchFolder).LastIndexOf('-')+1):"";
+        string showEvent=ShowEventName+instanceSuffix;
+        try{singleton=new Mutex(true,"Local\\RECAST-"+Environment.UserName+instanceSuffix,out first);}
         finally{startupGate.ReleaseMutex();}
         DpiInitialization=NativeDpi.Initialize();
         using(var mutex=singleton) {
-            if(!first) { if(!launch.Automatic)try { using(var signal=EventWaitHandle.OpenExisting(ShowEventName))signal.Set(); }catch{}return; }
-            using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,ShowEventName)) {
+            if(!first) { if(!launch.Automatic)try { using(var signal=EventWaitHandle.OpenExisting(showEvent))signal.Set(); }catch{}return; }
+            using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset,showEvent)) {
                 Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException+=delegate(object sender,ThreadExceptionEventArgs e){
@@ -128,8 +131,7 @@ public sealed partial class FillBar : Form {
     object bridgeActivitySnapshot=new{busy=false,capturingReference=false,placing=false,photoshopExecuting=false,pending=0,stage="idle",taskbarWidth=0,taskbarHeight=0};
     bool resourcesReleased,releasingResources;
     string galleryBatchId="";
-    string panelSetupStatus="内置生成方案可直接使用；Adobe 停靠面板为可选组件。";
-    bool panelSetupBusy;
+    string panelSetupStatus="内置生成方案已随 RECAST 插件自带，无需安装其它插件。";
     Dictionary<string,object> settings=new Dictionary<string,object>();
     readonly SettingsSaveReceipts settingsSaveReceipts=new SettingsSaveReceipts();
     string apiKey="",phase="选区内修改 · 无选区自动补全透明空白";
@@ -740,7 +742,7 @@ public sealed partial class FillBar : Form {
     }
     internal bool UpdateIdle {
         get{return !closing && referenceIO.IsCompleted && job==null && !capturingReference && !placing && !PhotoshopScriptGate.Executing &&
-            !results.Any(r=>r.Pending) && normalizers.Count==0 && chatGenerationRequest==null && !panelSetupBusy &&
+            !results.Any(r=>r.Pending) && normalizers.Count==0 && chatGenerationRequest==null &&
             (chat==null || chat.IsDisposed || !chat.Busy);}
     }
     object PluginUpdateView(){
@@ -1016,7 +1018,7 @@ public sealed partial class FillBar : Form {
         if(initialized)Tick(null,EventArgs.Empty);
     }
     void ChangeAppearance(string appearance){SetTaskbarResting(false);InterfacePreferences.Set(folder,appearance);ResizeTaskbar();ApplyAppearance();Post(new{uiAppearance=appearance});if(chat!=null && !chat.IsDisposed)chat.UpdateAppearance(appearance);}
-    void ChangeTheme(string theme){theme=InterfacePreferences.SetTheme(folder,theme);ApplyAppearance();ImagePreviewWindow.UpdateTheme(theme);if(referencePopup!=null)referencePopup.SetTheme(theme);Post(new{uiTheme=theme});if(chat!=null && !chat.IsDisposed)chat.UpdateTheme(theme);}
+    void ChangeTheme(string theme){theme=InterfacePreferences.SetTheme(folder,theme);ApplyAppearance();ImagePreviewWindow.UpdateTheme(theme);if(referencePopup!=null)referencePopup.SetTheme(theme);if(nativeProperties!=null && !nativeProperties.IsDisposed)nativeProperties.UpdateTheme(theme);Post(new{uiTheme=theme});if(chat!=null && !chat.IsDisposed)chat.UpdateTheme(theme);}
     async Task<object> CaptureCurrentReference(){
         if(preparingUpdate)throw new Exception("插件正在准备更新，请稍后重试。");
         if(capturingReference || placing || job!=null || chatGenerationRequest!=null)throw new Exception("PS 正在读图、生成或载入，请完成后再添加当前画面。");
@@ -1061,11 +1063,11 @@ public sealed partial class FillBar : Form {
         }
         referencePopup.UpdateMenu(data,InterfacePreferences.GetTheme(folder));
     }
-    async void SetupProperties(){if(panelSetupBusy)return;panelSetupBusy=true;try{panelSetupStatus=await PanelInstaller.Ensure(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"RECAST-Properties.ccx"),folder);}catch(Exception){panelSetupStatus="属性面板注册暂不可用，可从插件包运行 Install-Properties.cmd";}finally{panelSetupBusy=false;}Post(new{panelSetupStatus=panelSetupStatus});}
+    void SetupProperties(){panelSetupStatus="内置生成方案已随 RECAST 插件自带，无需安装其它插件。";Post(new{panelSetupStatus=panelSetupStatus});}
     void OpenNativeProperties(){
         if(nativeProperties==null || nativeProperties.IsDisposed){
             nativeProperties=new NativePropertiesWindow(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"properties"),Path.Combine(folder,"properties-webview"),PropertiesRequest,
-                ()=>Task.FromResult<object>(new{ok=true,version=BuildInfo.Version,nativePropertiesProtocol=1,uiAppearance=InterfacePreferences.Get(folder),uiTheme=InterfacePreferences.GetTheme(folder),activity=Volatile.Read(ref bridgeActivitySnapshot)}));
+                ()=>Task.FromResult<object>(new{ok=true,version=BuildInfo.Version,nativePropertiesProtocol=1,uiAppearance=InterfacePreferences.Get(folder),uiTheme=InterfacePreferences.GetTheme(folder),activity=Volatile.Read(ref bridgeActivitySnapshot)}),InterfacePreferences.GetTheme(folder));
             var created=nativeProperties;
             nativeProperties.InitializationFailed+=delegate(Exception error){created.Dispose();Status("生成方案窗口未能加载："+error.Message+"，可重新点击属性按钮重试。","error");};
         }
@@ -1575,7 +1577,17 @@ public sealed partial class FillBar : Form {
                 var binding=siblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
                 int layerId=binding==null?0:Convert.ToInt32(binding.Meta["layerId"]);
                 var preferred=LayerProperties.PlacementChoice(siblings,result,layerId);
-                layerId=await BatchLayer.ApplyAsync(ResultPath(result),result.Meta,layerId,LayerProperties.AllowedFiles(siblings),background,LayerProperties.PreferredComp(preferred,result,layerId),CancellationToken.None,()=>!closing && !IsDisposed && !preparingUpdate && result.Pending && !currentProcess.HasExited && SafeReturnNow(explicitRequest),displayProof);
+                List<SharedVariantInput> offlineVariants=null;
+                if(BatchLayer.Shared(result.Meta)){
+                    var readySiblings=siblings.Where(s=>s.Id==result.Id || (!s.Pending && PendingPlacement.Loaded(s))).OrderBy(VariantGallery.Number).ToArray();
+                    if(readySiblings.All(s=>File.Exists(ResultPath(s)) && Json.Str(s.Meta,"containerCompName").Length>0)){
+                        offlineVariants=readySiblings.Select(s=>{
+                            var b=Json.Array(s.Meta,s.Meta.ContainsKey("placementBounds")?"placementBounds":"bounds");
+                            return new SharedVariantInput{CompName=Json.Str(s.Meta,"containerCompName"),VariantNumber=VariantGallery.Number(s),ImagePath=ResultPath(s),ImageBounds=b.Length==4?new[]{Convert.ToDouble(b[0]),Convert.ToDouble(b[1]),Convert.ToDouble(b[2]),Convert.ToDouble(b[3])}:null};
+                        }).ToList();
+                    }
+                }
+                layerId=await BatchLayer.ApplyAsync(ResultPath(result),result.Meta,layerId,LayerProperties.AllowedFiles(siblings),background,LayerProperties.PreferredComp(preferred,result,layerId),CancellationToken.None,()=>!closing && !IsDisposed && !preparingUpdate && result.Pending && !currentProcess.HasExited && SafeReturnNow(explicitRequest),displayProof,offlineVariants);
                 if(preferred!=null && !BatchLayer.Shared(result.Meta)){
                     try{BatchLayer.Apply(ResultPath(preferred),new Dictionary<string,object>(preferred.Meta),layerId,LayerProperties.AllowedFiles(siblings),background);}
                     catch(Exception e){preferred=null;WindowStateLog("selection after placement: "+SafeLog.Error(e));}
@@ -1987,14 +1999,13 @@ public sealed partial class FillBar : Form {
             case "ui-appearance":ChangeAppearance(Json.Str(data,"appearance"));value=true;break;
             case "ui-theme":ChangeTheme(Json.Str(data,"theme"));value=true;break;
             case "ui-taskbar":AtomicWrite(FilePath("taskbar.json"),Json.Encode(MoveRepairDraft(data)));value=true;break;
-            case "panel-setup":if(startupMode.AutoPanelInstall && Environment.GetEnvironmentVariable("RECAST_DATA_DIR")==null)SetupProperties();value=true;break;
+            case "panel-setup":SetupProperties();value=true;break;
             case "properties-open":
                 if(startupMode.IsDiagnostic)throw new Exception("隔离测试不打开真实 Photoshop 面板。");
                 OpenNativeProperties();value=true;break;
             case "properties-docked-open":
                 if(startupMode.IsDiagnostic)throw new Exception("隔离测试不打开真实 Photoshop 面板。");
-                if(PhotoshopScriptGate.Executing || capturingReference || placing)throw new Exception("PS 正在读图或载入，完成后即可打开属性面板。");
-                PropertiesPanelLauncher.Open(photoshop,await Task.Run(()=>Photoshop.PropertiesPanelCommand()));value=true;break;
+                OpenNativeProperties();value=true;break;
             case "chat-open":
                 if(startupMode.IsDiagnostic)throw new Exception("启动隔离测试不调用 Codex 对话。");
                 CollapseEditor();

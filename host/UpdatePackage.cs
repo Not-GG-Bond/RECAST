@@ -195,10 +195,11 @@ namespace PSAICanvas
                 manifest.Files.Add(name, RequireHash(Convert.ToString(pair.Value, CultureInfo.InvariantCulture)));
             }
             string native, panel;
+            bool hasPanel = manifest.Files.TryGetValue("properties/native.html", out panel) || manifest.Files.TryGetValue("RECAST-Properties.ccx", out panel);
             if (!manifest.Files.ContainsKey("RECAST.exe") ||
                 !manifest.Files.TryGetValue("RECAST.8li", out native) || !HashEquals(native, manifest.NativeSha256) ||
-                !manifest.Files.TryGetValue("RECAST-Properties.ccx", out panel) || !HashEquals(panel, manifest.PanelSha256))
-                throw new InvalidDataException("更新包必须包含宿主、原生插件和属性面板，且组件哈希必须一致。");
+                !hasPanel || !HashEquals(panel, manifest.PanelSha256))
+                throw new InvalidDataException("更新包必须包含宿主、原生插件和属性组件，且组件哈希必须一致。");
             foreach (string name in manifest.Files.Keys)
             {
                 string prefix = name;

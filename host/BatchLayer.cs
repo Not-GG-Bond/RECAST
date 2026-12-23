@@ -50,19 +50,24 @@ function validatePreview(){
         return ApplyLegacy(image,meta,layerId,allowedFiles,background);
         }
     }
-    public static Task<int> ApplyAsync(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background=false,string displayCompName=null,CancellationToken cancellation=default(CancellationToken),Func<bool> stillValid=null,Dictionary<string,object> displayProof=null){
+    public static Task<int> ApplyAsync(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background=false,string displayCompName=null,CancellationToken cancellation=default(CancellationToken),Func<bool> stillValid=null,Dictionary<string,object> displayProof=null,IList<SharedVariantInput> offlineVariants=null){
         CheckContinuation(cancellation,stillValid);
-        // COM stays on the caller's STA. Only the atomic on-disk PSD commit
-        // and sharing-violation wait leave that thread. Each script restores
-        // its document and owns its own display guard; no lease spans await.
-        if(Shared(meta))return ApplyShared(image,meta,layerId,allowedFiles,background,displayCompName,true,cancellation,stillValid,displayProof);
+        // COM stays on the caller's STA. Offline PSD assembly and atomic disk
+        // commit run off the UI thread so Photoshop never opens/saves/closes a
+        // temporary document when variants arrive.
+        if(Shared(meta))return ApplyShared(image,meta,layerId,allowedFiles,background,displayCompName,true,cancellation,stillValid,displayProof,offlineVariants);
         return Task.FromResult(Apply(image,meta,layerId,allowedFiles,background,displayCompName));
     }
     static void CheckContinuation(CancellationToken cancellation,Func<bool> stillValid){
         cancellation.ThrowIfCancellationRequested();
         if(stillValid!=null && !stillValid())throw new OperationCanceledException("载入环境已变化，结果已保留，未继续写入 Photoshop。");
     }
-    static async Task<int> ApplyShared(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background,string displayCompName,bool asynchronousCommit,CancellationToken cancellation,Func<bool> stillValid,Dictionary<string,object> displayProof=null){
+    static double[] BoundsArray(IDictionary<string,object> meta,string key){
+        if(meta==null || !meta.ContainsKey(key))return null;
+        var arr=Json.Array(meta,key);if(arr.Length!=4)return null;
+        return new[]{Convert.ToDouble(arr[0]),Convert.ToDouble(arr[1]),Convert.ToDouble(arr[2]),Convert.ToDouble(arr[3])};
+    }
+    static async Task<int> ApplyShared(string image,IDictionary<string,object> meta,int layerId,string[] allowedFiles,bool background,string displayCompName,bool asynchronousCommit,CancellationToken cancellation,Func<bool> stillValid,Dictionary<string,object> displayProof=null,IList<SharedVariantInput> offlineVariants=null){
         if(!Single(meta))throw new Exception("这批方案不是单图层格式。");
         string name=Json.Str(meta,"containerFile"),compName=Json.Str(meta,"containerCompName");
         if(Path.GetFileName(name)!=name || !name.EndsWith("-variants.psd",StringComparison.Ordinal) || compName.Length==0)throw new Exception("方案容器路径无效。");
@@ -185,8 +190,27 @@ try{
  app.preferences.rulerUnits=oldUnits;app.displayDialogs=oldDialogs;
 }";
         try{
+            bool builtOffline=false;
+            if(offlineVariants!=null && offlineVariants.Count>0){
+                int cw=Convert.ToInt32(meta["containerWidth"]),ch=Convert.ToInt32(meta["containerHeight"]);
+                double[] canvasBounds=BoundsArray(meta,"canvasPlacementBounds")??BoundsArray(meta,"placementBounds")??BoundsArray(meta,"bounds");
+                string activeComp=string.IsNullOrEmpty(displayCompName)?compName:displayCompName;
+                try{
+                    if(asynchronousCommit)await Task.Run(()=>{SharedPsdBuilder.Build(temporary,cw,ch,canvasBounds,offlineVariants,activeComp);},cancellation);
+                    else SharedPsdBuilder.Build(temporary,cw,ch,canvasBounds,offlineVariants,activeComp);
+                    if(new FileInfo(temporary).Length>=2L*1024*1024*1024)throw new Exception("共享 PSD 达到 2 GB 上限；生成 PNG 与已有方案已保留。");
+                    if(asynchronousCommit)await Task.Run(()=>CommitSharedFileCore(temporary,container,cancellation),cancellation);
+                    else CommitSharedFile(temporary,container);
+                    CheckContinuation(cancellation,stillValid);
+                    builtOffline=true;
+                }catch(FileNotFoundException){
+                    // A manually deleted earlier sibling PNG falls back to the
+                    // legacy in-Photoshop container update path.
+                    if(File.Exists(temporary))try{File.Delete(temporary);}catch{}
+                }
+            }
             var run=typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic);
-            var result=(Dictionary<string,object>)run.Invoke(null,new object[]{"var commitReady=false;\n"+script});
+            var result=(Dictionary<string,object>)run.Invoke(null,new object[]{(builtOffline?"var commitReady=true;\n":"var commitReady=false;\n")+script});
             if(Json.Bool(result,"requiresCommit")){
                 if(new FileInfo(temporary).Length>=2L*1024*1024*1024)throw new Exception("共享 PSD 达到 2 GB 上限；生成 PNG 与已有方案已保留。");
                 if(asynchronousCommit)await Task.Run(()=>CommitSharedFileCore(temporary,container,cancellation),cancellation);

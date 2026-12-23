@@ -18,12 +18,12 @@ public sealed class NativePropertiesWindow : Form {
     bool dead;
     public bool Ready {get{return transport.Ready;}}
     public event Action<Exception> InitializationFailed;
-    public NativePropertiesWindow(string assetFolder,string dataFolder,Func<string,Dictionary<string,object>,Task<object>> dispatcher,Func<Task<object>> healthReader) {
+    public NativePropertiesWindow(string assetFolder,string dataFolder,Func<string,Dictionary<string,object>,Task<object>> dispatcher,Func<Task<object>> healthReader,string theme="dark") {
         if(dispatcher==null || healthReader==null)throw new ArgumentNullException("dispatcher/healthReader");
         assets=Path.GetFullPath(assetFolder);data=Path.GetFullPath(dataFolder);
         transport=new NativePropertiesTransport(dispatcher,healthReader,Post);
         Text="RECAST · 生成方案";ClientSize=new Size(360,720);MinimumSize=new Size(280,400);
-        ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=Color.FromArgb(48,49,50);
+        ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=theme=="light"?Color.White:Color.FromArgb(48,49,50);
         web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
         Load+=async delegate{await Initialize();};
         VisibleChanged+=delegate{transport.SetVisible(Visible);};
@@ -40,6 +40,12 @@ public sealed class NativePropertiesWindow : Form {
         if(owner==IntPtr.Zero)Show();else Show(new WindowOwner(owner));
     }
     public bool OwnsForeground(IntPtr foreground){return !dead && Visible && IsHandleCreated && foreground==Handle;}
+    public void UpdateTheme(string theme) {
+        if(dead || IsDisposed)return;
+        var next=theme=="light"?Color.White:Color.FromArgb(48,49,50);
+        BackColor=next;
+        try{if(!web.IsDisposed)web.DefaultBackgroundColor=next;}catch(InvalidOperationException){}
+    }
     protected override void Dispose(bool disposing) {
         if(disposing){dead=true;if(transport!=null)transport.Dispose();}
         base.Dispose(disposing);

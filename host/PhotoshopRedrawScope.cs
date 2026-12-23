@@ -96,19 +96,44 @@ internal sealed class PhotoshopRedrawScope : IDisposable {
         // Show/Hide and message-loop startup otherwise may reset native-only
         // SetWindowPos changes after a successful readiness check.
         internal Frame(Bitmap image){this.image=image;FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;TopMost=true;StartPosition=FormStartPosition.Manual;SetStyle(ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer,true);}
+        internal static Bitmap EnsureOpaque(Bitmap source) {
+            // CopyFromScreen / PrintWindow into a 32bppArgb bitmap can leave
+            // alpha bytes as 0 on Windows DWM. GetHbitmap(Color.Black) blends
+            // alpha=0 against black, turning the entire shield into a black
+            // frame. Force every pixel to opaque alpha=255 before HBITMAP creation.
+            var opaque = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppPArgb);
+            var rect = new Rectangle(0, 0, source.Width, source.Height);
+            var srcData = source.LockBits(rect, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+            var dstData = opaque.LockBits(rect, ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+            try {
+                int rowBytes = source.Width * 4;
+                byte[] buffer = new byte[rowBytes];
+                for (int y = 0; y < source.Height; y++) {
+                    Marshal.Copy(IntPtr.Add(srcData.Scan0, y * srcData.Stride), buffer, 0, rowBytes);
+                    for (int i = 3; i < rowBytes; i += 4) buffer[i] = 255;
+                    Marshal.Copy(buffer, 0, IntPtr.Add(dstData.Scan0, y * dstData.Stride), rowBytes);
+                }
+            } finally {
+                source.UnlockBits(srcData);
+                opaque.UnlockBits(dstData);
+            }
+            return opaque;
+        }
         internal bool PreparePixels(Rectangle bounds){
             // Commit the complete frame before ShowWindow. Showing an opaque
             // layered HWND and then waiting for WM_PAINT exposed a black frame
             // during document/alpha-channel switches on fast compositors.
             IntPtr screen=GetDC(IntPtr.Zero),memory=IntPtr.Zero,bitmap=IntPtr.Zero,previous=IntPtr.Zero;
+            Bitmap opaque=null;
             try{
                 if(screen==IntPtr.Zero)return false;
                 memory=CreateCompatibleDC(screen);if(memory==IntPtr.Zero)return false;
-                bitmap=image.GetHbitmap(Color.Black);previous=SelectObject(memory,bitmap);
+                opaque=EnsureOpaque(image);
+                bitmap=opaque.GetHbitmap(Color.Black);previous=SelectObject(memory,bitmap);
                 var position=new Point{X=bounds.X,Y=bounds.Y};var origin=new Point();
-                var size=new PixelSize{Width=image.Width,Height=image.Height};var blend=new Blend{Alpha=255};
+                var size=new PixelSize{Width=opaque.Width,Height=opaque.Height};var blend=new Blend{Alpha=255};
                 return UpdateLayeredWindow(Handle,screen,ref position,ref size,memory,ref origin,0,ref blend,2);
-            }finally{if(previous!=IntPtr.Zero)SelectObject(memory,previous);if(bitmap!=IntPtr.Zero)DeleteObject(bitmap);if(memory!=IntPtr.Zero)DeleteDC(memory);if(screen!=IntPtr.Zero)ReleaseDC(IntPtr.Zero,screen);}
+            }finally{if(previous!=IntPtr.Zero)SelectObject(memory,previous);if(bitmap!=IntPtr.Zero)DeleteObject(bitmap);if(opaque!=null)opaque.Dispose();if(memory!=IntPtr.Zero)DeleteDC(memory);if(screen!=IntPtr.Zero)ReleaseDC(IntPtr.Zero,screen);}
         }
         protected override void Dispose(bool disposing){base.Dispose(disposing);if(disposing && image!=null){image.Dispose();image=null;}}
         protected override void OnPaintBackground(PaintEventArgs e){}
@@ -271,7 +296,7 @@ internal sealed class PhotoshopRedrawScope : IDisposable {
                 if(image==null){
                     Rect client;if(!GetClientRect(root,out client) || client.Right<1 || client.Bottom<1 || (long)client.Right*client.Bottom>64000000)return;
                     try{
-                        image=new Bitmap(client.Right,client.Bottom,PixelFormat.Format32bppArgb);
+                        image=new Bitmap(client.Right,client.Bottom,PixelFormat.Format32bppRgb);
                         using(var graphics=Graphics.FromImage(image)){
                             if(PhotoshopForeground(GetForegroundWindow(),root,pid)){
                                 graphics.CopyFromScreen(origin.X,origin.Y,0,0,image.Size,CopyPixelOperation.SourceCopy);

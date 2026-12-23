@@ -35,11 +35,16 @@ public sealed partial class FillBar {
             StopAssist();CancelAim();var old=sam;sam=null;ready=busy=false;
             if(old!=null)Task.Run(()=>old.Close());
         }
+        static string ResolveSamDirectory(string userDir){
+            string bundled=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"sam-v1");
+            if(File.Exists(Path.Combine(bundled,@"env\Scripts\python.exe")))return bundled;
+            return userDir;
+        }
         async void StartSam(){
             var current=map;
             LocalSam client=null;
             try{
-                client=sam=new LocalSam(host.FilePath("sam-v1"));
+                client=sam=new LocalSam(ResolveSamDirectory(host.FilePath("sam-v1")));
                 string url=Json.Str(snapshot,"image");
                 var result=await Task.Run(()=>client.Query("I "+url.Substring(url.IndexOf(',')+1),60000));
                 if(current!=map || client!=sam || IsDisposed)return;
