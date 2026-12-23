@@ -559,7 +559,7 @@ public sealed partial class FillBar : Form {
         // foreground-only read/cache rule while its immutable input is in flight.
         IntPtr foreground=GetForegroundWindow();
         if(foreground==Handle || PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid) || (nativeProperties!=null && nativeProperties.OwnsForeground(foreground))){
-            if(passive && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
+            if(passive && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing() || PhotoshopEditingState.HasVisiblePopup(photoshop,(uint)photoshopPid)))return new{contextDeferred=true};
             try{if(force || lastPropertiesContext==null || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
             catch(PhotoshopBusyException){return lastPropertiesContext??(object)new{contextPending=true};}
             return lastPropertiesContext;

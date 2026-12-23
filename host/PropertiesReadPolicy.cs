@@ -59,6 +59,28 @@ internal static class PhotoshopEditingState {
     internal static bool AllowsCrop(PropertiesInteraction state,bool taskbarFocus){
         return state==PropertiesInteraction.Idle || (state==PropertiesInteraction.Unknown && taskbarFocus);
     }
+    delegate bool EnumWindowsProc(IntPtr hWnd,IntPtr lParam);
+    [DllImport("user32.dll")]static extern bool EnumWindows(EnumWindowsProc callback,IntPtr lParam);
+    [DllImport("user32.dll")]static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")]static extern bool GetWindowRect(IntPtr window,out Rect rect);
+    [DllImport("user32.dll",CharSet=CharSet.Unicode)]static extern int GetWindowText(IntPtr window,StringBuilder text,int count);
+    // Detect Photoshop icon-dock flyouts (Character, Paragraph, History, Brush, etc.),
+    // floating tool palettes, and native menus without touching COM. Skip RECAST's own panel.
+    internal static bool HasVisiblePopup(IntPtr main,uint photoshopPid){
+        if(photoshopPid==0)return false;
+        bool found=false;
+        var title=new StringBuilder(128);
+        EnumWindows((h,l)=>{
+            if(h==main || !IsWindowVisible(h))return true;
+            uint pid;GetWindowThreadProcessId(h,out pid);
+            if(pid!=photoshopPid)return true;
+            Rect r;if(!GetWindowRect(h,out r) || (r.Right-r.Left)<24 || (r.Bottom-r.Top)<24)return true;
+            title.Length=0;GetWindowText(h,title,title.Capacity);
+            if(title.ToString().IndexOf("RECAST",StringComparison.OrdinalIgnoreCase)>=0)return true;
+            found=true;return false;
+        },IntPtr.Zero);
+        return found;
+    }
     [DllImport("user32.dll")]static extern bool IsChild(IntPtr parent,IntPtr child);
     // Only opted-in callers may accept focus on a verified taskbar child.
     // Capture, menu and Photoshop caret checks always take precedence.
