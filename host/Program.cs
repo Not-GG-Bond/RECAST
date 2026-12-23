@@ -2039,6 +2039,27 @@ public sealed partial class FillBar : Form {
                 value=new{todayCount=todayCount,weekCount=weekCount,today4k=today4k,totalCount=results.Count};
                 break;
             }
+            case "custom-skills-list":
+                value=new{skills=CustomSkills.Load(folder).ToArray()};
+                break;
+            case "custom-skills-save":
+                value=new{skills=CustomSkills.Upsert(folder,data).ToArray()};
+                break;
+            case "custom-skills-delete":
+                value=new{skills=CustomSkills.Delete(folder,Json.Str(data,"id")).ToArray()};
+                break;
+            case "team-config-export":
+                value=new{bundleJson=Json.Encode(CustomSkills.ExportTeamBundle(folder,settings))};
+                break;
+            case "team-config-import":{
+                var imported=CustomSkills.ImportTeamBundle(folder,Json.Str(data,"bundleJson"),settings);
+                if(Json.Bool(imported,"updatedEndpoint"))configFile.SaveChecked(Json.Encode(settings));
+                value=imported;
+                break;
+            }
+            case "env-check":
+                value=await Task.Run(()=>EnvironmentCheck.Run(folder,Json.Str(settings,"outputDirectory"),settings,apiKey));
+                break;
             case "api-profile-lock":
             case "api-profile-unlock":value=ApiProfiles.Credential(command,data);break;
             case "settings-read":

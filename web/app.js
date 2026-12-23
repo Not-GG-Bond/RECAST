@@ -164,7 +164,7 @@
         pending.delete(id);
         const error = new Error(command === 'settings' ? '尚未收到保存结果，不代表保存失败。可以继续编辑或关闭；点击「确认上次保存」只核对原提交，新草稿不会被覆盖。' : command === 'generate' ? '等待超时，原任务可能仍在运行，请先核对渠道记录。' : '操作超时。');
         error.outcomeUnknown = command === 'settings'; reject(error);
-      }, ['settings', 'init', 'settings-read', 'prepare-ui-reload', 'api-ping', 'usage-stats'].includes(command) ? 8000 : command==='move-repair-begin'?30000:minutes * 60 * 1000);
+      }, ['settings', 'init', 'settings-read', 'prepare-ui-reload', 'api-ping', 'usage-stats', 'custom-skills-list', 'custom-skills-save', 'custom-skills-delete', 'team-config-export', 'team-config-import', 'env-check'].includes(command) ? 8000 : command==='move-repair-begin'?30000:minutes * 60 * 1000);
       pending.set(id, { resolve, reject, timer, settingsOperationId: command === 'settings' ? data.operationId : null });
       try { chrome.webview.postMessage({ id, command, data }); }
       catch (error) { clearTimeout(timer); pending.delete(id); reject(error); }

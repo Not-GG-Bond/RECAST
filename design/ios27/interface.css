@@ -435,3 +435,31 @@
 :root[data-ui=ios][data-theme=light] .api-ping-result[data-grade=fail]{color:#dc2626}
 :root[data-ui=ios] .usage-stats-bar{margin:10px 0 2px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:#a8b0be;font-size:12px;font-variant-numeric:tabular-nums}
 :root[data-ui=ios][data-theme=light] .usage-stats-bar{border-color:rgba(17,24,39,.08);background:rgba(17,24,39,.03);color:#5a6270}
+
+/* Stage 3: Custom Skills Workshop, Team Bundle & Environment Health Check */
+:root[data-ui=ios] .custom-skills-slot{display:flex;flex-direction:column;gap:6px}
+:root[data-ui=ios] .custom-skills-slot:not(:empty){margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08)}
+:root[data-ui=ios][data-theme=light] .custom-skills-slot:not(:empty){border-top-color:rgba(17,24,39,.08)}
+:root[data-ui=ios] .custom-skills-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+:root[data-ui=ios] .custom-skill-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03)}
+:root[data-ui=ios][data-theme=light] .custom-skill-row{border-color:rgba(17,24,39,.09);background:rgba(17,24,39,.03)}
+:root[data-ui=ios] .custom-skill-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+:root[data-ui=ios] .custom-skill-info strong{font-size:12px;font-weight:600}
+:root[data-ui=ios] .custom-skill-info small{font-size:11px;color:#9ea6b4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+:root[data-ui=ios] .custom-skill-del{min-height:26px;padding:3px 10px;font-size:11px;border-radius:7px;flex-shrink:0}
+:root[data-ui=ios] .custom-skill-form{display:flex;flex-direction:column;gap:8px}
+:root[data-ui=ios] .custom-skill-actions{display:flex;flex-wrap:wrap;gap:8px}
+:root[data-ui=ios] .custom-skill-actions button{min-height:30px;padding:5px 12px;font-size:12px;border-radius:8px}
+:root[data-ui=ios] .custom-skill-status,:root[data-ui=ios] .env-check-summary{font-size:12px;color:#7cc0ff;margin-top:4px}
+:root[data-ui=ios][data-theme=light] .custom-skill-status,:root[data-ui=ios][data-theme=light] .env-check-summary{color:#0066cc}
+:root[data-ui=ios] .team-bundle-box{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+:root[data-ui=ios] .env-check-box{display:flex;flex-direction:column;gap:8px;width:100%}
+:root[data-ui=ios] .env-check-btn{align-self:flex-start;min-height:30px;padding:5px 14px;font-size:12px;border-radius:8px}
+:root[data-ui=ios] .env-check-list{display:flex;flex-direction:column;gap:6px}
+:root[data-ui=ios] .env-check-item{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);font-size:12px}
+:root[data-ui=ios] .env-check-item[data-status=ok] strong{color:#34d399}
+:root[data-ui=ios] .env-check-item[data-status=warn] strong{color:#fbbf24}
+:root[data-ui=ios] .env-check-item[data-status=fail] strong{color:#f87171}
+:root[data-ui=ios] .env-check-item span{color:#a8b0be;font-size:11px;line-height:1.5}
+:root[data-ui=ios][data-theme=light] .env-check-item{border-color:rgba(17,24,39,.08);background:rgba(17,24,39,.025)}
+:root[data-ui=ios][data-theme=light] .env-check-item span{color:#5a6270}

@@ -288,6 +288,29 @@
     node('strong','',button).textContent=definition.name;node('span','',button).textContent='当前模型 · 默认 2 张 · '+definition.description;
     button.onclick=()=>setWorkflow(definition.id);productChoices.push([definition.id,button]);
   }
+  const customSkillsSlot=node('div','custom-skills-slot',skills);
+  function renderCustomSkills(list){
+    customSkillsSlot.replaceChildren();
+    if(!Array.isArray(list)||!list.length)return;
+    for(const item of list){
+      const button=node('button','skill-choice custom-skill-choice',customSkillsSlot);button.type='button';
+      node('strong','',button).textContent=item.name;
+      node('span','',button).textContent='自定义 · 默认 '+(item.count||2)+' 张 · '+(item.description||'自定义提示词');
+      button.onclick=()=>{
+        setWorkflow('');
+        const box=$('prompt');
+        if(box){box.value=item.prompt||'';box.dispatchEvent(new Event('input',{bubbles:true}));}
+        if(item.count && $('count')){$('count').value=String(item.count);$('count').dispatchEvent(new Event('change',{bubbles:true}));}
+        closeSkills();sync();$('prompt')?.focus({preventScroll:true});
+      };
+    }
+  }
+  async function refreshCustomSkills(){
+    if(!window.aiFillSend)return;
+    try{const res=await window.aiFillSend('custom-skills-list',{});if(res&&Array.isArray(res.skills))renderCustomSkills(res.skills);}catch{}
+  }
+  document.addEventListener('custom-skills-updated',e=>renderCustomSkills(e.detail||[]));
+  setTimeout(refreshCustomSkills,1200);
   const chip=node('div','composer-skill-chip',editor);chip.id='stainless-chip';chip.hidden=true;const chipLabel=node('span','',chip);chipLabel.textContent='不锈钢优化';const removeSkill=node('button','',chip);removeSkill.id='stainless-remove';removeSkill.type='button';removeSkill.textContent='×';removeSkill.setAttribute('aria-label','移除不锈钢优化技能');
   function setWorkflow(value){if($('generate').disabled || !$('cancel').hidden)return;$('workflow').value=value==='stainless' || window.aiFillProductSkills?.supports(value)?value:'';$('workflow').dispatchEvent(new Event('change',{bubbles:true}));closeSkills();sync();$('prompt').focus({preventScroll:true});}
   chooseSkill.onclick=()=>setWorkflow('stainless');removeSkill.onclick=()=>setWorkflow('');

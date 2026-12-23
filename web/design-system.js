@@ -182,6 +182,99 @@
       appendRow(parameters,document.getElementById('textModel')?.closest('.two-columns'));
       const diagnosticsGroup=group(diagnosticsPage,'宿主检查','当前安装状态和检查入口。');
       const panel=document.querySelector('.panel-install');if(panel)appendRow(diagnosticsGroup,panel);
+      // One-click new-device environment health check
+      const envBox=document.createElement('div');envBox.className='env-check-box';
+      const envBtn=document.createElement('button');envBtn.type='button';envBtn.id='env-check-run';envBtn.className='secondary env-check-btn';envBtn.textContent='一键环境体检';
+      const envSummary=document.createElement('div');envSummary.id='env-check-summary';envSummary.className='env-check-summary';envSummary.hidden=true;
+      const envList=document.createElement('div');envList.id='env-check-list';envList.className='env-check-list';
+      envBtn.onclick=async()=>{
+        if(!window.aiFillSend)return;
+        envBtn.disabled=true;envBtn.textContent='体检中…';envList.replaceChildren();envSummary.hidden=true;
+        try{
+          const report=await window.aiFillSend('env-check',{});
+          envSummary.textContent=(report.summary||'体检完成')+'（'+report.checkedAt+'）';envSummary.hidden=false;
+          for(const item of (report.items||[])){
+            const row=document.createElement('div');row.className='env-check-item';row.dataset.status=item.status||'ok';
+            const titleEl=document.createElement('strong');titleEl.textContent=(item.status==='fail'?'✕ ':item.status==='warn'?'! ':'✓ ')+item.name;
+            const detailEl=document.createElement('span');detailEl.textContent=item.detail||'';
+            row.append(titleEl,detailEl);envList.append(row);
+          }
+        }catch(err){envSummary.textContent='体检失败：'+(err?.message||'请求异常');envSummary.hidden=false;}
+        finally{envBtn.disabled=false;envBtn.textContent='重新体检';}
+      };
+      envBox.append(envBtn,envSummary,envList);
+      appendRow(diagnosticsGroup,envBox);
+
+      // Custom Skills Workshop & Team Bundle Import/Export in Advanced Home
+      const workshopGroup=group(home,'自定义技能工坊与团队配置','保存高频提示词为团队技能，支持一键导出/导入（不含 API 密钥）。');
+      const skillListEl=document.createElement('div');skillListEl.id='custom-skills-list';skillListEl.className='custom-skills-list';
+      const skillForm=document.createElement('div');skillForm.className='custom-skill-form';
+      const skName=document.createElement('input');skName.type='text';skName.id='custom-skill-name';skName.placeholder='技能名称（如：瓶身去杂乱反光）';
+      const skDesc=document.createElement('input');skDesc.type='text';skDesc.id='custom-skill-desc';skDesc.placeholder='简短说明（可选）';
+      const skCount=document.createElement('select');skCount.id='custom-skill-count';
+      for(const n of [1,2,3,4])skCount.append(new Option('默认 '+n+' 张',String(n)));
+      skCount.value='2';
+      const skPrompt=document.createElement('textarea');skPrompt.id='custom-skill-prompt';skPrompt.rows=2;skPrompt.placeholder='输入核心提示词模板…';
+      const skActions=document.createElement('div');skActions.className='custom-skill-actions';
+      const skSave=document.createElement('button');skSave.type='button';skSave.id='custom-skill-save';skSave.className='primary';skSave.textContent='保存技能';
+      const teamExport=document.createElement('button');teamExport.type='button';teamExport.id='team-config-export';teamExport.className='secondary';teamExport.textContent='导出团队包';
+      const teamImport=document.createElement('button');teamImport.type='button';teamImport.id='team-config-import';teamImport.className='secondary';teamImport.textContent='导入团队包';
+      const skStatus=document.createElement('div');skStatus.id='custom-skill-status';skStatus.className='custom-skill-status';skStatus.hidden=true;
+      const bundleBox=document.createElement('div');bundleBox.id='team-bundle-box';bundleBox.className='team-bundle-box';bundleBox.hidden=true;
+      const bundleText=document.createElement('textarea');bundleText.id='team-bundle-text';bundleText.rows=3;bundleText.placeholder='粘贴团队配置 JSON 后点确认导入…';
+      const bundleConfirm=document.createElement('button');bundleConfirm.type='button';bundleConfirm.id='team-bundle-confirm';bundleConfirm.className='primary';bundleConfirm.textContent='确认导入';
+      bundleBox.append(bundleText,bundleConfirm);
+      skActions.append(skSave,teamExport,teamImport);
+      skillForm.append(skName,skDesc,skCount,skPrompt,skActions,skStatus,bundleBox);
+      workshopGroup.append(skillListEl,skillForm);
+
+      const paintSkills=(list)=>{
+        skillListEl.replaceChildren();
+        document.dispatchEvent(new CustomEvent('custom-skills-updated',{detail:list||[]}));
+        if(!list||!list.length){const empty=document.createElement('p');empty.className='settings-group-note';empty.textContent='暂无自定义技能，可在下方创建或导入团队配置包。';skillListEl.append(empty);return;}
+        for(const item of list){
+          const row=document.createElement('div');row.className='custom-skill-row';
+          const info=document.createElement('div');info.className='custom-skill-info';
+          const t=document.createElement('strong');t.textContent=item.name+'（'+item.count+' 张）';
+          const d=document.createElement('small');d.textContent=item.description||item.prompt;
+          info.append(t,d);
+          const del=document.createElement('button');del.type='button';del.className='secondary custom-skill-del';del.textContent='删除';
+          del.onclick=async()=>{
+            if(!window.aiFillSend)return;
+            try{const r=await window.aiFillSend('custom-skills-delete',{id:item.id});paintSkills(r.skills);skStatus.textContent='已删除技能：'+item.name;skStatus.hidden=false;}catch(e){skStatus.textContent=e.message||'删除失败';skStatus.hidden=false;}
+          };
+          row.append(info,del);skillListEl.append(row);
+        }
+      };
+      const loadWorkshopSkills=async()=>{if(!window.aiFillSend)return;try{const r=await window.aiFillSend('custom-skills-list',{});paintSkills(r.skills);}catch{}};
+      document.addEventListener('settings-opened',loadWorkshopSkills);
+      skSave.onclick=async()=>{
+        if(!window.aiFillSend)return;
+        try{
+          const r=await window.aiFillSend('custom-skills-save',{name:skName.value,description:skDesc.value,count:skCount.value,prompt:skPrompt.value});
+          paintSkills(r.skills);skName.value='';skDesc.value='';skPrompt.value='';
+          skStatus.textContent='已保存技能，任务栏「技能」菜单已同步更新';skStatus.hidden=false;
+        }catch(e){skStatus.textContent=e.message||'保存失败';skStatus.hidden=false;}
+      };
+      teamExport.onclick=async()=>{
+        if(!window.aiFillSend)return;
+        try{
+          const r=await window.aiFillSend('team-config-export',{});
+          bundleText.value=r.bundleJson||'';bundleBox.hidden=false;bundleConfirm.hidden=true;
+          try{await navigator.clipboard.writeText(bundleText.value);skStatus.textContent='已复制团队配置包（不含任何密钥），可直接发给同事导入';}
+          catch{skStatus.textContent='已生成团队配置包（不含密钥），请复制下方 JSON';}
+          skStatus.hidden=false;
+        }catch(e){skStatus.textContent=e.message||'导出失败';skStatus.hidden=false;}
+      };
+      teamImport.onclick=()=>{bundleText.value='';bundleBox.hidden=false;bundleConfirm.hidden=false;bundleText.focus();};
+      bundleConfirm.onclick=async()=>{
+        if(!window.aiFillSend)return;
+        try{
+          const r=await window.aiFillSend('team-config-import',{bundleJson:bundleText.value});
+          paintSkills(r.skills);bundleBox.hidden=true;
+          skStatus.textContent='导入成功：新增 '+r.addedSkills+' 个、更新 '+r.updatedSkills+' 个技能'+(r.updatedEndpoint?'，已同步团队接口地址':'');skStatus.hidden=false;
+        }catch(e){skStatus.textContent=e.message||'导入失败';skStatus.hidden=false;}
+      };
       advancedCard.append(home,parametersPage,diagnosticsPage);
       advancedViews={card:advancedCard,home,parameters:parametersPage,diagnostics:diagnosticsPage,parametersLink,diagnosticsLink,parametersBack,diagnosticsBack};
       const showAdvancedView=(view,focusTarget)=>{for(const [name,node] of [['home',home],['parameters',parametersPage],['diagnostics',diagnosticsPage]])node.hidden=name!==view; if(focusTarget)focusTarget.focus({preventScroll:true}); advancedCard.dataset.view=view;};
