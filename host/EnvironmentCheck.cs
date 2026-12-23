@@ -51,12 +51,14 @@ public static class EnvironmentCheck {
             items.Add(Item("当前出图渠道", "ok", "已启用 " + channel + " 渠道（独立账号/本地桥接）。"));
         }
 
-        // 4. Update signature public key & install directory write check
+        // 4. Update signer & updater binary integrity check
         try {
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            bool hasPub = File.Exists(Path.Combine(baseDir, "update-signing-public.xml"));
-            items.Add(Item("在线更新验签", hasPub ? "ok" : "warn",
-                hasPub ? "已内置官方签名公钥（当前 v" + BuildInfo.Version + "）" : "未找到更新公钥文件，可能影响签名更新校验。"));
+            bool hasUpdater = File.Exists(Path.Combine(baseDir, "updates", "RECAST-Updater.exe"));
+            string channelFile = Path.Combine(baseDir, "updates", "channel.json");
+            bool hasChannel = File.Exists(channelFile) && File.ReadAllText(channelFile).Contains("publicKeyXml");
+            items.Add(Item("在线更新与签名校验", hasUpdater && hasChannel ? "ok" : "warn",
+                hasUpdater && hasChannel ? "独立更新器与 RSA 验签公钥就绪（当前 v" + BuildInfo.Version + "）" : "未检测到独立更新器或签名公钥，建议重新解压完整插件包。"));
         } catch { }
 
         // 5. Output directory writable & free disk space

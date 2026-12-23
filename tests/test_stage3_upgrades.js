@@ -16,7 +16,7 @@ assert.ok(customSkills.includes('ExportTeamBundle') && customSkills.includes('Im
 const envCheck = read('host/EnvironmentCheck.cs');
 assert.ok(envCheck.includes('CoreWebView2Environment.GetAvailableBrowserVersionString'), 'EnvironmentCheck verifies WebView2');
 assert.ok(envCheck.includes('com.local.psaifill') && envCheck.includes('com.local.recast.properties_'), 'EnvironmentCheck scans legacy UXP remnants');
-assert.ok(envCheck.includes('update-signing-public.xml'), 'EnvironmentCheck verifies update signing public key');
+assert.ok(envCheck.includes('RECAST-Updater.exe') && envCheck.includes('channel.json'), 'EnvironmentCheck verifies updater binary and channel.json RSA public key');
 
 // 3. Program.cs command wiring
 const programCs = read('host/Program.cs');

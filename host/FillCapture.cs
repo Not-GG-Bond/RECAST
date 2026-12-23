@@ -126,6 +126,7 @@ try{
         return CaptureCanvas(folder,false,true,false,false,"studio");
     }
     static Dictionary<string,object> CaptureCanvas(string folder,bool expand,bool automatic,bool releaseSelection,bool material=false,string creationKind="") {
+        Directory.CreateDirectory(folder);
         string image=Path.Combine(folder,Guid.NewGuid().ToString("N")+".png");
         string preview=image+".preview.png";
         string mask=Path.Combine(folder,Guid.NewGuid().ToString("N")+"-selection");

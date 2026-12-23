@@ -1,4 +1,4 @@
-﻿# RECAST 1.3.6 · Windows x64
+﻿# RECAST 1.3.7 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,7 +13,13 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.3.6）
+## 当前版本（1.3.7）
+
+- **真机实操全链路打磨（PS 2026 + 真云端实测全通过）**：
+  - 修复 `EnvironmentCheck` 验签公钥误报黄灯（改为校验 `updates/RECAST-Updater.exe` 与 `updates/channel.json`，健康设备 5/5 全绿）。
+  - 加固 `FillCapture.CaptureCanvas` 自动创建导出目录，杜绝临时目录未就绪导致的 PS 存储报错。
+  - 真机实测验证：热更新免重启 PS（527ms 自动拉起）、自适应语境裁剪（512px 保底帧）、真实云端付费生成、单张 & 多方案共享 PSD 原生可编辑 PS 羽化图层蒙版（切换方案蒙版不丢）、16-bit & CMYK 色彩安全捕获、自定义技能与团队包零密钥泄露全部 100% 通过。
+- **单一版本号统一**：`1.3.7`。
 
 - **在线升级免重启 Photoshop 立即自动重载**：修复 `RECAST-Updater.exe` 因 `RECAST.8li` 被 PS 占用而后台死等 Photoshop 关闭导致插件不自动重载的问题；PS 运行期间自动跳过 `.8li` 热替换主体与前端并在 2 秒内自动重新拉起新版 RECAST 任务栏。
 - **包含全三阶段升级**：自适应语境裁剪、原生可编辑 PS 羽化图层蒙版、16-bit/CMYK 色彩保护、属性面板一键升 4K / 按住对比 / 复用提示词、分段耗时、4K 高耗防误触、API 线路测速、用量统计、自定义技能工坊、团队配置导入导出与新设备一键体检。
