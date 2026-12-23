@@ -1,4 +1,4 @@
-﻿# RECAST 1.2.9 · Windows x64
+﻿# RECAST 1.2.10 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,12 +13,12 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.2.9）
+## 当前版本（1.2.10）
 
-- 去除外部 UXP / `.ccx` / `UnifiedPluginInstallerAgent` 安装依赖，属性栏与选区全部由内置宿主提供，复制 `RECAST` 到 `Plug-ins` 即用。
-- 修复跨文档回填前可能出现的纯黑帧闪屏（`PhotoshopRedrawScope` 强制不透明 alpha + `Format32bppRgb`）。
-- 新增纯 C# 离线多图层 + 图层复合 PSD 生成器（`SharedPsdBuilder`），多方案打包全程在后台完成，不再在 Photoshop 内打开/新建/另存/关闭临时文档。
-- 统一单一版本号 `1.2.9`。
+- **跨文档零切换 & 零吞输入回填**：在另一文档（B）持续编辑期间零 COM 轮询、零瞬切、零遮屏，后台离线预打包共享 PSD；切回目标文档（A）瞬间自动零切换触发，且同批次多方案合并为 **1 次原子写入**（同文档无需全屏遮屏与多余 `activeDocument` 切换）。
+- **独立 Plug-ins 即用**：去除外部 UXP / `.ccx` / `UnifiedPluginInstallerAgent` 依赖，属性栏与选区全部由内置宿主提供，复制 `RECAST` 到 `Plug-ins` 即用。
+- **修复黑帧闪屏 & 离线多图层 PSD**：`PhotoshopRedrawScope` 强制不透明 alpha；`SharedPsdBuilder` 纯 C# 后台生成多图层 + 原生图层复合 PSD，不再在 Photoshop 内新建/打开/另存/关闭临时文档。
+- **单一版本号统一**：`1.2.10`。
 
 ## 长期交付验收标准
 

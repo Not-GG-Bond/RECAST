@@ -1477,6 +1477,45 @@ public sealed partial class FillBar : Form {
                     ReturnStatus("结果已保存 · 等待操作间隙自动回填","waiting");return;
                 }
             }
+            // Zero-COM cross-document guard: while the user is actively working
+            // on another document in Photoshop (B), never poll DocumentsInfo()
+            // or steal focus/input to switch back to A. Pre-pack any ready
+            // shared PSD containers offline and wait until the user switches
+            // back to A (woken immediately by UpdateCanvasCaption) or leaves PS.
+            if(!external && !explicitRequest){
+                string activeTitle=DocumentTitleKey(PhotoshopWindow.Title(photoshop));
+                if(activeTitle.Length>0){
+                    var pendingAll=results.Where(r=>r.Pending).ToArray();
+                    bool anyMatchesActive=pendingAll.Any(r=>string.Equals(Json.Str(r.Meta,"docName"),activeTitle,StringComparison.OrdinalIgnoreCase));
+                    if(!anyMatchesActive && pendingAll.Length>0){
+                        foreach(var batchGroup in pendingAll.Where(r=>BatchLayer.Single(r.Meta) && BatchLayer.Shared(r.Meta)).GroupBy(VariantGallery.BatchKey)){
+                            var firstRow=batchGroup.First();
+                            var batchSiblings=results.Where(r=>VariantGallery.BatchKey(r)==batchGroup.Key).ToArray();
+                            var prepackRows=batchSiblings.Where(s=>(s.Pending || PendingPlacement.Loaded(s)) && !ColorPreset.Required(s.Meta) && File.Exists(ResultPath(s)) && Json.Str(s.Meta,"containerCompName").Length>0).OrderBy(VariantGallery.Number).ToArray();
+                            if(prepackRows.Length==0)continue;
+                            string prepackSig=string.Join(",",prepackRows.Select(s=>s.Id));
+                            if(Json.Str(firstRow.Meta,"_offlinePrepackSig")==prepackSig)continue;
+                            var variants=prepackRows.Select(s=>{
+                                var b=Json.Array(s.Meta,s.Meta.ContainsKey("placementBounds")?"placementBounds":"bounds");
+                                return new SharedVariantInput{CompName=Json.Str(s.Meta,"containerCompName"),VariantNumber=VariantGallery.Number(s),ImagePath=ResultPath(s),ImageBounds=b.Length==4?new[]{Convert.ToDouble(b[0]),Convert.ToDouble(b[1]),Convert.ToDouble(b[2]),Convert.ToDouble(b[3])}:null};
+                            }).ToList();
+                            var bindingRow=batchSiblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
+                            int bLayerId=bindingRow==null?0:Convert.ToInt32(bindingRow.Meta["layerId"]);
+                            var pref=LayerProperties.PlacementChoice(batchSiblings,firstRow,bLayerId);
+                            try{
+                                if(await BatchLayer.PrepareOfflineAsync(ResultPath(firstRow),firstRow.Meta,variants,LayerProperties.PreferredComp(pref,firstRow,bLayerId)))
+                                    firstRow.Meta["_offlinePrepackSig"]=prepackSig;
+                            }catch{}
+                            if(closing || IsDisposed)return;
+                        }
+                        string waitDoc=Json.Str(pendingAll[0].Meta,"docName");
+                        placementPolling.Wait(pendingKey,DateTime.UtcNow);
+                        TraceReturn("other-doc-deferred");
+                        ReturnStatus("结果已就绪 · 切回「"+waitDoc+"」自动载入","waiting");
+                        return;
+                    }
+                }
+            }
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
             if(front!=GetForegroundWindow())throw new OperationCanceledException();
             if(external)Photoshop.ReturnPermit.Value=quietNow;
@@ -1542,7 +1581,46 @@ public sealed partial class FillBar : Form {
             if(ColorPreset.Required(result.Meta)) {
                 ReturnStatus("正在应用我的调色预设…","compose");
                 string preparedPath=ResultPath(result);int presetDocument=Convert.ToInt32(focused["docId"]);
-                if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
+                // Zero-COM cross-document guard: while the user is actively working
+            // on another document in Photoshop (B), never poll DocumentsInfo()
+            // or steal focus/input to switch back to A. Pre-pack any ready
+            // shared PSD containers offline and wait until the user switches
+            // back to A (woken immediately by UpdateCanvasCaption) or leaves PS.
+            if(!external && !explicitRequest){
+                string activeTitle=DocumentTitleKey(PhotoshopWindow.Title(photoshop));
+                if(activeTitle.Length>0){
+                    var pendingAll=results.Where(r=>r.Pending).ToArray();
+                    bool anyMatchesActive=pendingAll.Any(r=>string.Equals(Json.Str(r.Meta,"docName"),activeTitle,StringComparison.OrdinalIgnoreCase));
+                    if(!anyMatchesActive && pendingAll.Length>0){
+                        foreach(var batchGroup in pendingAll.Where(r=>BatchLayer.Single(r.Meta) && BatchLayer.Shared(r.Meta)).GroupBy(VariantGallery.BatchKey)){
+                            var firstRow=batchGroup.First();
+                            var batchSiblings=results.Where(r=>VariantGallery.BatchKey(r)==batchGroup.Key).ToArray();
+                            var prepackRows=batchSiblings.Where(s=>(s.Pending || PendingPlacement.Loaded(s)) && !ColorPreset.Required(s.Meta) && File.Exists(ResultPath(s)) && Json.Str(s.Meta,"containerCompName").Length>0).OrderBy(VariantGallery.Number).ToArray();
+                            if(prepackRows.Length==0)continue;
+                            string prepackSig=string.Join(",",prepackRows.Select(s=>s.Id));
+                            if(Json.Str(firstRow.Meta,"_offlinePrepackSig")==prepackSig)continue;
+                            var variants=prepackRows.Select(s=>{
+                                var b=Json.Array(s.Meta,s.Meta.ContainsKey("placementBounds")?"placementBounds":"bounds");
+                                return new SharedVariantInput{CompName=Json.Str(s.Meta,"containerCompName"),VariantNumber=VariantGallery.Number(s),ImagePath=ResultPath(s),ImageBounds=b.Length==4?new[]{Convert.ToDouble(b[0]),Convert.ToDouble(b[1]),Convert.ToDouble(b[2]),Convert.ToDouble(b[3])}:null};
+                            }).ToList();
+                            var bindingRow=batchSiblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
+                            int bLayerId=bindingRow==null?0:Convert.ToInt32(bindingRow.Meta["layerId"]);
+                            var pref=LayerProperties.PlacementChoice(batchSiblings,firstRow,bLayerId);
+                            try{
+                                if(await BatchLayer.PrepareOfflineAsync(ResultPath(firstRow),firstRow.Meta,variants,LayerProperties.PreferredComp(pref,firstRow,bLayerId)))
+                                    firstRow.Meta["_offlinePrepackSig"]=prepackSig;
+                            }catch{}
+                            if(closing || IsDisposed)return;
+                        }
+                        string waitDoc=Json.Str(pendingAll[0].Meta,"docName");
+                        placementPolling.Wait(pendingKey,DateTime.UtcNow);
+                        TraceReturn("other-doc-deferred");
+                        ReturnStatus("结果已就绪 · 切回「"+waitDoc+"」自动载入","waiting");
+                        return;
+                    }
+                }
+            }
+            if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
                 await Task.Run(()=>ColorPreset.ApplyFile(preparedPath,presetDocument));result.Meta["colorPresetApplied"]=true;
                 if(gallery!=null)gallery.Invalidate(ResultPath(result));SaveResults();
             }
@@ -1554,6 +1632,45 @@ public sealed partial class FillBar : Form {
             if(currentProcess.HasExited || currentProcess.Id!=photoshopPid ||
                 Json.Str(result.Meta,"photoshopSession").Length>0 && Json.Str(result.Meta,"photoshopSession")!=PhotoshopSession(currentProcess)){
                 ReturnStatus("结果已保存 · 原Photoshop会话已结束，未载入其它会话","waiting");return;
+            }
+            // Zero-COM cross-document guard: while the user is actively working
+            // on another document in Photoshop (B), never poll DocumentsInfo()
+            // or steal focus/input to switch back to A. Pre-pack any ready
+            // shared PSD containers offline and wait until the user switches
+            // back to A (woken immediately by UpdateCanvasCaption) or leaves PS.
+            if(!external && !explicitRequest){
+                string activeTitle=DocumentTitleKey(PhotoshopWindow.Title(photoshop));
+                if(activeTitle.Length>0){
+                    var pendingAll=results.Where(r=>r.Pending).ToArray();
+                    bool anyMatchesActive=pendingAll.Any(r=>string.Equals(Json.Str(r.Meta,"docName"),activeTitle,StringComparison.OrdinalIgnoreCase));
+                    if(!anyMatchesActive && pendingAll.Length>0){
+                        foreach(var batchGroup in pendingAll.Where(r=>BatchLayer.Single(r.Meta) && BatchLayer.Shared(r.Meta)).GroupBy(VariantGallery.BatchKey)){
+                            var firstRow=batchGroup.First();
+                            var batchSiblings=results.Where(r=>VariantGallery.BatchKey(r)==batchGroup.Key).ToArray();
+                            var prepackRows=batchSiblings.Where(s=>(s.Pending || PendingPlacement.Loaded(s)) && !ColorPreset.Required(s.Meta) && File.Exists(ResultPath(s)) && Json.Str(s.Meta,"containerCompName").Length>0).OrderBy(VariantGallery.Number).ToArray();
+                            if(prepackRows.Length==0)continue;
+                            string prepackSig=string.Join(",",prepackRows.Select(s=>s.Id));
+                            if(Json.Str(firstRow.Meta,"_offlinePrepackSig")==prepackSig)continue;
+                            var variants=prepackRows.Select(s=>{
+                                var b=Json.Array(s.Meta,s.Meta.ContainsKey("placementBounds")?"placementBounds":"bounds");
+                                return new SharedVariantInput{CompName=Json.Str(s.Meta,"containerCompName"),VariantNumber=VariantGallery.Number(s),ImagePath=ResultPath(s),ImageBounds=b.Length==4?new[]{Convert.ToDouble(b[0]),Convert.ToDouble(b[1]),Convert.ToDouble(b[2]),Convert.ToDouble(b[3])}:null};
+                            }).ToList();
+                            var bindingRow=batchSiblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
+                            int bLayerId=bindingRow==null?0:Convert.ToInt32(bindingRow.Meta["layerId"]);
+                            var pref=LayerProperties.PlacementChoice(batchSiblings,firstRow,bLayerId);
+                            try{
+                                if(await BatchLayer.PrepareOfflineAsync(ResultPath(firstRow),firstRow.Meta,variants,LayerProperties.PreferredComp(pref,firstRow,bLayerId)))
+                                    firstRow.Meta["_offlinePrepackSig"]=prepackSig;
+                            }catch{}
+                            if(closing || IsDisposed)return;
+                        }
+                        string waitDoc=Json.Str(pendingAll[0].Meta,"docName");
+                        placementPolling.Wait(pendingKey,DateTime.UtcNow);
+                        TraceReturn("other-doc-deferred");
+                        ReturnStatus("结果已就绪 · 切回「"+waitDoc+"」自动载入","waiting");
+                        return;
+                    }
+                }
             }
             if(!SafeReturnNow(explicitRequest))throw new OperationCanceledException();
             var displayProof=DisplayProof(result);
@@ -1573,18 +1690,30 @@ public sealed partial class FillBar : Form {
             // not cause an automatic second placement on the next host start.
             result.Meta["placementStarted"]=true;
             SaveResults();
+            List<FillResult> mergedPending=new List<FillResult>{result};
             if(BatchLayer.Single(result.Meta)) {
                 var binding=siblings.FirstOrDefault(r=>r.Meta.ContainsKey("layerId"));
                 int layerId=binding==null?0:Convert.ToInt32(binding.Meta["layerId"]);
                 var preferred=LayerProperties.PlacementChoice(siblings,result,layerId);
                 List<SharedVariantInput> offlineVariants=null;
                 if(BatchLayer.Shared(result.Meta)){
-                    var readySiblings=siblings.Where(s=>s.Id==result.Id || (!s.Pending && PendingPlacement.Loaded(s))).OrderBy(VariantGallery.Number).ToArray();
+                    int targetDocId=Convert.ToInt32(result.Meta["docId"]);
+                    string targetDocName=Json.Str(result.Meta,"docName");
+                    var extraPending=siblings.Where(s=>s.Id!=result.Id && s.Pending &&
+                        Convert.ToInt32(s.Meta["docId"])==targetDocId && Json.Str(s.Meta,"docName")==targetDocName &&
+                        !ColorPreset.Required(s.Meta) && File.Exists(ResultPath(s)) && Json.Str(s.Meta,"containerCompName").Length>0).ToArray();
+                    if(extraPending.Length>0){
+                        mergedPending.AddRange(extraPending);
+                    }
+                    var mergedIds=new HashSet<string>(mergedPending.Select(m=>m.Id));
+                    var readySiblings=siblings.Where(s=>mergedIds.Contains(s.Id) || (!s.Pending && PendingPlacement.Loaded(s))).OrderBy(VariantGallery.Number).ToArray();
                     if(readySiblings.All(s=>File.Exists(ResultPath(s)) && Json.Str(s.Meta,"containerCompName").Length>0)){
                         offlineVariants=readySiblings.Select(s=>{
                             var b=Json.Array(s.Meta,s.Meta.ContainsKey("placementBounds")?"placementBounds":"bounds");
                             return new SharedVariantInput{CompName=Json.Str(s.Meta,"containerCompName"),VariantNumber=VariantGallery.Number(s),ImagePath=ResultPath(s),ImageBounds=b.Length==4?new[]{Convert.ToDouble(b[0]),Convert.ToDouble(b[1]),Convert.ToDouble(b[2]),Convert.ToDouble(b[3])}:null};
                         }).ToList();
+                    }else if(extraPending.Length>0){
+                        mergedPending=new List<FillResult>{result};
                     }
                 }
                 layerId=await BatchLayer.ApplyAsync(ResultPath(result),result.Meta,layerId,LayerProperties.AllowedFiles(siblings),background,LayerProperties.PreferredComp(preferred,result,layerId),CancellationToken.None,()=>!closing && !IsDisposed && !preparingUpdate && result.Pending && !currentProcess.HasExited && SafeReturnNow(explicitRequest),displayProof,offlineVariants);
@@ -1593,9 +1722,18 @@ public sealed partial class FillBar : Form {
                     catch(Exception e){preferred=null;WindowStateLog("selection after placement: "+SafeLog.Error(e));}
                 }
                 foreach(var sibling in siblings){sibling.Selected=sibling.Id==(preferred??result).Id;sibling.Meta["layerId"]=layerId;}
+                if(mergedPending.Count>1){
+                    foreach(var mp in mergedPending){
+                        if(mp.Id==result.Id)continue;
+                        mp.Meta["containerCompId"]=100000+VariantGallery.Number(mp);
+                        mp.Meta.Remove("_offlinePrepackSig");
+                    }
+                }
+                result.Meta.Remove("_offlinePrepackSig");
             }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background,displayProof);result.Selected=VariantGallery.Number(result)==1;}
             lastPropertiesContext=null;propertiesContextReadAt=DateTime.MinValue;
-            result.Pending=false;result.Meta.Remove("placementStarted");placementPolling.Complete(result.Id);TraceReturn("loaded");
+            foreach(var mp in mergedPending){mp.Pending=false;mp.Meta.Remove("placementStarted");placementPolling.Complete(mp.Id);}
+            TraceReturn("loaded");
             timing.Stage(PhotoshopDiagnosticStage.PlacementComplete);
             try{SaveResults();CompleteDisplay(result,displayProof);}
             catch(Exception persist){
@@ -1603,9 +1741,11 @@ public sealed partial class FillBar : Form {
                 ReturnStatus("已回填 · 历史或预览更新失败，请勿重复载入","partial");return;
             }
             timing.Stage(PhotoshopDiagnosticStage.ResultSaved);
-            int variant=VariantGallery.Number(result);
-            if(batchId.Length>0 && batchId==currentBatchId && variant>=1 && variant<=(generationProgress.Total-2)/4)
-                generationProgress.Complete("load",variant);
+            foreach(var mp in mergedPending){
+                int v=VariantGallery.Number(mp);
+                if(batchId.Length>0 && batchId==currentBatchId && v>=1 && v<=(generationProgress.Total-2)/4)
+                    generationProgress.Complete("load",v);
+            }
             if(batchId==currentBatchId && result.Meta.ContainsKey("nativeWidth"))resolutionInfo=ResolutionText(result.Meta);
             string returnedWarning=Json.Str(result.Meta,"resolutionWarning");
             if(batchId==currentBatchId && batchFailure.Length>0)ReturnStatus(BatchFailureStatus(),"partial");

@@ -1,6 +1,6 @@
 namespace PSAICanvas {
 public static class BuildInfo {
-    public const string Version="1.2.9";
+    public const string Version="1.2.10";
     public static string DisplayVersion { get { return Version; } }
     public static string Display(string version){ return version; }
 }

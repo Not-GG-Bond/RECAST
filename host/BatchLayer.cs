@@ -62,6 +62,25 @@ function validatePreview(){
         cancellation.ThrowIfCancellationRequested();
         if(stillValid!=null && !stillValid())throw new OperationCanceledException("载入环境已变化，结果已保留，未继续写入 Photoshop。");
     }
+    public static async Task<bool> PrepareOfflineAsync(string image,IDictionary<string,object> meta,IList<SharedVariantInput> offlineVariants,string displayCompName=null,CancellationToken cancellation=default(CancellationToken)){
+        if(!Single(meta) || !Shared(meta) || offlineVariants==null || offlineVariants.Count==0)return false;
+        string name=Json.Str(meta,"containerFile"),compName=Json.Str(meta,"containerCompName");
+        if(Path.GetFileName(name)!=name || !name.EndsWith("-variants.psd",StringComparison.Ordinal) || compName.Length==0)return false;
+        int cw=Convert.ToInt32(meta["containerWidth"]),ch=Convert.ToInt32(meta["containerHeight"]);
+        if(cw>30000 || ch>30000)return false;
+        string container=Path.Combine(Path.GetDirectoryName(image),name);
+        if(File.Exists(container) && new FileInfo(container).Length>=2L*1024*1024*1024)return false;
+        string temporary=Path.Combine(Path.GetDirectoryName(container),"."+Path.GetFileNameWithoutExtension(container)+"-"+Guid.NewGuid().ToString("N")+".pending.psd");
+        double[] canvasBounds=BoundsArray(meta,"canvasPlacementBounds")??BoundsArray(meta,"placementBounds")??BoundsArray(meta,"bounds");
+        string activeComp=string.IsNullOrEmpty(displayCompName)?compName:displayCompName;
+        try{
+            await Task.Run(()=>{SharedPsdBuilder.Build(temporary,cw,ch,canvasBounds,offlineVariants,activeComp);},cancellation);
+            if(new FileInfo(temporary).Length>=2L*1024*1024*1024)return false;
+            await Task.Run(()=>CommitSharedFileCore(temporary,container,cancellation),cancellation);
+            return true;
+        }catch(FileNotFoundException){return false;}
+        finally{try{if(File.Exists(temporary))File.Delete(temporary);}catch{}}
+    }
     static double[] BoundsArray(IDictionary<string,object> meta,string key){
         if(meta==null || !meta.ContainsKey(key))return null;
         var arr=Json.Array(meta,key);if(arr.Length!=4)return null;
@@ -143,7 +162,7 @@ function apply(){
  }
 }
 try{
- app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;app.activeDocument=doc;
+ app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;if(app.activeDocument!==doc)app.activeDocument=doc;
  if(layerId){
   target=find(doc,layerId);if(!target || target.typename!=='ArtLayer' || target.kind!==LayerKind.SMARTOBJECT)throw new Error('这批方案的图层已删除或被替换；PNG 仍在“结果”目录。');
   var reference=descriptor(target).getObjectValue(stringIDToTypeID('smartObject')).getString(stringIDToTypeID('fileReference')),valid=false;
@@ -185,8 +204,8 @@ try{
  return {layerId:target.id,compId:compId};
 }catch(error){throw new Error(stage+'：'+error.message);}finally{
  try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}catch(ignoreCopy){}
- try{app.activeDocument=doc;doc.activeLayer=oldLayer;doc.activeChannels=oldChannels;}catch(ignoreLayer){}
- try{if(previous)app.activeDocument=previous;}catch(ignorePrevious){}
+ try{if(app.activeDocument!==doc)app.activeDocument=doc;doc.activeLayer=oldLayer;doc.activeChannels=oldChannels;}catch(ignoreLayer){}
+ try{if(previous && app.activeDocument!==previous)app.activeDocument=previous;}catch(ignorePrevious){}
  app.preferences.rulerUnits=oldUnits;app.displayDialogs=oldDialogs;
 }";
         try{
@@ -209,7 +228,10 @@ try{
                     if(File.Exists(temporary))try{File.Delete(temporary);}catch{}
                 }
             }
-            var run=typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic);
+            // When the PSD was built offline and we are already on the target
+            // document, Photoshop opens no temporary document and performs no
+            // activeDocument switch, so skip the full-screen redraw shield.
+            var run=typeof(Photoshop).GetMethod(builtOffline && !background?"Run":"RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic);
             var result=(Dictionary<string,object>)run.Invoke(null,new object[]{(builtOffline?"var commitReady=true;\n":"var commitReady=false;\n")+script});
             if(Json.Bool(result,"requiresCommit")){
                 if(new FileInfo(temporary).Length>=2L*1024*1024*1024)throw new Exception("共享 PSD 达到 2 GB 上限；生成 PNG 与已有方案已保留。");
@@ -286,7 +308,7 @@ function apply(){
  }
 }
 try{
- app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;app.activeDocument=doc;
+ app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;if(app.activeDocument!==doc)app.activeDocument=doc;
  if(layerId){
   target=find(doc,layerId);
   if(!target || target.typename!=='ArtLayer' || target.kind!==LayerKind.SMARTOBJECT)throw new Error('这批方案的图层已删除或被替换；PNG 仍在“结果”目录。');
@@ -311,8 +333,8 @@ try{
  return target.id;
 }catch(error){throw new Error(stage+'：'+error.message);}finally{
  try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}catch(ignoreCopy){}
- try{app.activeDocument=doc;doc.activeLayer=oldLayer;doc.activeChannels=oldChannels;}catch(ignoreLayer){}
- try{if(previous)app.activeDocument=previous;}catch(ignorePrevious){}
+ try{if(app.activeDocument!==doc)app.activeDocument=doc;doc.activeLayer=oldLayer;doc.activeChannels=oldChannels;}catch(ignoreLayer){}
+ try{if(previous && app.activeDocument!==previous)app.activeDocument=previous;}catch(ignorePrevious){}
  app.preferences.rulerUnits=oldUnits;app.displayDialogs=oldDialogs;
 }";
         try{return Convert.ToInt32(typeof(Photoshop).GetMethod("RunWithoutRedraw",BindingFlags.Static|BindingFlags.NonPublic).Invoke(null,new object[]{script}));}
