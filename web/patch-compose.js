@@ -137,7 +137,7 @@ function smartOutpaintAlignmentError(options = {}, transform = {}) {
   if (options.smartOutpaint !== true) return '';
   if (transform.rejected === 'edge-coverage') return '智能扩图已停止自动回填：返回图无法覆盖原画面边缘，请保留当前文档并重试。';
   const samples = Number(transform.samples) || 0, correlation = Number(transform.correlation);
-  if (samples >= 200 && Number.isFinite(correlation) && correlation < .75) return '智能扩图已停止自动回填：原图与模型返回的匹配度过低，请保留当前文档并重试。';
+  if (samples >= 200 && Number.isFinite(correlation) && correlation < .62) return '智能扩图已停止自动回填：原图与模型返回的匹配度过低，请保留当前文档并重试。';
   return '';
 }
 // Make the actually empty, edge-connected canvas fully coverable after the

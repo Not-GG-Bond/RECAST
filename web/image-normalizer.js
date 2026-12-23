@@ -124,23 +124,29 @@ function createImageNormalizer({ request, native = false, getSmartOutpaint = () 
             }
             context.clearRect(0, 0, canvas.width, plan.top); context.clearRect(0, plan.top + height, canvas.width, canvas.height - plan.top - height);
             context.clearRect(0, plan.top, plan.left, height); context.clearRect(plan.left + width, plan.top, canvas.width - plan.left - width, height);
-            // Softly extend the border tones of the real image into the blank outpaint
-            // canvas so gateways never composite transparent pixels into a stark white/black
-            // cliff edge right at the seam. The mask still marks the entire blank area editable.
+            // Softly extend ONLY the outermost 16px border strip touching each expanded
+            // edge into the blank outpaint canvas, so distant subjects (e.g. a bottle or
+            // tomato at the opposite end) never bleed color into the expanded background.
             if (analysis.bounds && analysis.bounds.right > analysis.bounds.left && analysis.bounds.bottom > analysis.bounds.top) {
-              const b = analysis.bounds, bw = b.right - b.left, bh = b.bottom - b.top;
+              const b = analysis.bounds, bx = plan.left + b.left, by = plan.top + b.top, bw = b.right - b.left, bh = b.bottom - b.top;
+              const strip = Math.max(4, Math.min(16, Math.floor(Math.min(bw, bh) * 0.08)));
               const backdrop = document.createElement('canvas'); backdrop.width = canvas.width; backdrop.height = canvas.height;
               const bctx = backdrop.getContext('2d', { colorSpace: 'srgb' });
               if (bctx) {
-                const tiny = document.createElement('canvas'); tiny.width = Math.max(8, Math.min(64, Math.round(bw / 16))); tiny.height = Math.max(8, Math.min(64, Math.round(bh / 16)));
-                const tctx = tiny.getContext('2d', { colorSpace: 'srgb' });
-                tctx.drawImage(canvas, plan.left + b.left, plan.top + b.top, bw, bh, 0, 0, tiny.width, tiny.height);
                 bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high';
-                bctx.drawImage(tiny, 0, 0, tiny.width, tiny.height, 0, 0, backdrop.width, backdrop.height);
+                // Stretch each 16px border strip cleanly into its corresponding blank margin.
+                if (by > 0) bctx.drawImage(canvas, bx, by, bw, strip, bx, 0, bw, by);
+                if (by + bh < backdrop.height) bctx.drawImage(canvas, bx, by + bh - strip, bw, strip, bx, by + bh, bw, backdrop.height - (by + bh));
+                if (bx > 0) bctx.drawImage(canvas, bx, by, strip, bh, 0, by, bx, bh);
+                if (bx + bw < backdrop.width) bctx.drawImage(canvas, bx + bw - strip, by, strip, bh, bx + bw, by, backdrop.width - (bx + bw), bh);
+                // Fill the four corners from their adjacent 16x16 corner patches.
+                if (bx > 0 && by > 0) bctx.drawImage(canvas, bx, by, strip, strip, 0, 0, bx, by);
+                if (bx + bw < backdrop.width && by > 0) bctx.drawImage(canvas, bx + bw - strip, by, strip, strip, bx + bw, 0, backdrop.width - (bx + bw), by);
+                if (bx > 0 && by + bh < backdrop.height) bctx.drawImage(canvas, bx, by + bh - strip, strip, strip, 0, by + bh, bx, backdrop.height - (by + bh));
+                if (bx + bw < backdrop.width && by + bh < backdrop.height) bctx.drawImage(canvas, bx + bw - strip, by + bh - strip, strip, strip, bx + bw, by + bh, backdrop.width - (bx + bw), backdrop.height - (by + bh));
                 bctx.drawImage(canvas, 0, 0);
                 context.clearRect(0, 0, canvas.width, canvas.height);
                 context.drawImage(backdrop, 0, 0);
-                tiny.width = 0;
               }
               backdrop.width = 0;
             }

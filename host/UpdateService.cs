@@ -105,17 +105,17 @@ public sealed class UpdateService : IDisposable {
         string source;lock(gate){if(!manual&&startupFailureId.Length>0)return;source=repository;if(source.Length==0){state="unconfigured";status="请先配置 GitHub 更新仓库";return;}DateTime now=clock().ToUniversalTime();if(!manual&&now>=lastCheck&&now-lastCheck<TimeSpan.FromHours(6))return;lastCheck=now;SaveSettings();}
         if(string.IsNullOrWhiteSpace(publicKeyXml))throw new Exception("更新渠道尚未配置签名公钥。");
         Change(own,()=>{state="checking";status="正在后台检查更新…";error="";progress=0;});
-        byte[] releaseBytes=await Bytes(new Uri("https://api.github.com/repos/"+source+"/releases/latest"),2*1024*1024,false,token).ConfigureAwait(false);
-        var release=UpdateJson.Deserialize<Dictionary<string,object>>(Encoding.UTF8.GetString(releaseBytes));if(Boolean(release,"draft",false)||Boolean(release,"prerelease",false))throw new Exception("更新渠道未提供正式版本。");
-        string tag=Get(release,"tag_name"),version=tag.StartsWith("v",StringComparison.OrdinalIgnoreCase)?tag.Substring(1):tag;
-        if(UpdatePackage.CompareVersions(version,currentVersion)<=0){Change(own,()=>{candidate=null;latestVersion=version;state=ready==null?"latest":"ready";status=ready==null?"当前已是最新版本":"已验证的更新已下载，等待安装";notes=Limit(Get(release,"body"),32768);});return;}
-        var assets=Objects(release,"assets").ToArray();string manifestUrl=Asset(assets,"RECAST-update.json",source),signatureUrl=Asset(assets,"RECAST-update.json.sig",source);
-        byte[] json=await Bytes(new Uri(manifestUrl),1024*1024,true,token).ConfigureAwait(false),signature=await Bytes(new Uri(signatureUrl),16384,true,token).ConfigureAwait(false);
-        var manifest=UpdatePackage.VerifyManifest(json,signature,publicKeyXml);UpdatePackage.ValidateReleaseUrl(manifest.PackageUrl,"https://github.com/"+source);
-        if(UpdatePackage.CompareVersions(manifest.Version,version)!=0||manifest.Size<=0||manifest.Size>MaximumPackage)throw new Exception("更新清单与发布版本或大小不一致。");
-        if(!assets.Any(asset=>Get(asset,"browser_download_url")==manifest.PackageUrl))throw new Exception("更新包不是此版本发布的附件。");
+        // Fetch signed manifest directly from GitHub Releases CDN instead of
+        // api.github.com/releases/latest to avoid the 60 req/hr unauthenticated IP 403 limit.
+        string latestBase="https://github.com/"+source+"/releases/latest/download/";
+        byte[] json=await Bytes(new Uri(latestBase+"RECAST-update.json"),1024*1024,true,token).ConfigureAwait(false);
+        byte[] signature=await Bytes(new Uri(latestBase+"RECAST-update.json.sig"),16384,true,token).ConfigureAwait(false);
+        var manifest=UpdatePackage.VerifyManifest(json,signature,publicKeyXml);
+        UpdatePackage.ValidateReleaseUrl(manifest.PackageUrl,"https://github.com/"+source);
+        if(manifest.Size<=0||manifest.Size>MaximumPackage)throw new Exception("更新清单中的包大小无效。");
+        if(UpdatePackage.CompareVersions(manifest.Version,currentVersion)<=0){Change(own,()=>{candidate=null;latestVersion=manifest.Version;state=ready==null?"latest":"ready";status=ready==null?"当前已是最新版本":"已验证的更新已下载，等待安装";notes=Limit(manifest.Notes??"",32768);});return;}
         var next=new Candidate{Repository=source,Generation=own,Manifest=manifest,Json=json,Signature=signature};bool download=false;
-        Change(own,()=>{candidate=next;latestVersion=manifest.Version;notes=Limit(string.IsNullOrEmpty(manifest.Notes)?Get(release,"body"):manifest.Notes,32768);error="";bool cached=ready!=null&&ready.Manifest.Sha256==manifest.Sha256&&ready.Manifest.Version==manifest.Version;state=cached?"ready":"available";status=cached?"已验证的更新已下载，等待安装":"发现新版本 "+manifest.Version;progress=cached?100:0;download=autoDownload&&!cached;});
+        Change(own,()=>{candidate=next;latestVersion=manifest.Version;notes=Limit(manifest.Notes??"",32768);error="";bool cached=ready!=null&&ready.Manifest.Sha256==manifest.Sha256&&ready.Manifest.Version==manifest.Version;state=cached?"ready":"available";status=cached?"已验证的更新已下载，等待安装":"发现新版本 "+manifest.Version;progress=cached?100:0;download=autoDownload&&!cached;});
         if(download)await DownloadCore(own,token).ConfigureAwait(false);
     }
     static string Limit(string text,int size){return text.Length<=size?text:text.Substring(0,size);}
