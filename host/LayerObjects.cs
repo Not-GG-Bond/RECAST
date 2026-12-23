@@ -47,7 +47,16 @@ internal static class ObjectEdit {
     internal static void ApplyOutput(Bitmap patch,string url){
         using(var stream=new MemoryStream(ApiClient.ReferenceBytes(url)))using(var returned=Image.FromStream(stream)){
             if(Math.Abs((double)returned.Width*patch.Height/returned.Height/patch.Width-1)>.015)throw new Exception("返回画幅有偏差，已停止合成以免错位。");
-            using(var scaled=new Bitmap(returned,patch.Size))Paint(patch,Color.Empty,scaled);
+            using(var scaled=new Bitmap(patch.Width,patch.Height,PixelFormat.Format32bppArgb)){
+                using(var g=Graphics.FromImage(scaled))using(var opt=new ImageAttributes()){
+                    g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                    g.InterpolationMode=System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
+                    g.PixelOffsetMode=System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    opt.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
+                    g.DrawImage(returned,new Rectangle(0,0,patch.Width,patch.Height),0,0,returned.Width,returned.Height,GraphicsUnit.Pixel,opt);
+                }
+                Paint(patch,Color.Empty,scaled);
+            }
         }
     }
 }

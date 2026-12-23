@@ -1,4 +1,4 @@
-﻿# RECAST 1.2.12 · Windows x64
+﻿# RECAST 1.2.13 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,13 +13,15 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.2.12）
+## 当前版本（1.2.13）
 
-- **PS 复制按钮 → 飞书/微信预览修复**：`CanvasClipboard` 的 `CF_DIB` 与 `CF_DIBV5` 改为标准 bottom-up（正高度）`BI_RGB` 32bpp BGRA（保留内嵌 ICC Profile 与完整无损 PNG/文件回退），解决飞书/Electron 客户端粘贴图片无法预览或倒置问题。
-- **移动修复残边 & 产品偏色/Logo 保真强化**：`MoveRepairGeometry` 分离源位置 A（扩大清理外扩以彻底消除旧接触阴影与羽化残边）与目标位置 B（紧致融合）；同步强化移动修复与产品光影融合的固有色与 Logo 标识锁定。
-- **Flowith 自动免费优先 + 无免费自动走付费**：有免费无限权益自动免费，无免费自动切换正常积分付费。
-- **跨文档零切换 & 零吞输入回填**：在 B 文档修图期间零 COM 轮询、零瞬切、零遮屏，切回 A 瞬间零切换合并单次落位。
-- **单一版本号统一**：`1.2.12`。
+- **画布内直接编辑 / Nano Banana 3 闭环打通**：
+  - 解除智能编辑（就地编辑/移除/换品/识名/整图分层）必须先把主栏切回 `API · Banana 3` 的限制，只要配置了 Gemini API 密钥即可在任意渠道下直接调用；
+  - 放开 `IdentifyObjects` 支持自定义 Gemini 代理域名识图，不再硬拦默认官方域名；
+  - `Program.cs` 正式接通 `banana-native` 专项任务路由（`2K/4K/8K` 放大、精准蒙版、透明通道、主体提取、光栅/SVG 分层）；
+  - `ObjectEdit.ApplyOutput` 升级为 `HighQualityBicubic` + `PixelOffsetMode.Half` + `TileFlipXY` 像素中心对齐，消除局部回填边缘发虚与 0.5px 偏移。
+- **PS 复制按钮 → 飞书/微信预览修复**、**移动修复残边 & 产品偏色/Logo 保真强化**、**Flowith 自动免费优先 + 无免费自动付费**、**跨文档零切换 & 零吞输入回填**。
+- **单一版本号统一**：`1.2.13`。
 
 ## 长期交付验收标准
 

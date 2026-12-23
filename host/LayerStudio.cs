@@ -220,7 +220,8 @@ public sealed partial class FillBar {
             if(running){if(ownJob!=null)ownJob.Cancel();Sync();info.Text="正在停止 · 已提交的请求可能计费";return;}
             try{
                 Ready();var cfg=new Map(host.settings);var key=host.apiKey;
-                if(!host.startupMode.AllowPaidRequests || Json.Str(cfg,"generationChannel","api")!="api" || Json.Str(cfg,"imageModel")!=ModelCatalog.Banana3 || Json.Str(cfg,"imageProtocol")!="gemini" || String.IsNullOrWhiteSpace(key))throw new Exception("请在主窗口选择 API · Banana 3 并配置密钥。");
+                if(!host.startupMode.AllowPaidRequests || Json.Str(cfg,"imageProtocol","gemini")!="gemini" || String.IsNullOrWhiteSpace(key))throw new Exception("请先在设置中配置 Gemini 协议的 API 密钥。");
+                cfg["generationChannel"]="api";cfg["imageModel"]=ModelCatalog.Banana3;
                 VerifyTarget();
                 if(MessageBox.Show(this,"将整张画面发送到当前 API 分层，可能计费。继续吗？",Text,MessageBoxButtons.OKCancel,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
                 VerifyTarget();

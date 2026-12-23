@@ -1262,7 +1262,7 @@ public sealed partial class FillBar : Form {
     static bool UsesPhotoshop(string command){
         switch(command){
             case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
-            case "layer-studio":case "properties-open":case "properties-docked-open":return true;
+            case "layer-studio":case "banana-native":case "properties-open":case "properties-docked-open":return true;
             default:return false;
         }
     }
@@ -2104,6 +2104,7 @@ public sealed partial class FillBar : Form {
             case "update-rollback":value=await PreparePluginUpdate(true);break;
             case "reference-draft":await SaveReferences(data);value=true;break;
             case "layer-studio":OpenLayerStudio();value=true;break;
+            case "banana-native":value=await BananaNative(data);break;
             case "capture-current-reference":value=await CaptureCurrentReference();break;
             case "preview-current-canvas":value=await PreviewCurrentCanvas();break;
             case "reference-mentions":PresentReferenceMentions(data);return;

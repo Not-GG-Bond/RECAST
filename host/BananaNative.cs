@@ -135,7 +135,8 @@ public sealed partial class FillBar {
     async Task<object> BananaNative(Map data) {
         if(!startupMode.AllowPaidRequests || !startupMode.AllowPhotoshopReads || job!=null || capturingReference || placing)throw new Exception("当前无法提交任务。");
         var snapshot=new Map(settings);var key=apiKey;
-        if(Json.Str(snapshot,"generationChannel","api")!="api" || Json.Str(snapshot,"imageModel")!=ModelCatalog.Banana3 || Json.Str(snapshot,"imageProtocol")!="gemini" || String.IsNullOrWhiteSpace(key))throw new Exception("请选择 API 的 Banana 3 并配置密钥。");
+        if(Json.Str(snapshot,"imageProtocol","gemini")!="gemini" || String.IsNullOrWhiteSpace(key))throw new Exception("请先在设置中配置 Gemini 协议的 API 密钥。");
+        snapshot["generationChannel"]="api";snapshot["imageModel"]=ModelCatalog.Banana3;
         string op=Json.Str(data,"op"),text=Json.Str(data,"prompt"),root=Json.Str(snapshot,"outputDirectory");
         if(String.IsNullOrWhiteSpace(root))root=FilePath("outputs");
         Directory.CreateDirectory(root);
