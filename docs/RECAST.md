@@ -1,4 +1,4 @@
-# RECAST 1.2.10 · Photoshop Windows x64
+# RECAST 1.2.11 · Photoshop Windows x64
 
 ## 任务栏与扩图
 

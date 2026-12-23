@@ -13,8 +13,17 @@ import unittest
 import urllib.request
 import zipfile
 
-VERSION = os.environ.get('RECAST_TEST_VERSION', '1.2.9')
-RELEASE_ROOT = Path(os.environ.get('RECAST_RELEASE_DIR', r'G:\开发项目数据\在开发\软件插件与 3D 开发\dist\\' + VERSION))
+import re
+
+def _detect_version():
+    if os.environ.get('RECAST_TEST_VERSION'):
+        return os.environ['RECAST_TEST_VERSION']
+    build_info = Path(__file__).resolve().parent.parent / 'host' / 'BuildInfo.cs'
+    m = re.search(r'Version\s*=\s*"([^"]+)"', build_info.read_text('utf-8'))
+    return m.group(1) if m else '1.2.11'
+
+VERSION = _detect_version()
+RELEASE_ROOT = Path(os.environ.get('RECAST_RELEASE_DIR', str(Path(__file__).resolve().parent.parent / 'dist' / VERSION)))
 RECAST_DIR = RELEASE_ROOT / 'RECAST'
 ARCHIVE = RELEASE_ROOT / f'RECAST-{VERSION}-Windows-x64.zip'
 

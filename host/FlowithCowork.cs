@@ -242,7 +242,15 @@ public static class FlowithCowork {
     internal static bool UseCredits(string model,int count,string accountId,bool freeEnabled){
         if(count<1 || count>4)throw new Exception("Flowith 生成数量请选择 1–4 张。");
         if(!freeEnabled)return true;
-        VerifyIndependentUnlimited(model,count,accountId);return false;
+        try{
+            VerifyIndependentUnlimited(model,count,accountId);
+            return false;
+        }catch(FlowithOperationException ex){
+            // Prefer unlimited free channel when the current account is eligible;
+            // automatically fall back to normal paid credits when not eligible.
+            if(ex.Code=="UNLIMITED_NOT_ELIGIBLE")return true;
+            throw;
+        }
     }
     internal static bool PreflightIndependentBatch(IEnumerable<string> prompts,string model,string ratio,string size,int count,IEnumerable<string> references,string accountId,bool freeEnabled,CancellationToken token){
         token.ThrowIfCancellationRequested();
