@@ -37,10 +37,11 @@ public static class ModelCatalog {
     }
     public static ImageModelPreset[] For(IDictionary<string,object> settings) {
         if(!settings.ContainsKey("apiModelCatalog"))return Presets;
-        return Json.Array(settings,"apiModelCatalog").OfType<Dictionary<string,object>>()
+        var list=Json.Array(settings,"apiModelCatalog").OfType<Dictionary<string,object>>()
             .Select(m=>new ImageModelPreset{id=Json.Str(m,"id"),label=Json.Str(m,"label"),protocol=Json.Str(m,"protocol"),capabilityProfile=Json.Str(m,"capabilityProfile")})
             .Where(m=>m.id.Length>0 && (m.protocol=="openai" || m.protocol=="gemini"))
             .GroupBy(m=>m.protocol+":"+m.id).Select(g=>g.First()).ToArray();
+        return list.Length>0?list:Presets;
     }
     // Keep only public billing fields. Never persist the raw provider object.
     internal static Dictionary<string,object> PublicPrice(Dictionary<string,object> model,bool nested){

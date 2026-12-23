@@ -169,7 +169,7 @@
     paidMode.disabled=select.disabled||modeChanging||!enabled;
     paidMode.setAttribute('aria-pressed',String(!enabled));
     paidMode.textContent=enabled?'使用积分模式':'积分模式';
-    paidMode.title='按本次官方估价使用积分；免费资格失败不会自动改为付费';
+    paidMode.title='有免费权益自动免费，无免费自动按官方估价使用积分';
     if(select.disabled)close();else if(!menu.hidden)render();
   }
   function schedule(){if(queued)return;queued=true;queueMicrotask(()=>{queued=false;sync();});}
@@ -345,12 +345,20 @@
   freeFilter.onclick=()=>{freeOnly=!freeOnly;freeFilter.setAttribute('aria-pressed',String(freeOnly));render();};
   async function readFree(){
     if(!window.aiFillFlowith?.freeCapabilities)return;
+    const notice=menu.querySelector('.channel-free-notice');
+    const settings=window.aiFillChannelBridge?.settings()||{};
+    const isFlowithActive=(settings.generationChannel||'api')==='flowith' || source(committed)==='flowith';
+    if(!settings.flowithAccountId){
+      freeModels.clear();
+      if(freeOnly){notice.textContent='请先在管理平台连接 Flowith 账号以筛选免费模型。';notice.hidden=false;}
+      else{notice.textContent='';notice.hidden=true;}
+      sync();return;
+    }
     const count=requestedCount(),scope=capabilityScope();
     if(freeReadInFlight?.scope===scope)return freeReadInFlight.promise;
     const ticket=++freeRequest;
     if(freeScope!==scope){freeModels.clear();freeScope=scope;sync();}
     freeFilter.disabled=true;
-    const notice=menu.querySelector('.channel-free-notice');
     // A new read supersedes the previous failure text immediately. The result
     // below decides whether a fresh status should remain visible.
     notice.hidden=true;notice.textContent='';
@@ -360,12 +368,12 @@
         if(ticket!==freeRequest||scope!==capabilityScope())return;
         if(state.error&&!state.checking){
           freeModels.clear();
-          notice.textContent=state.error;
-          notice.hidden=false;
+          if(isFlowithActive||freeOnly){notice.textContent=state.error;notice.hidden=false;}
+          else{notice.textContent='';notice.hidden=true;}
         } else freeModels=new Set(state.models||[]);
         freeFilter.title=state.checking?'正在按当前账号与数量核验免费资格':`当前账号 · ${state.count} 张 · ${state.checkedAt||'正在核验'}；提交时仍实时复查`;
         if(state.checking){
-          notice.textContent='正在核验当前账号的免费资格…';notice.hidden=false;
+          if(isFlowithActive||freeOnly){notice.textContent='正在核验当前账号的免费资格…';notice.hidden=false;}
           window.setTimeout(()=>{if(!menu.hidden&&scope===capabilityScope())readFree();},1800);
         } else if(!state.error) {
           // Clear a prior failed toggle/read message after a successful retry.
@@ -374,7 +382,10 @@
         sync();
       } catch(error){
         if(ticket!==freeRequest)return;
-        freeModels.clear();notice.textContent='免费资格读取失败，请检查 Flowith 连接。';notice.hidden=false;sync();
+        freeModels.clear();
+        if(isFlowithActive||freeOnly){notice.textContent='免费资格读取失败，请检查 Flowith 连接。';notice.hidden=false;}
+        else{notice.textContent='';notice.hidden=true;}
+        sync();
       } finally {
         if(ticket===freeRequest){freeFilter.disabled=false;position();}
         if(freeReadInFlight?.promise===promise)freeReadInFlight=null;

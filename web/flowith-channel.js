@@ -84,7 +84,7 @@
       api().refreshFlowithOptions(() => limits(true));
       const account=state.userId?` · 账号…${state.userId.slice(-6)}`:'';
       inform((state.message || '模型目录已读取')+account); api().refresh();
-    } catch(e) { connectionState={phase:'error',message:e.message};inform(e.message); api().reportStatus?.(e.message); } finally { checking=false;$('flowith-check').disabled = false;document.dispatchEvent(new Event('channel-catalog-state')); }
+    } catch(e) { connectionState={phase:'error',message:e.message};inform(e.message); if((api().settings()?.generationChannel||'api')==='flowith')api().reportStatus?.(e.message); } finally { checking=false;$('flowith-check').disabled = false;document.dispatchEvent(new Event('channel-catalog-state')); }
   }
   // Reopening the model menu after restoring the network retries read-only
   // discovery once, rather than preserving a startup failure until restart.

@@ -1,4 +1,4 @@
-﻿# RECAST 1.2.13 · Windows x64
+﻿# RECAST 1.2.14 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,15 +13,13 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.2.13）
+## 当前版本（1.2.14）
 
-- **画布内直接编辑 / Nano Banana 3 闭环打通**：
-  - 解除智能编辑（就地编辑/移除/换品/识名/整图分层）必须先把主栏切回 `API · Banana 3` 的限制，只要配置了 Gemini API 密钥即可在任意渠道下直接调用；
-  - 放开 `IdentifyObjects` 支持自定义 Gemini 代理域名识图，不再硬拦默认官方域名；
-  - `Program.cs` 正式接通 `banana-native` 专项任务路由（`2K/4K/8K` 放大、精准蒙版、透明通道、主体提取、光栅/SVG 分层）；
-  - `ObjectEdit.ApplyOutput` 升级为 `HighQualityBicubic` + `PixelOffsetMode.Half` + `TileFlipXY` 像素中心对齐，消除局部回填边缘发虚与 0.5px 偏移。
-- **PS 复制按钮 → 飞书/微信预览修复**、**移动修复残边 & 产品偏色/Logo 保真强化**、**Flowith 自动免费优先 + 无免费自动付费**、**跨文档零切换 & 零吞输入回填**。
-- **单一版本号统一**：`1.2.13`。
+- **修复新设备默认内置 API 体验问题**：
+  - 未连接/未使用 Flowith 时，不再把 Flowith 网络检查错误覆盖到主状态栏，也不再在模型菜单左下角弹出「免费资格读取失败」，防止掩盖内置 API 的真实状态与报错；
+  - 修复 `apiModelCatalog` 为空时「内置 API」列表只剩 1 个模型的问题，自动回退显示全部内置预设模型（Banana 2 / 2.1 / 3 / pro / Image 2.5 / 即梦）。
+- **画布内直接编辑 / Nano Banana 3 闭环打通**、**PS 复制按钮 → 飞书预览修复**、**移动修复残边 & 产品偏色/Logo 保真**、**Flowith 自动免费优先 + 无免费自动付费**、**跨文档零切换 & 零吞输入回填**。
+- **单一版本号统一**：`1.2.14`。
 
 ## 长期交付验收标准
 
