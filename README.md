@@ -1,4 +1,4 @@
-﻿# RECAST 1.3.5 · Windows x64
+﻿# RECAST 1.3.6 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,7 +13,11 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.3.5）
+## 当前版本（1.3.6）
+
+- **在线升级免重启 Photoshop 立即自动重载**：修复 `RECAST-Updater.exe` 因 `RECAST.8li` 被 PS 占用而后台死等 Photoshop 关闭导致插件不自动重载的问题；PS 运行期间自动跳过 `.8li` 热替换主体与前端并在 2 秒内自动重新拉起新版 RECAST 任务栏。
+- **包含全三阶段升级**：自适应语境裁剪、原生可编辑 PS 羽化图层蒙版、16-bit/CMYK 色彩保护、属性面板一键升 4K / 按住对比 / 复用提示词、分段耗时、4K 高耗防误触、API 线路测速、用量统计、自定义技能工坊、团队配置导入导出与新设备一键体检。
+- **单一版本号统一**：`1.3.6`。
 
 - **阶段三 技能工坊、团队配置与新设备一键体检**：
   - **自定义技能工坊**：在设置页「高级」中自由创建/管理高频修图提示词技能，实时同步到任务栏「技能」菜单，点选即填入提示词与默认张数。

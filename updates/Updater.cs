@@ -183,8 +183,18 @@ namespace PSAICanvas
                     }
                 }
 
+                // When Photoshop is running, RECAST.8li is only a lightweight menu
+                // launcher held open by PS. Skip locked .8li files during live
+                // updates so RECAST.exe + web/ + properties/ hot-swap immediately
+                // and relaunch without forcing the user to close Photoshop.
+                bool psRunning = hooks.IsPhotoshopRunning();
+                if (psRunning && !plan.Rollback && operations.Any(o => IsPhotoshopComponent(o.RelativePath)))
+                {
+                    var liveOps = operations.Where(o => !IsPhotoshopComponent(o.RelativePath)).ToList();
+                    if (liveOps.Count > 0) operations = liveOps;
+                }
                 bool guarded = operations.Any(o => IsPhotoshopComponent(o.RelativePath));
-                bool waitingPhotoshop = guarded && hooks.IsPhotoshopRunning();
+                bool waitingPhotoshop = guarded && psRunning;
                 if (waitingPhotoshop && !plan.WaitForPhotoshopExit)
                     throw new IOException("此更新包含原生插件或属性面板变化，请保存作品并关闭 Photoshop 后再安装。");
 
