@@ -65,9 +65,13 @@
     $('auto-check').disabled = $('auto-download').disabled = busy || !native;
     $('save').disabled = busy || !native;
     $('check').disabled = busy || !native || !configured || dirty;
+    $('check').textContent = (action === 'update-check' || state === 'checking') ? '检查中…' : '检查更新';
     $('download').disabled = busy || !native || !configured || dirty || !view.latestVersion || view.readyToInstall || !['available', 'error'].includes(state);
+    $('download').hidden = !view.latestVersion || view.readyToInstall || state === 'latest' || state === 'idle' || state === 'unconfigured';
     $('install').disabled = busy || !native || dirty || !configured || !view.readyToInstall || !installAllowed;
+    $('install').hidden = !view.readyToInstall;
     $('rollback').disabled = busy || !native || !view.canRollback || !installAllowed || dirty;
+    $('rollback').hidden = !view.canRollback;
     if(confirmation && ($(confirmation.name).disabled || confirmation.target!==identity()))dismiss();
     $('install').textContent = '安装更新并重载插件';
     $('install-note').textContent = (!installAllowed ? '请等待当前生图、回填、读图或聊天任务完成后再安装或回退；仍可检查和后台下载更新。' : '') + (view.requiresPhotoshopExit

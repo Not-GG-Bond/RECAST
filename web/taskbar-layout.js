@@ -280,7 +280,7 @@
   const colorPresetLabel=node('label','',colorPreset);colorPresetLabel.htmlFor='color-preset';colorPresetLabel.textContent='调色预设';
   colorPreset.append($('color-preset'));
   const skills=node('div','composer-skills-panel',document.body);skills.id='composer-skills-panel';skills.hidden=true;skills.setAttribute('role','dialog');skills.setAttribute('aria-label','选择技能');
-  const chooseSkill=node('button','skill-choice',skills);chooseSkill.id='stainless-choose';chooseSkill.type='button';node('strong','',chooseSkill).textContent='不锈钢优化';node('span','',chooseSkill).textContent='即梦 · 镜面反射 / 通透去雾 / 自然平衡 / 高抛光';
+  const chooseSkill=node('button','skill-choice',skills);chooseSkill.id='stainless-choose';chooseSkill.type='button';node('strong','',chooseSkill).textContent='不锈钢优化';node('span','',chooseSkill).textContent='当前模型 · 镜面反射 / 通透去雾 / 自然平衡 / 高抛光';
   const productChoices=[];
   for(const definition of window.aiFillProductSkills?.definitions() || []){
     if(definition.id==='move-repair')continue;

@@ -23,14 +23,16 @@ public sealed class StainlessWorkflow {
         FourK=Regex.IsMatch(Regex.Replace(this.instruction,@"(?:不要|无需|不必|禁止|不需要|不用|不)\s*4\s*[kK]",""),@"(?i)(?<![a-z0-9])4\s*k(?![a-z0-9])");
     }
     public void Configure(Dictionary<string,object> settings) {
-        ModelCatalog.Select(settings,"seedream-5-pro");
-        // Automatic workflow tests the material at 2K; 4K requires an explicit choice.
+        // Respect the user's current model instead of forcing seedream-5-pro,
+        // so Banana 3 / Banana 2.1 / Seedream all work natively with this skill.
         if(FourK || Json.Str(settings,"resolution")=="4K")settings["resolution"]="4K";
-        else settings["resolution"]="2K";
+        else if(string.IsNullOrEmpty(Json.Str(settings,"resolution")))settings["resolution"]="auto";
         highResolution=Json.Str(settings,"resolution")=="4K";
-        var extra=Json.Object(Json.Str(settings,"extra","{}"));
-        foreach(string name in new[]{"size","n","sequential_image_generation","sequential_image_generation_options","response_format"})extra.Remove(name);
-        extra["sequential_image_generation"]="disabled";settings["extra"]=Json.Encode(extra);
+        if(Json.Str(settings,"imageModel")=="seedream-5-pro"){
+            var extra=Json.Object(Json.Str(settings,"extra","{}"));
+            foreach(string name in new[]{"size","n","sequential_image_generation","sequential_image_generation_options","response_format"})extra.Remove(name);
+            extra["sequential_image_generation"]="disabled";settings["extra"]=Json.Encode(extra);
+        }
         // Fixed skill rules bypass general prompt rewriting.
         settings["refine"]=false;settings["sendMask"]=true;
     }

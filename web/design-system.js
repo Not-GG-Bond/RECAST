@@ -231,12 +231,13 @@
           location.reload();
         }catch(e){notice.textContent=e.message;settings.inert=false;reload.disabled=false;}
       };
-      currentActions.append(reload);current.append(currentActions,notice);
-      const install=section('安装与恢复','下载完成后手动安装或回退，作品和个人设置保留。');
+      currentActions.append(reload);
       const installActions=document.createElement('div');installActions.className='updates-inline-actions';
       for(const id of ['updates-download','updates-install','updates-rollback']){const button=actions?.querySelector('#'+id);if(button)installActions.append(button);}
-      if(installActions.childElementCount)install.append(installActions);
-      for(const node of [progress,status,error,note])if(node)install.append(node);
+      current.append(currentActions,notice);
+      for(const node of [status,progress,error])if(node)current.append(node);
+      if(installActions.childElementCount)current.append(installActions);
+      if(note)current.append(note);
       if(actions)actions.hidden=true;
       const notes=section('版本说明','查看本次发布的变更。'); if(release)notes.append(release);
       if(heading)heading.querySelector('small').textContent='版本、偏好与恢复';

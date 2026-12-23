@@ -211,16 +211,17 @@ public sealed partial class FillBar {
                     string fullSceneContext=Json.Str(captured,"preview");
                     bool useFullSceneContext=hasContextImageRoom && fullSceneContext.StartsWith("data:image/",StringComparison.Ordinal);
                     // Skip the extra zoomed-in selection detail crop during empty-prompt
-                    // Generative Fill (would leak removed object pixels) or when the cropped
-                    // primary frame is already compact (<=1280px), reducing upload payload.
+                    // Generative Fill or Remove-Product (would leak removed object pixels)
+                    // or when the cropped primary frame is already compact (<=1280px).
+                    bool punchMaskHole=generativeFill || (productWorkflow!=null && productWorkflow.Id==ProductWorkflow.Remove && !fullImage && !expanding);
                     bool compactPrimaryFrame=plan.width<=1280 && plan.height<=1280;
-                    bool useSelectionContext=hasContextImageRoom && !generativeFill && !compactPrimaryFrame && prepared.SelectionContext.Length>0;
+                    bool useSelectionContext=hasContextImageRoom && !punchMaskHole && !compactPrimaryFrame && prepared.SelectionContext.Length>0;
                     bool useExpansionAnchor=expanding;
                     if(flowithChannel || designflowChannel){
-                        var contextSlots=ReferenceBudget.Contexts(references.Length,flowithModel.maxReferenceImages,String.IsNullOrEmpty(channelMask)?0:1,!fullImage&&!expanding&&fullSceneContext.StartsWith("data:image/",StringComparison.Ordinal)&&fullSceneContext!=prepared.Images[0],expanding||(!fullImage&&!generativeFill&&!compactPrimaryFrame&&prepared.SelectionContext.Length>0&&prepared.SelectionContext!=prepared.Images[0]&&prepared.SelectionContext!=fullSceneContext));
+                        var contextSlots=ReferenceBudget.Contexts(references.Length,flowithModel.maxReferenceImages,String.IsNullOrEmpty(channelMask)?0:1,!fullImage&&!expanding&&fullSceneContext.StartsWith("data:image/",StringComparison.Ordinal)&&fullSceneContext!=prepared.Images[0],expanding||(!fullImage&&!punchMaskHole&&!compactPrimaryFrame&&prepared.SelectionContext.Length>0&&prepared.SelectionContext!=prepared.Images[0]&&prepared.SelectionContext!=fullSceneContext));
                         useFullSceneContext=contextSlots[0];useSelectionContext=!expanding&&contextSlots[1];useExpansionAnchor=expanding&&contextSlots[1];
                     }
-                    string primaryInputImage=generativeFill && !string.IsNullOrEmpty(channelMask)?await Task.Run(()=>ApiClient.PunchSelectionHole(prepared.Images[0],channelMask),job.Token):prepared.Images[0];
+                    string primaryInputImage=punchMaskHole && !string.IsNullOrEmpty(channelMask)?await Task.Run(()=>ApiClient.PunchSelectionHole(prepared.Images[0],channelMask),job.Token):prepared.Images[0];
                     var inputImages=new[]{primaryInputImage}.Concat(references.Select(r=>r.DataUrl)).Concat(useFullSceneContext?new[]{fullSceneContext}:new string[0]).Concat(useSelectionContext?new[]{prepared.SelectionContext}:new string[0]).Concat(useExpansionAnchor?new[]{string.IsNullOrEmpty(prepared.DetailAnchor)?reference:prepared.DetailAnchor}:new string[0]).ToArray();
                     if(flowithChannel || designflowChannel){
                         inputImages=await Task.Run(()=>ApiClient.ReferenceEditImages(inputImages,channelMask),job.Token);

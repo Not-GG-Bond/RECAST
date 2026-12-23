@@ -170,7 +170,8 @@ function coverSmartOutpaintExterior(pixels, editMask, sourceRgba, sourceWidth, s
   return { exteriorPixels: tail, exterior };
 }
 // Extend the transition only inside opaque source pixels bordering exterior canvas.
-// Strong edges (e.g. labels, hair and product outlines) get a shorter blend.
+// Strong edges (e.g. labels, hair and product outlines) get a shorter blend, while
+// gentle wall/background grain keeps a wide, seamless transition.
 function softenOutpaint(pixels,mask,rgba,w,h,exterior,sw=w,sh=h) {
   const seed=new Uint8Array(w*h);
   // Resample only the exterior membership. Never blur through an enclosed hole.
@@ -183,7 +184,7 @@ function softenOutpaint(pixels,mask,rgba,w,h,exterior,sw=w,sh=h) {
     }
   }
   const distance=applySelectionAlpha.edgeDistances(seed,w,h,true);
-  const band=Math.max(12,Math.min(76,Math.round(Math.min(w,h)*.055)));
+  const band=Math.max(24,Math.min(120,Math.round(Math.min(w,h)*.08)));
   for(let k=0;k<distance.length;k++){
     const d=distance[k]/3;
     if(!d || d>band)continue;
@@ -195,10 +196,59 @@ function softenOutpaint(pixels,mask,rgba,w,h,exterior,sw=w,sh=h) {
       const p=i+(side===0?-4:side===1?4:side===2?-sw*4:sw*4);
       if(rgba[p+3]===255)for(let c=0;c<3;c++)edge=Math.max(edge,Math.abs(rgba[p+c]-rgba[i+c]));
     }
-    const span=band/(1+Math.min(4,edge/10)),t=Math.min(1,(d-1)/span);
+    const span=band/(1+Math.min(1.5,edge/25)),t=Math.min(1,(d-1)/span);
     mask[k*4+3]=Math.min(mask[k*4+3],Math.round(255*t*t*(3-2*t)));
   }
   return band;
+}
+// Align generated outpaint tone to the original pixels immediately bordering the
+// seam (4..48px inside the protected image), decaying smoothly into far exterior.
+function alignOutpaintSeamColor(pixels,rgba,w,h,exterior,sw=w,sh=h) {
+  const seed=new Uint8Array(w*h);
+  for(let y=0;y<h;y++){
+    const row=Math.floor(y*sh/h)*sw;
+    for(let x=0;x<w;x++)if(!exterior[row+Math.floor(x*sw/w)])seed[y*w+x]=255;
+  }
+  const distInside=applySelectionAlpha.edgeDistances(seed,w,h,true);
+  let sr=0,sg=0,sb=0,gr=0,gg=0,gb=0,count=0;
+  for(let k=0;k<distInside.length;k++){
+    const d=distInside[k]/3;
+    if(d<4 || d>48)continue;
+    const x=Math.floor((k%w)*sw/w),y=Math.floor(Math.floor(k/w)*sh/h);
+    const si=(y*sw+x)*4;
+    if(rgba[si+3]!==255)continue;
+    const gi=k*4;
+    sr+=rgba[si];sg+=rgba[si+1];sb+=rgba[si+2];
+    gr+=pixels[gi];gg+=pixels[gi+1];gb+=pixels[gi+2];
+    count++;
+  }
+  if(count<64)return false;
+  const dr=Math.max(-28,Math.min(28,(sr-gr)/count));
+  const dg=Math.max(-28,Math.min(28,(sg-gg)/count));
+  const db=Math.max(-28,Math.min(28,(sb-gb)/count));
+  if(Math.abs(dr)<1.2 && Math.abs(dg)<1.2 && Math.abs(db)<1.2)return false;
+  // Also measure distance outward into exterior so correction gently fades far away.
+  const extSeed=new Uint8Array(w*h);
+  for(let k=0;k<seed.length;k++)extSeed[k]=seed[k]?0:255;
+  const distOutside=applySelectionAlpha.edgeDistances(extSeed,w,h,true);
+  const decay=Math.max(200,Math.min(600,Math.round(Math.min(w,h)*.35)));
+  for(let k=0;k<distInside.length;k++){
+    const gi=k*4;
+    let weight=0;
+    if(!seed[k]){
+      const outD=distOutside[k]/3;
+      weight=Math.max(0.25,1-outD/decay*0.75);
+    }else{
+      const inD=distInside[k]/3;
+      if(inD>0 && inD<=120)weight=1;
+    }
+    if(weight>0){
+      pixels[gi]=Math.max(0,Math.min(255,Math.round(pixels[gi]+dr*weight)));
+      pixels[gi+1]=Math.max(0,Math.min(255,Math.round(pixels[gi+1]+dg*weight)));
+      pixels[gi+2]=Math.max(0,Math.min(255,Math.round(pixels[gi+2]+db*weight)));
+    }
+  }
+  return true;
 }
 // Full-resolution output stays embedded. Matching runs on a small local copy.
 async function composePatch(image, mask, reference, plan, options = {}) {
@@ -329,14 +379,16 @@ async function composePatch(image, mask, reference, plan, options = {}) {
     // Grow an analysis-only outer band. Never use it for return coverage,
     // registration, model masking or Photoshop's actual selection.
     let colorMask = protectedPixels;
-    if (plan.selectionFeatherFraction > 0) {
+    const seamColorEnabled = options.fullImage !== true && options.autoExpand !== true;
+    if (plan.selectionFeatherFraction > 0 || seamColorEnabled) {
       const alpha = new Uint8Array(aw * ah);
       for (let i = 0; i < alpha.length; i++) alpha[i] = protectedPixels[i*4+3];
-      selectionTransition.prepare(alpha, aw, ah, Math.min(.1, plan.selectionFeatherFraction));
+      const frac = plan.selectionFeatherFraction > 0 ? Math.min(.1, plan.selectionFeatherFraction) : .04;
+      selectionTransition.prepare(alpha, aw, ah, frac);
       colorMask = protectedPixels.slice();
       for (let i = 0; i < alpha.length; i++) colorMask[i*4+3] = alpha[i];
     }
-    colors = (plan.selectionFeatherFraction > 0 && patchMatch.seamColor(sourcePixels, aligned, colorMask)) || patchMatch.color(sourcePixels, aligned, protectedPixels);
+    colors = ((plan.selectionFeatherFraction > 0 || seamColorEnabled) && patchMatch.seamColor(sourcePixels, aligned, colorMask)) || patchMatch.color(sourcePixels, aligned, protectedPixels);
     if (colors.method === 'outer-overlap-median') {
       backgroundField = patchMatch.backgroundField(sourcePixels, aligned, colorMask, aw, ah, colors);
     }
@@ -389,6 +441,15 @@ async function composePatch(image, mask, reference, plan, options = {}) {
     pixels.data.set(ctx.getImageData(0,0,width,height).data);maskPixels=null;
   }
   let smartBand=0;
+  // Eliminate 0px hard scissor-cut seams on all unfeathered local selections by
+  // applying a subtle inward-only feather band (4..12px) inside the selection.
+  if (maskPixels && !smartTransparentOutpaint && options.autoExpand !== true && options.fullImage !== true && !(Number(plan.selectionFeatherFraction) > 0)) {
+    const autoFeatherBand = Math.max(4, Math.min(12, Math.round(Math.min(width, height) * 0.015)));
+    if (applySelectionAlpha.featherInward(maskPixels, width, height, autoFeatherBand)) {
+      selectionFeather = autoFeatherBand;
+      seamApplied = true;
+    }
+  }
   if (maskPixels && !smartTransparentOutpaint) applySelectionAlpha(pixels.data, maskPixels);
   if (smartTransparentOutpaint && reference && maskPixels) {
     const alphaCanvas=document.createElement('canvas'); alphaCanvas.width=reference.naturalWidth; alphaCanvas.height=reference.naturalHeight;
@@ -396,6 +457,7 @@ async function composePatch(image, mask, reference, plan, options = {}) {
     const rgba=alphaContext.getImageData(0,0,reference.naturalWidth,reference.naturalHeight).data;
     const sourceWidth=reference.naturalWidth,sourceHeight=reference.naturalHeight;
     const edge=coverSmartOutpaintExterior(pixels.data,maskPixels,rgba,sourceWidth,sourceHeight,width,height,{left:0,top:0,width:sourceWidth,height:sourceHeight,nativeWidth:sourceWidth,nativeHeight:sourceHeight});
+    if(automaticColor)alignOutpaintSeamColor(pixels.data,rgba,width,height,edge.exterior,sourceWidth,sourceHeight);
     smartBand=softenOutpaint(pixels.data,maskPixels,rgba,width,height,edge.exterior,sourceWidth,sourceHeight);
     seamApplied=edge.exteriorPixels>0;
     applySelectionAlpha(pixels.data,maskPixels);

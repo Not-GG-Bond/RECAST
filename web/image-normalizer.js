@@ -93,7 +93,8 @@ function createImageNormalizer({ request, native = false, getSmartOutpaint = () 
           // Require the existing pixel/mask analyzer to confirm an edge target
           // even when capture labels the request as automatic expansion.
           if (smartOutpaintTask && !analysis.isEdgeFill) throw new Error('未找到可扩图的边缘区域，请先扩大画布，或框选边缘补白区域。');
-          const overlapApplied = edgeFill && analysis.isEdgeFill && !capturedOverlap && !smartOutpaintTask;
+          const overlapApplied = edgeFill && analysis.isEdgeFill && !capturedOverlap;
+          const appliedOverlapFraction = smartOutpaintTask ? 0.04 : window.editContext.defaultOverlap;
           // The 10% local-selection value is a feather allowance, not a
           // request to remove 10% of the user's selected area. Keep the
           // authored return mask exactly. Only the API gets the extra context
@@ -101,7 +102,7 @@ function createImageNormalizer({ request, native = false, getSmartOutpaint = () 
           // Old saved deliveries use selectionFeatherFraction as this allowance.
           // New plans name it explicitly; neither path changes the authored mask.
           const selectionFeather = message.fullImage !== true && !edgeFill ? Number(plan.selectionContextFraction ?? plan.selectionFeatherFraction) || 0 : 0;
-          const editContextInfo = { ...analysis, isEdgeFill: edgeFill, smartOutpaint: smartOutpaintTask, overlapFraction: capturedOverlap ? Number(plan.outpaintOverlap) : overlapApplied ? window.editContext.defaultOverlap : 0, overlapApplied, capturedOverlap, transparentTarget: edgeFill, selectionFeatherFraction: Number(plan.selectionFeatherFraction) || 0, selectionContextFraction: selectionFeather };
+          const editContextInfo = { ...analysis, isEdgeFill: edgeFill, smartOutpaint: smartOutpaintTask, overlapFraction: capturedOverlap ? Number(plan.outpaintOverlap) : overlapApplied ? appliedOverlapFraction : 0, overlapApplied, capturedOverlap, transparentTarget: edgeFill, selectionFeatherFraction: Number(plan.selectionFeatherFraction) || 0, selectionContextFraction: selectionFeather };
           let reference, sharedMask = message.mask, selectionGenerationAlpha = null;
           if (edgeFill) {
             // Read each original source/mask strip before swapping their canvas
@@ -118,11 +119,31 @@ function createImageNormalizer({ request, native = false, getSmartOutpaint = () 
               if (!automatic) {
                 for (let i = 3; i < sourcePixels.data.length; i += 4) if (maskPixels.data[i] === 0) sourcePixels.data[i] = 0;
               }
-              if (overlapApplied) window.editContext.overlapRows(maskPixels.data, width, height, y, analysis);
+              if (overlapApplied) window.editContext.overlapRows(maskPixels.data, width, height, y, analysis, appliedOverlapFraction);
               context.putImageData(sourcePixels, plan.left, plan.top + y); sourceContext.putImageData(maskPixels, 0, y);
             }
             context.clearRect(0, 0, canvas.width, plan.top); context.clearRect(0, plan.top + height, canvas.width, canvas.height - plan.top - height);
             context.clearRect(0, plan.top, plan.left, height); context.clearRect(plan.left + width, plan.top, canvas.width - plan.left - width, height);
+            // Softly extend the border tones of the real image into the blank outpaint
+            // canvas so gateways never composite transparent pixels into a stark white/black
+            // cliff edge right at the seam. The mask still marks the entire blank area editable.
+            if (analysis.bounds && analysis.bounds.right > analysis.bounds.left && analysis.bounds.bottom > analysis.bounds.top) {
+              const b = analysis.bounds, bw = b.right - b.left, bh = b.bottom - b.top;
+              const backdrop = document.createElement('canvas'); backdrop.width = canvas.width; backdrop.height = canvas.height;
+              const bctx = backdrop.getContext('2d', { colorSpace: 'srgb' });
+              if (bctx) {
+                const tiny = document.createElement('canvas'); tiny.width = Math.max(8, Math.min(64, Math.round(bw / 16))); tiny.height = Math.max(8, Math.min(64, Math.round(bh / 16)));
+                const tctx = tiny.getContext('2d', { colorSpace: 'srgb' });
+                tctx.drawImage(canvas, plan.left + b.left, plan.top + b.top, bw, bh, 0, 0, tiny.width, tiny.height);
+                bctx.imageSmoothingEnabled = true; bctx.imageSmoothingQuality = 'high';
+                bctx.drawImage(tiny, 0, 0, tiny.width, tiny.height, 0, 0, backdrop.width, backdrop.height);
+                bctx.drawImage(canvas, 0, 0);
+                context.clearRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(backdrop, 0, 0);
+                tiny.width = 0;
+              }
+              backdrop.width = 0;
+            }
             reference = await patchPngDataUrl(canvas, signal); sharedMask = await patchPngDataUrl(sourceCanvas, signal);
           } else {
             if (sourceCanvas) sourceCanvas.width = 0;

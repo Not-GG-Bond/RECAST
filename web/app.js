@@ -603,7 +603,7 @@
     }
     const material=$('workflow').value === 'stainless';
     $('model').value = preset ? preset.id : 'custom';
-    $('model').title = (preset ? preset.label : '自定义模型') + ' · ' + (settings.imageModel || '') + (material?'；不锈钢优化单独使用即梦，移除技能后继续使用此模型':'');
+    $('model').title = (preset ? preset.label : '自定义模型') + ' · ' + (settings.imageModel || '');
     $('resolution').value = settings.resolution || 'auto';
     $('color-preset').value = settings.colorPreset || 'none';
     if (window.aiFillSelects) window.aiFillSelects.sync();

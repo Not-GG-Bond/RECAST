@@ -51,6 +51,7 @@ public sealed class UpdateService : IDisposable {
         if(repository.Length==0){state="unconfigured";status=error.Length==0?"请先配置 GitHub 更新仓库":"更新源配置无效，请重新配置";}
         http=new HttpClient(handler,true){Timeout=TimeSpan.FromMinutes(10),MaxResponseContentBufferSize=2*1024*1024};
         http.DefaultRequestHeaders.UserAgent.ParseAdd("RECAST/"+version);http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        http.DefaultRequestHeaders.CacheControl=new CacheControlHeaderValue{NoCache=true,NoStore=true};
         restore=Task.Run(()=>{RestoreReady();RestoreLastResult();});
     }
     static HttpMessageHandler CreateHandler(){ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;return new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseDefaultCredentials=false,AutomaticDecompression=DecompressionMethods.GZip|DecompressionMethods.Deflate};}
