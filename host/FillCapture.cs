@@ -141,6 +141,10 @@ try {
   stage='退出裁剪工具';app.currentTool='moveTool';cropToolReleased=true;
  }
  stage='读取选区';
+ if(typeof BitsPerChannelType!=='undefined' && BitsPerChannelType.THIRTYTWO && source.bitsPerChannel===BitsPerChannelType.THIRTYTWO)throw new Error('当前画面为 32 位 HDR 模式，请先在 Photoshop「图像 → 模式」转为 16 位或 8 位后再生成。');
+ var sourceBitDepth=(typeof BitsPerChannelType!=='undefined' && BitsPerChannelType.SIXTEEN && source.bitsPerChannel===BitsPerChannelType.SIXTEEN)?16:8;
+ var sourceColorMode=String(source.mode||'').replace(/^DocumentMode\./,'');
+ var sourceColorProfile='';try{sourceColorProfile=String(source.colorProfileName||'');}catch(ignoreSrcProfile){sourceColorProfile='untagged';}
  var selected=null;try{selected=source.selection.bounds;}catch(noSelection){}
  if(CREATIONKIND==='selection' && !selected)throw new Error('当前没有选区，请先框选，或引用当前画面。');
  if(CREATIONKIND==='current' || CREATIONKIND==='layer' || CREATIONKIND==='studio')selected=null;
@@ -148,11 +152,21 @@ try {
  if(!selected && !expanding && !AUTOMATIC)throw new Error('请先建立选区，或使用“自动识别”调整整张画面。');
  var docWidth=source.width.as('px'),docHeight=source.height.as('px');
  var s=selected?[selected[0].as('px'),selected[1].as('px'),selected[2].as('px'),selected[3].as('px')]:[0,0,docWidth,docHeight];
- var padding=Math.max(64,Math.min(256,Math.max(s[2]-s[0],s[3]-s[1])*0.25));
+ // Adaptive Smart Crop-to-Context: give small/medium local selections generous
+ // surrounding lighting & perspective context (128..512px) and ensure a minimum
+ // 512px frame when document allows so the model never guesses in a tiny tunnel.
+ var selW=s[2]-s[0],selH=s[3]-s[1],selMax=Math.max(selW,selH);
+ var desiredPad=selMax<=1000?Math.round(selMax*0.5):Math.round(selMax*0.35);
+ var padding=Math.max(128,Math.min(512,desiredPad));
  var b=[Math.max(0,Math.floor(s[0]-padding)),Math.max(0,Math.floor(s[1]-padding)),Math.min(docWidth,Math.ceil(s[2]+padding)),Math.min(docHeight,Math.ceil(s[3]+padding))];
+ if(selected && !expanding){
+  var minFrame=512;
+  if(b[2]-b[0]<minFrame && docWidth>b[2]-b[0]){var needW=Math.min(docWidth,minFrame)-(b[2]-b[0]);var addL=Math.floor(needW/2);b[0]=Math.max(0,b[0]-addL);b[2]=Math.min(docWidth,b[0]+Math.min(docWidth,minFrame));b[0]=Math.max(0,b[2]-Math.min(docWidth,minFrame));}
+  if(b[3]-b[1]<minFrame && docHeight>b[3]-b[1]){var needH=Math.min(docHeight,minFrame)-(b[3]-b[1]);var addT=Math.floor(needH/2);b[1]=Math.max(0,b[1]-addT);b[3]=Math.min(docHeight,b[1]+Math.min(docHeight,minFrame));b[1]=Math.max(0,b[3]-Math.min(docHeight,minFrame));}
+ }
  if(expanding)b=[0,0,docWidth,docHeight];
  if((b[2]-b[0])*(b[3]-b[1])>64000000)throw new Error('处理范围超过 6400 万像素，请建立较小选区后使用选区修改。');
- var meta={docId:source.id,docName:source.name,sourceLayerId:source.activeLayer.id,docWidth:docWidth,docHeight:docHeight,bounds:b,selection:!!selected,fill:true,expand:expanding,autoExpand:expanding && !selected,global:false,pixelWidth:b[2]-b[0],pixelHeight:b[3]-b[1],cropToolReleased:cropToolReleased};
+ var meta={docId:source.id,docName:source.name,sourceLayerId:source.activeLayer.id,docWidth:docWidth,docHeight:docHeight,bounds:b,selection:!!selected,fill:true,expand:expanding,autoExpand:expanding && !selected,global:false,pixelWidth:b[2]-b[0],pixelHeight:b[3]-b[1],cropToolReleased:cropToolReleased,sourceColorMode:sourceColorMode,sourceBitDepth:sourceBitDepth,sourceColorProfile:sourceColorProfile};
  if((RELEASESELECTION || CREATIONKIND==='selection') && selected){var historyRef=new ActionReference();historyRef.putEnumerated(charIDToTypeID('HstS'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));meta.captureHistoryId=executeActionGet(historyRef).getInteger(stringIDToTypeID('ID'));meta.selectionReleaseState='pending';}
  if(CREATIONKIND==='studio'){
   var studioHistory=new ActionReference();studioHistory.putEnumerated(charIDToTypeID('HstS'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));
@@ -206,8 +220,11 @@ try {
  stage='切换图像通道';copy.activeChannels=copy.componentChannels;
  stage='裁剪上下文';
  if(b[0] || b[1] || b[2]<docWidth || b[3]<docHeight)copy.crop([UnitValue(b[0],'px'),UnitValue(b[1],'px'),UnitValue(b[2],'px'),UnitValue(b[3],'px')]);
- stage='转换图像颜色';if(copy.mode!==DocumentMode.RGB)copy.changeMode(ChangeMode.RGB);copy.bitsPerChannel=BitsPerChannelType.EIGHT;
- try{copy.convertProfile('sRGB IEC61966-2.1',Intent.RELATIVECOLORIMETRIC,true,true);}catch(ignoreProfile){}
+ stage='转换图像颜色';
+ if(typeof DocumentMode!=='undefined' && DocumentMode.BITMAP && copy.mode===DocumentMode.BITMAP)copy.changeMode(ChangeMode.GRAYSCALE);
+ if(copy.mode!==DocumentMode.RGB)copy.changeMode(ChangeMode.RGB);
+ if(copy.bitsPerChannel!==BitsPerChannelType.EIGHT)copy.bitsPerChannel=BitsPerChannelType.EIGHT;
+ try{copy.convertProfile('sRGB IEC61966-2.1',Intent.RELATIVECOLORIMETRIC,true,true);}catch(ignoreProfile){try{copy.colorProfileName='sRGB IEC61966-2.1';}catch(ignoreAssign){}}
  stage='恢复 RGB 通道';copy.activeChannels=[copy.channels[0],copy.channels[1],copy.channels[2]];
  copy.selection.deselect();
  stage='导出图像';var options=new PNGSaveOptions();options.compression=4;copy.saveAs(new File(IMAGEPATH),options,true,Extension.LOWERCASE);
@@ -305,7 +322,10 @@ finally{try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}finally{app.active
         // bounds would incorrectly enlarge an irregular masked patch to the context rectangle.
         // Declare once, before both script fragments. Never replace tokens inside
         // a document title or path after serializing the caller's values.
-        string script="var META="+Json.Encode(meta)+",IMAGEPATH="+Json.Encode(path)+
+        string maskName=Json.Str(meta,"layerMaskFile");
+        string layerMaskPath=(maskName.Length>0 && Path.GetFileName(maskName)==maskName && maskName.EndsWith(".mask.png",StringComparison.OrdinalIgnoreCase))?Path.Combine(Path.GetDirectoryName(path),maskName):"";
+        if(layerMaskPath.Length>0 && !File.Exists(layerMaskPath))layerMaskPath="";
+        string script="var META="+Json.Encode(meta)+",IMAGEPATH="+Json.Encode(path)+",LAYERMASKPATH="+Json.Encode(layerMaskPath)+
             ",BACKGROUND="+Json.Encode(background)+",preview="+Json.Encode(displayProof)+";"+@"
 var previous=app.documents.length?app.activeDocument:null,doc=null;
 for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===META.docId && app.documents[i].name===META.docName){doc=app.documents[i];break;}
@@ -341,6 +361,30 @@ try{
   if(oldSnap)pixelSnap(false);
   layer.resize((b[2]-b[0])/w*100,(b[3]-b[1])/h*100,AnchorPosition.MIDDLECENTER);
   t=transform();layer.translate(UnitValue((b[0]+b[2]-t.getDouble(0)-t.getDouble(4))/2,'px'),UnitValue((b[1]+b[3]-t.getDouble(1)-t.getDouble(5))/2,'px'));
+  if(typeof LAYERMASKPATH!=='undefined' && LAYERMASKPATH){
+   var mh=doc.artLayers.add(),mhId=mh.id,mLayer=null;
+   try{
+    var md=new ActionDescriptor();md.putPath(charIDToTypeID('null'),new File(LAYERMASKPATH));executeAction(charIDToTypeID('Plc '),md,DialogModes.NO);
+    if(doc.activeLayer.id!==mhId)try{mh.remove();}catch(ignoreMh){}
+    mLayer=doc.activeLayer;
+    var mt=transform(),mw=Math.sqrt(Math.pow(mt.getDouble(2)-mt.getDouble(0),2)+Math.pow(mt.getDouble(3)-mt.getDouble(1),2)),mhPx=Math.sqrt(Math.pow(mt.getDouble(6)-mt.getDouble(0),2)+Math.pow(mt.getDouble(7)-mt.getDouble(1),2));
+    mLayer.resize((b[2]-b[0])/mw*100,(b[3]-b[1])/mhPx*100,AnchorPosition.MIDDLECENTER);
+    mt=transform();mLayer.translate(UnitValue((b[0]+b[2]-mt.getDouble(0)-mt.getDouble(4))/2,'px'),UnitValue((b[1]+b[3]-mt.getDouble(1)-mt.getDouble(5))/2,'px'));
+    var td=new ActionDescriptor(),tr=new ActionReference(),trsp=new ActionReference();
+    tr.putProperty(charIDToTypeID('Chnl'),charIDToTypeID('fsel'));td.putReference(charIDToTypeID('null'),tr);
+    trsp.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Trsp'));td.putReference(charIDToTypeID('T   '),trsp);
+    executeAction(charIDToTypeID('setd'),td,DialogModes.NO);
+    mLayer.remove();mLayer=null;
+    doc.activeLayer=layer;
+    var mk=new ActionDescriptor(),atRef=new ActionReference();
+    mk.putClass(charIDToTypeID('Nw  '),charIDToTypeID('Chnl'));
+    atRef.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Msk '));
+    mk.putReference(charIDToTypeID('At  '),atRef);
+    mk.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('UsrM'),charIDToTypeID('RvlS'));
+    executeAction(charIDToTypeID('Mk  '),mk,DialogModes.NO);
+    doc.selection.deselect();
+   }finally{if(mLayer)try{mLayer.remove();}catch(ignoreRmM){}else try{mh.remove();}catch(ignoreRmH){}}
+  }
  }finally{if(oldSnap)pixelSnap(oldSnap);}
  if(META.variantCount>1)layer.visible=META.variant===1;
  complete=true;

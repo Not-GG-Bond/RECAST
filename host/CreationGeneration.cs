@@ -214,7 +214,7 @@ public sealed partial class FillBar {
                     // Generative Fill or Remove-Product (would leak removed object pixels)
                     // or when the cropped primary frame is already compact (<=1280px).
                     bool punchMaskHole=generativeFill || (productWorkflow!=null && productWorkflow.Id==ProductWorkflow.Remove && !fullImage && !expanding);
-                    bool compactPrimaryFrame=plan.width<=1280 && plan.height<=1280;
+                    bool compactPrimaryFrame=plan.width<=1536 && plan.height<=1536;
                     bool useSelectionContext=hasContextImageRoom && !punchMaskHole && !compactPrimaryFrame && prepared.SelectionContext.Length>0;
                     bool useExpansionAnchor=expanding;
                     if(flowithChannel || designflowChannel){

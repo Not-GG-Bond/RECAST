@@ -118,9 +118,41 @@ public static class VariantPreview {
             return Finish(scene,frame);
         }
     }
+    static string LayerMaskPath(string patchFile,IDictionary<string,object> meta) {
+        object raw;if(meta==null || !meta.TryGetValue("layerMaskFile",out raw) || !(raw is string))return null;
+        string name=(string)raw;if(!SafeName(name) || !name.EndsWith(".mask.png",StringComparison.OrdinalIgnoreCase))return null;
+        string file=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(patchFile)),name);
+        return File.Exists(file) && !Reparse(file)?file:null;
+    }
+    static Bitmap ApplyOptionalLayerMask(Image patch,string patchFile,IDictionary<string,object> meta) {
+        string maskFile=LayerMaskPath(patchFile,meta);
+        if(maskFile==null)return null;
+        try {
+            using(var maskStream=OpenPng(maskFile,32767))using(var mask=Image.FromStream(maskStream,false,true)) {
+                if(mask.Width!=patch.Width || mask.Height!=patch.Height)return null;
+                var masked=new Bitmap(patch.Width,patch.Height,PixelFormat.Format32bppArgb);
+                using(var g=Graphics.FromImage(masked)){g.CompositingMode=CompositingMode.SourceCopy;g.DrawImageUnscaled(patch,0,0);}
+                using(var maskBmp=new Bitmap(mask.Width,mask.Height,PixelFormat.Format32bppArgb)) {
+                    using(var mg=Graphics.FromImage(maskBmp)){mg.CompositingMode=CompositingMode.SourceCopy;mg.DrawImageUnscaled(mask,0,0);}
+                    var rect=new Rectangle(0,0,patch.Width,patch.Height);
+                    var pd=masked.LockBits(rect,ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);
+                    var md=maskBmp.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
+                    try {
+                        int bytes=Math.Abs(pd.Stride)*patch.Height;
+                        byte[] pBuf=new byte[bytes],mBuf=new byte[bytes];
+                        Marshal.Copy(pd.Scan0,pBuf,0,bytes);Marshal.Copy(md.Scan0,mBuf,0,bytes);
+                        for(int i=3;i<bytes;i+=4)pBuf[i]=(byte)((pBuf[i]*mBuf[i]+127)/255);
+                        Marshal.Copy(pBuf,0,pd.Scan0,bytes);
+                    }finally{masked.UnlockBits(pd);maskBmp.UnlockBits(md);}
+                }
+                return masked;
+            }
+        }catch{return null;}
+    }
     public static string Thumbnail(string patchFile,IDictionary<string,object> meta) {
         try {
-            using(var patchStream=OpenPng(patchFile,32767))using(var patch=Image.FromStream(patchStream,false,true)) {
+            using(var patchStream=OpenPng(patchFile,32767))using(var rawPatch=Image.FromStream(patchStream,false,true))using(var maskedPatch=ApplyOptionalLayerMask(rawPatch,patchFile,meta)) {
+                Image patch=maskedPatch??rawPatch;
                 ValidateSize(patch.Width,patch.Height,32767);
                 try {
                     double[] bounds,placement;string file=BasePath(patchFile,meta);
@@ -143,7 +175,8 @@ public static class VariantPreview {
     // Requested explicitly by the inspector, never during polling. Render the
     // complete scene on a bounded canvas; do not enlarge the 320px thumbnail.
     public static object FullPreview(string patchFile,IDictionary<string,object> meta) {
-        using(var patchStream=OpenPng(patchFile,32767))using(var patch=Image.FromStream(patchStream,false,true)) {
+        using(var patchStream=OpenPng(patchFile,32767))using(var rawPatch=Image.FromStream(patchStream,false,true))using(var maskedPatch=ApplyOptionalLayerMask(rawPatch,patchFile,meta)) {
+            Image patch=maskedPatch??rawPatch;
             double[] bounds=null,placement=null;string file=BasePath(patchFile,meta);
             bool composite=file!=null && Geometry(meta,out bounds,out placement);
             if(!composite){bounds=new double[]{0,0,patch.Width,patch.Height};placement=bounds;}

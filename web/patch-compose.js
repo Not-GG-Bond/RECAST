@@ -441,7 +441,7 @@ async function composePatch(image, mask, reference, plan, options = {}) {
     ctx.clearRect(0,0,width,height);draw(ctx,width,height,{a:1,b:0,c:0,d:1,tx:0,ty:0,applied:false});
     pixels.data.set(ctx.getImageData(0,0,width,height).data);maskPixels=null;
   }
-  let smartBand=0;
+  let smartBand=0, layerMask='';
   // Eliminate 0px hard scissor-cut seams on all unfeathered local selections by
   // applying a subtle inward-only feather band (4..12px) inside the selection.
   if (maskPixels && !smartTransparentOutpaint && options.autoExpand !== true && options.fullImage !== true && !(Number(plan.selectionFeatherFraction) > 0)) {
@@ -451,7 +451,26 @@ async function composePatch(image, mask, reference, plan, options = {}) {
       seamApplied = true;
     }
   }
-  if (maskPixels && !smartTransparentOutpaint) applySelectionAlpha(pixels.data, maskPixels);
+  const useSeparateMask = options.separateLayerMask === true && !!maskPixels && !smartTransparentOutpaint && options.autoExpand !== true && options.fullImage !== true && !plan.material;
+  if (useSeparateMask) {
+    // Keep full context-box pixels opaque inside the smart object so the user
+    // can paint white on the PS layer mask to reveal extra generated pixels,
+    // and paint black to erase non-destructively without double-feathering.
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = width; maskCanvas.height = height;
+    const maskCtx = maskCanvas.getContext('2d', { colorSpace: 'srgb' });
+    const maskImage = maskCtx.createImageData(width, height);
+    const md = maskImage.data;
+    for (let i = 0; i < md.length; i += 4) {
+      md[i] = 255; md[i + 1] = 255; md[i + 2] = 255;
+      md[i + 3] = 255 - maskPixels[i + 3];
+    }
+    maskCtx.putImageData(maskImage, 0, 0);
+    layerMask = await patchPngDataUrl(maskCanvas, signal);
+    maskCanvas.width = 0;
+  } else if (maskPixels && !smartTransparentOutpaint) {
+    applySelectionAlpha(pixels.data, maskPixels);
+  }
   if (smartTransparentOutpaint && reference && maskPixels) {
     const alphaCanvas=document.createElement('canvas'); alphaCanvas.width=reference.naturalWidth; alphaCanvas.height=reference.naturalHeight;
     const alphaContext=alphaCanvas.getContext('2d',{willReadFrequently:true}); alphaContext.imageSmoothingEnabled=false; alphaContext.drawImage(reference,0,0);
@@ -493,6 +512,6 @@ async function composePatch(image, mask, reference, plan, options = {}) {
     ctx.putImageData(top, 0, 0); ctx.putImageData(bottom, 0, py + height);
   } else ctx.putImageData(pixels, 0, 0);
   const encoded = await patchPngDataUrl(canvas, signal);
-  return { image: encoded, beforePreset, colorStageError, colorStageMilliseconds, width: image.naturalWidth, height: image.naturalHeight, effectiveWidth: Math.floor(crop.width), effectiveHeight: Math.floor(crop.height), correction: { alignmentApplied: alignment.applied, colorApplied: colors.applied, colorScope: globalEvidence.applied ? 'verified-global-cast' : colors.applied ? 'protected-background' : 'disabled', globalEvidence, edgeColorApplied: false, seamApplied, seamWidth: smartBand || selectionFeather || (capturedOverlap ? 0 : seamApplied ? 8 : 0), selectionFeather, overlapFraction: capturedOverlap ? plan.outpaintOverlap : 0, bleed, correlation: alignment.correlation || 0, transform: alignment, color: colors, analysisWidth: aw, analysisHeight: ah } };
+  return { image: encoded, layerMask, beforePreset, colorStageError, colorStageMilliseconds, width: image.naturalWidth, height: image.naturalHeight, effectiveWidth: Math.floor(crop.width), effectiveHeight: Math.floor(crop.height), correction: { alignmentApplied: alignment.applied, colorApplied: colors.applied, colorScope: globalEvidence.applied ? 'verified-global-cast' : colors.applied ? 'protected-background' : 'disabled', globalEvidence, edgeColorApplied: false, seamApplied, seamWidth: smartBand || selectionFeather || (capturedOverlap ? 0 : seamApplied ? 8 : 0), selectionFeather, separateLayerMask: useSeparateMask, overlapFraction: capturedOverlap ? plan.outpaintOverlap : 0, bleed, correlation: alignment.correlation || 0, transform: alignment, color: colors, analysisWidth: aw, analysisHeight: ah } };
 }
 if (typeof module !== 'undefined' && module.exports) module.exports = { softenOutpaint, patchCanvasDimensions, outpaintSeamPolicy, smartOutpaintAlignmentError, coverSmartOutpaintExterior };

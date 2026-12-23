@@ -76,7 +76,7 @@ public sealed class FillResult {
     public string Created { get;set; }
 }
 sealed class ProcessedImages {
-    public string[] Images;
+    public string[] Images,LayerMasks;
     public string Mask,DetailAnchor,SelectionContext;
     public Dictionary<string,object> Context;
     public object[] Corrections,ColorStages;
@@ -622,6 +622,37 @@ public sealed partial class FillBar : Form {
                     if(!File.Exists(previewFile))throw new Exception("完整扩图已移动或删除。");
                 }
                 task.TrySetResult(await Task.Run(()=>VariantPreview.FullPreview(previewFile,previewMeta)));return;
+            }
+            if(path=="/v1/upscale4k"){
+                if(!initialized)throw new Exception("RECAST 正在准备界面，请稍候。");
+                if(!startupMode.AllowPaidRequests)throw new Exception("启动隔离测试不提交生图或付费请求。");
+                if(capturingReference || placing || !AcceptsNext)throw new Exception("已有读图、载入或生成任务正在执行，请稍后再试。");
+                var baseResult=results.FirstOrDefault(r=>r.Id==Json.Str(data,"resultId") && !r.Pending);
+                if(baseResult==null)throw new Exception("找不到要升 4K 的方案。");
+                string baseFile=ResultPath(baseResult);
+                if(!File.Exists(baseFile))throw new Exception("该方案图片已移动或删除，无法升 4K。");
+                byte[] baseBytes=File.ReadAllBytes(baseFile);
+                int baseW,baseH;
+                using(var ms=new MemoryStream(baseBytes,false))using(var img=System.Drawing.Image.FromStream(ms,false,true)){baseW=img.Width;baseH=img.Height;}
+                var upMeta=new Dictionary<string,object>(baseResult.Meta);
+                upMeta["global"]=true;upMeta["expand"]=false;upMeta["autoExpand"]=false;upMeta["selection"]=false;
+                upMeta["pixelWidth"]=baseW;upMeta["pixelHeight"]=baseH;
+                foreach(string k in new[]{"batchId","variant","variantCount","layerId","containerFile","containerCompName","containerCompId","fullCompId","containerSelectedComp","layerMode","containerFormat","placementState","creationId"})upMeta.Remove(k);
+                string inheritedMask=Json.Str(baseResult.Meta,"layerMaskFile");
+                if(inheritedMask.Length>0)upMeta["inheritedLayerMaskFile"]=inheritedMask;
+                string emptyMask;
+                using(var editable=new System.Drawing.Bitmap(Math.Max(1,Math.Min(baseW,64)),Math.Max(1,Math.Min(baseH,64))))
+                using(var ms=new MemoryStream()){editable.Save(ms,System.Drawing.Imaging.ImageFormat.Png);emptyMask=ApiClient.DataUrl(ms.ToArray());}
+                var frozen=new Dictionary<string,object>{{"meta",upMeta},{"image",ApiClient.DataUrl(baseBytes)},{"mask",emptyMask},{"preview",""}};
+                var upSettings=new Dictionary<string,object>(settings);
+                upSettings["resolution"]="4K";upSettings["flowithSize"]="4k";upSettings["designflowSize"]="4K";
+                string origInst=string.IsNullOrWhiteSpace(baseResult.Instruction)?"":baseResult.Instruction.Trim();
+                string upPrompt="保持当前画面的主体结构、构图、色彩、光影和标识细节完全不变，仅进行 4K 超清质感精修，大幅提升材质纹理清晰度、微细节与边缘锐度，不新增或删改任何原有内容。"+(origInst.Length>0?"（原创作意图参考："+origInst+"）":"");
+                var upData=new Dictionary<string,object>{{"prompt",upPrompt},{"mode","auto"},{"count","1"},{"countExplicit",true},{"promptMode","direct"}};
+                var _=RunGeneration(upData,frozen,"",null,upSettings,null,default(CancellationToken),null).ContinueWith(t=>{
+                    if(t.IsFaulted && t.Exception!=null)try{BeginInvoke((Action)(()=>Status("升 4K 失败："+t.Exception.GetBaseException().Message,"error")));}catch{}
+                });
+                task.TrySetResult(new{started=true,resolution="4K"});return;
             }
             if(!initialized)throw new Exception("RECAST 正在准备界面，请稍候。");
             if(!startupMode.AllowPhotoshopReads)throw new Exception("启动隔离测试不访问 Photoshop 文档。");
@@ -1802,15 +1833,15 @@ public sealed partial class FillBar : Form {
         return "返回 "+meta["nativeWidth"]+"×"+meta["nativeHeight"]+" · 回填 "+w+"×"+h+((ew<w || eh<h)?" · 含放大，建议缩小选区":"")+(warning.Length>0?" · "+warning:"");
     }
     internal static bool RetainColorStages(bool fullImage,bool stainless,string workflowId){return fullImage && (stainless || ProductWorkflow.Supports(workflowId));}
-    async Task<ProcessedImages> ProcessImages(string operation,string[] images,string mask,GenerationPlan plan,string reference=null,bool autoExpand=false,bool fullImage=false,CancellationToken cancellation=default(CancellationToken),bool retainColorStages=false) {
+    async Task<ProcessedImages> ProcessImages(string operation,string[] images,string mask,GenerationPlan plan,string reference=null,bool autoExpand=false,bool fullImage=false,CancellationToken cancellation=default(CancellationToken),bool retainColorStages=false,bool separateLayerMask=false) {
         cancellation.ThrowIfCancellationRequested();
         if(closing || IsDisposed)throw new OperationCanceledException("插件已关闭，图片处理已停止。");
         string id=Guid.NewGuid().ToString("N");var clock=System.Diagnostics.Stopwatch.StartNew();var completion=new TaskCompletionSource<ProcessedImages>();normalizers[id]=completion;
-        NormalizationLog(id,"send",new{operation=operation,fullImage=fullImage,autoExpand=autoExpand,imageCount=images==null?0:images.Length,imageLengths=(images??new string[0]).Select(x=>x==null?0:x.Length).ToArray(),maskLength=mask==null?0:mask.Length,referenceLength=reference==null?0:reference.Length,width=plan.width,height=plan.height});
+        NormalizationLog(id,"send",new{operation=operation,fullImage=fullImage,autoExpand=autoExpand,separateLayerMask=separateLayerMask,imageCount=images==null?0:images.Length,imageLengths=(images??new string[0]).Select(x=>x==null?0:x.Length).ToArray(),maskLength=mask==null?0:mask.Length,referenceLength=reference==null?0:reference.Length,width=plan.width,height=plan.height});
         using(var wait=CancellationTokenSource.CreateLinkedTokenSource(cancellation)) {
             try {
                 if(imageProcessor==null || imageProcessor.IsUnavailable){if(imageProcessor!=null)imageProcessor.Dispose();imageProcessor=new CanvasImageProcessor(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"web"),FilePath("image-processing"),NormalizationLog);}
-                var processing=imageProcessor.ProcessAsync(id,new { normalizeId=id,operation=operation,images=images,mask=mask,reference=reference,plan=plan,width=plan.width,height=plan.height,autoExpand=autoExpand,fullImage=fullImage,retainColorStages=retainColorStages },wait.Token);
+                var processing=imageProcessor.ProcessAsync(id,new { normalizeId=id,operation=operation,images=images,mask=mask,reference=reference,plan=plan,width=plan.width,height=plan.height,autoExpand=autoExpand,fullImage=fullImage,retainColorStages=retainColorStages,separateLayerMask=separateLayerMask },wait.Token);
                 var finished=await Task.WhenAny(processing,Task.Delay(60000,wait.Token));
                 cancellation.ThrowIfCancellationRequested();
                 if(finished!=processing){NormalizationLog(id,"timeout",new{elapsedMs=clock.ElapsedMilliseconds});throw new Exception("结果合成超时，未修改 PS 原图。");}
@@ -1828,7 +1859,7 @@ public sealed partial class FillBar : Form {
     }
     static ProcessedImages ReadProcessedImages(Dictionary<string,object> data){
         string error=Json.Str(data,"error");if(error.Length>0)throw new Exception(error);
-        return new ProcessedImages {Images=Json.Array(data,"images").Select(Convert.ToString).ToArray(),Mask=Json.Str(data,"mask"),DetailAnchor=Json.Str(data,"detailAnchor"),SelectionContext=Json.Str(data,"selectionContext"),Context=data.ContainsKey("context")?data["context"] as Dictionary<string,object>:null,Corrections=Json.Array(data,"corrections"),ColorStages=Json.Array(data,"colorStages"),Width=Convert.ToInt32(data["width"]),Height=Convert.ToInt32(data["height"]),EffectiveWidth=Convert.ToInt32(data["effectiveWidth"]),EffectiveHeight=Convert.ToInt32(data["effectiveHeight"])};
+        return new ProcessedImages {Images=Json.Array(data,"images").Select(Convert.ToString).ToArray(),LayerMasks=Json.Array(data,"layerMasks").Select(Convert.ToString).ToArray(),Mask=Json.Str(data,"mask"),DetailAnchor=Json.Str(data,"detailAnchor"),SelectionContext=Json.Str(data,"selectionContext"),Context=data.ContainsKey("context")?data["context"] as Dictionary<string,object>:null,Corrections=Json.Array(data,"corrections"),ColorStages=Json.Array(data,"colorStages"),Width=Convert.ToInt32(data["width"]),Height=Convert.ToInt32(data["height"]),EffectiveWidth=Convert.ToInt32(data["effectiveWidth"]),EffectiveHeight=Convert.ToInt32(data["effectiveHeight"])};
     }
     void NormalizationLog(string id,string phase,object detail){try{lock(normalizationLogLock){var path=FilePath("normalization.log");if(File.Exists(path)&&new FileInfo(path).Length>1024*1024)File.WriteAllText(path,"");File.AppendAllText(path,DateTime.UtcNow.ToString("o")+" "+SafeLog.Normalization(id,phase,detail)+Environment.NewLine);}}catch{}}
     async Task DeliverGenerated(int index,string[] images,CancellationToken token,Dictionary<string,object> delivery){
@@ -1845,7 +1876,8 @@ public sealed partial class FillBar : Form {
                         generationProgress.Complete("response",index);
                         Status(fullImage?"正在合成全图方案 "+index+"/"+count+"…":"正在匹配方案 "+index+"/"+count+" 的位置和选区边缘…","compose");
                         bool retainColorStages=RetainColorStages(fullImage,workflow!=null,Json.Str(delivery,"workflowId"));
-                        var composed=await ProcessImages("compose",images.Take(1).ToArray(),mask,plan,reference,expanding,fullImage,token,retainColorStages);
+                        bool separateLayerMask=!fullImage && !expanding && Json.Bool(meta,"selection") && workflow==null && Json.Str(meta,"creationId").Length==0;
+                        var composed=await ProcessImages("compose",images.Take(1).ToArray(),mask,plan,reference,expanding,fullImage,token,retainColorStages,separateLayerMask);
                         generationProgress.Complete("compose",index);
                         var resultMeta=new Dictionary<string,object>(meta);
                         resultMeta["requestedResolution"]=plan.label;resultMeta["requestedAspect"]=plan.aspect;resultMeta["requestedModel"]=Json.Str(snapshot,"imageModel");
@@ -1882,6 +1914,18 @@ public sealed partial class FillBar : Form {
                         if((workflow!=null || productWorkflow!=null) && Json.Str(delivery,"userPrompt").Length>0)resultInstruction+="\n"+Json.Str(delivery,"userPrompt");
                         var savedResult=new FillResult {Id=resultId,File=resultId+".png",Meta=resultMeta,Pending=Json.Str(meta,"creationId").Length==0,Instruction=resultInstruction,Prompt=currentPrompt,Created=DateTime.Now.ToString("s")};
                         string imageFile=ResultStorage.SavePng(FilePath("outputs"),batchOutputDirectory,savedResult,PngColorProfile.AsSrgb(bytes));
+                        if(separateLayerMask && composed.LayerMasks!=null && composed.LayerMasks.Length>0 && composed.LayerMasks[0].StartsWith("data:image/png;base64,",StringComparison.Ordinal)){
+                            try{
+                                byte[] maskBytes=Convert.FromBase64String(composed.LayerMasks[0].Substring(composed.LayerMasks[0].IndexOf(',')+1));
+                                string maskPath=Path.ChangeExtension(imageFile,".mask.png");
+                                File.WriteAllBytes(maskPath,maskBytes);
+                                resultMeta["layerMaskFile"]=Path.GetFileName(maskPath);
+                            }catch(Exception err){WindowStateLog("layer mask save: "+SafeLog.Error(err));}
+                        }else if(resultMeta.ContainsKey("inheritedLayerMaskFile")){
+                            string inherited=Json.Str(resultMeta,"inheritedLayerMaskFile");
+                            if(inherited.Length>0 && File.Exists(Path.Combine(Path.GetDirectoryName(imageFile),inherited)))resultMeta["layerMaskFile"]=inherited;
+                            resultMeta.Remove("inheritedLayerMaskFile");
+                        }
                         // Preserve the untouched model output for every local
                         // composition, including feathered and expanded edits.
                         byte[] rawOriginal=null;

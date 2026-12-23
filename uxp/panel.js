@@ -144,9 +144,9 @@ async function request(path, data) {
   if (!response.ok) throw new Error('本机面板连接失败（' + response.status + '）');
   const result = await response.json(); if (!result.ok) throw new Error(result.error || '切换未完成'); return result.value;
 }
-let promptGroup=null;
+let promptGroup=null,upscaling4k=false;
 function updateGroup(view,selected){
-  const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect');
+  const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect'),upscale=$('upscale-4k');
   const fallback=$('copy-fallback'),group=view.matched?(view.batchId||view.layerName||''):null;
   const prompt=view.instruction||'';
   function toggle(open){
@@ -172,7 +172,26 @@ function updateGroup(view,selected){
   protect.hidden=!view.hasFullOutpaint;protect.disabled=!view.canSelect||view.selecting||!selected;
   protect.textContent='原图保护　'+(view.unprotected?'关':'开');protect.setAttribute('aria-pressed',String(!view.unprotected));
   protect.onclick=()=>{if(selected && !protect.disabled)controller.select(selected.id,!view.unprotected);};
-  for(const action of [button,copy,protect]){
+  if(upscale){
+    const canUpscale=!!(view.matched && selected && !selected.pending && !selected.unavailable && String(view.requestedResolution||'').toUpperCase()!=='4K');
+    upscale.hidden=!canUpscale;
+    upscale.disabled=upscaling4k||!view.canSelect||view.selecting||!canUpscale;
+    text(upscale,upscaling4k?'正在启动 4K 精修…':'升 4K 精修');
+    upscale.onclick=async()=>{
+      if(upscale.disabled||!selected)return;
+      upscaling4k=true;upscale.disabled=true;text(upscale,'正在启动 4K 精修…');
+      try{
+        await request('/v1/upscale4k',{resultId:selected.id});
+        text($('status'),'已启动 4K 精修，完成后自动载入画布');$('status').hidden=false;
+      }catch(err){
+        text($('status'),err&&err.message?err.message:'启动 4K 精修失败');$('status').hidden=false;
+      }finally{
+        upscaling4k=false;if(lastView)updateGroup(lastView,lastView.matched&&lastView.items.find(i=>i.selected));
+      }
+    };
+  }
+  const actions=[button,copy,protect].concat(upscale?[upscale]:[]);
+  for(const action of actions){
     action.setAttribute('aria-disabled',String(!!action.disabled));
     action.onkeydown=event=>{if(!action.disabled && !event.repeat && (event.key==='Enter'||event.key===' ')){event.preventDefault();action.onclick();}};
   }

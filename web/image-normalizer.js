@@ -206,22 +206,22 @@ function createImageNormalizer({ request, native = false, getSmartOutpaint = () 
         }
         check(); await request('normalized', prepared); return;
       }
-      const images = [], corrections = [], colorStages = [], reference = message.reference ? await patchAwait(loadImage(message.reference), signal) : null; let nativeWidth = 0, nativeHeight = 0, effectiveWidth = 0, effectiveHeight = 0;
+      const images = [], layerMasks = [], corrections = [], colorStages = [], reference = message.reference ? await patchAwait(loadImage(message.reference), signal) : null; let nativeWidth = 0, nativeHeight = 0, effectiveWidth = 0, effectiveHeight = 0;
       check();
       for (const source of message.images) {
         const started = performance.now();
         const image = await patchAwait(loadImage(source), signal); check();
         trace('image-loaded', { milliseconds: performance.now() - started, width: image.naturalWidth, height: image.naturalHeight, mime: source.slice(0, 32) });
         const composing = performance.now();
-        const composed = await composePatch(image, mask, reference, plan, { signal, autoExpand: message.autoExpand, fullImage: message.fullImage, retainColorStages: message.retainColorStages === true, smartOutpaint: smartOutpaintInFlight || message.smartOutpaint === true || message.plan?.smartOutpaint === true, trace });
+        const composed = await composePatch(image, mask, reference, plan, { signal, autoExpand: message.autoExpand, fullImage: message.fullImage, separateLayerMask: message.separateLayerMask === true, retainColorStages: message.retainColorStages === true, smartOutpaint: smartOutpaintInFlight || message.smartOutpaint === true || message.plan?.smartOutpaint === true, trace });
         check();
         trace('patch-composed', { milliseconds: performance.now() - composing, width: composed.width, height: composed.height, pngLength: composed.image?.length || 0 });
         if (!nativeWidth) { nativeWidth = composed.width; nativeHeight = composed.height; effectiveWidth = composed.effectiveWidth; effectiveHeight = composed.effectiveHeight; }
-        images.push(composed.image); corrections.push(composed.correction);
+        images.push(composed.image); layerMasks.push(composed.layerMask || ''); corrections.push(composed.correction);
         if (message.retainColorStages === true) colorStages.push({ beforePreset: composed.beforePreset, error: composed.colorStageError, encodingMilliseconds: composed.colorStageMilliseconds });
       }
       check(); trace('post-normalized', { width: nativeWidth, height: nativeHeight });
-      await request('normalized', boundedColorStageReply({ normalizeId: message.normalizeId, images, corrections, colorStages, width: nativeWidth, height: nativeHeight, effectiveWidth, effectiveHeight }));
+      await request('normalized', boundedColorStageReply({ normalizeId: message.normalizeId, images, layerMasks, corrections, colorStages, width: nativeWidth, height: nativeHeight, effectiveWidth, effectiveHeight }));
     } catch (error) { trace('error', { error: error?.message || String(error) }); await request('normalized', { normalizeId: message.normalizeId, error: error.message, cancelled: signal.aborted }); }
     finally { if (normalizing.get(message.normalizeId) === controller) normalizing.delete(message.normalizeId); }
   }

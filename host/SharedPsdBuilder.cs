@@ -22,10 +22,22 @@ public static class SharedPsdBuilder {
     static readonly byte[] CachedSrgbIcc = LoadSrgbIcc();
 
     static byte[] LoadSrgbIcc() {
-        try {
-            string path = Path.Combine(Environment.SystemDirectory, "spool", "drivers", "color", "sRGB Color Space Profile.icm");
-            if (File.Exists(path)) return File.ReadAllBytes(path);
-        } catch { }
+        string sysColor = Path.Combine(Environment.SystemDirectory, "spool", "drivers", "color");
+        string programFiles = Environment.GetFolderPath(Environment.SpecialFolder.CommonProgramFiles);
+        string[] candidates = {
+            Path.Combine(sysColor, "sRGB Color Space Profile.icm"),
+            Path.Combine(sysColor, "sRGB_v4_ICC_preference.icc"),
+            Path.Combine(programFiles, "Adobe", "Color", "Profiles", "Recommended", "sRGB Color Space Profile.icm"),
+            Path.Combine(programFiles, "Adobe", "Color", "Profiles", "sRGB Color Space Profile.icm")
+        };
+        foreach (string path in candidates) {
+            try {
+                if (File.Exists(path)) {
+                    byte[] bytes = File.ReadAllBytes(path);
+                    if (bytes != null && bytes.Length >= 128) return bytes;
+                }
+            } catch { }
+        }
         return null;
     }
 

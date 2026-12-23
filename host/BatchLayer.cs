@@ -94,7 +94,10 @@ function validatePreview(){
         if(Convert.ToInt32(meta["containerWidth"])>30000 || Convert.ToInt32(meta["containerHeight"])>30000)throw new Exception("共享 PSD 的单边不能超过 30000 像素；生成 PNG 已保留。");
         if(File.Exists(container) && new FileInfo(container).Length>=2L*1024*1024*1024)throw new Exception("共享 PSD 已达到 2 GB 上限；生成 PNG 与已有方案已保留。");
         string temporary=Path.Combine(Path.GetDirectoryName(container),"."+Path.GetFileNameWithoutExtension(container)+"-"+Guid.NewGuid().ToString("N")+".pending.psd");
-        string script="var preview="+Json.Encode(displayProof)+",meta="+Json.Encode(meta)+",displayCompName="+Json.Encode(displayCompName??"")+",imagePath="+Json.Encode(image)+",containerPath="+Json.Encode(container)+",temporaryPath="+Json.Encode(temporary)+",layerId="+layerId+",allowed="+Json.Encode(allowedFiles)+",background="+(background?"true":"false")+";\n"+@"
+        string maskName=Json.Str(meta,"layerMaskFile");
+        string layerMaskPath=(maskName.Length>0 && Path.GetFileName(maskName)==maskName && maskName.EndsWith(".mask.png",StringComparison.OrdinalIgnoreCase))?Path.Combine(Path.GetDirectoryName(image),maskName):"";
+        if(layerMaskPath.Length>0 && !File.Exists(layerMaskPath))layerMaskPath="";
+        string script="var preview="+Json.Encode(displayProof)+",meta="+Json.Encode(meta)+",displayCompName="+Json.Encode(displayCompName??"")+",imagePath="+Json.Encode(image)+",layerMaskPath="+Json.Encode(layerMaskPath)+",containerPath="+Json.Encode(container)+",temporaryPath="+Json.Encode(temporary)+",layerId="+layerId+",allowed="+Json.Encode(allowedFiles)+",background="+(background?"true":"false")+";\n"+@"
 var previous=app.documents.length?app.activeDocument:null,doc=null;
 for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===meta.docId && app.documents[i].name===meta.docName){doc=app.documents[i];break;}
 if(!doc)throw new Error('原文档已关闭或更名，方案仍保存在本机。');
@@ -138,6 +141,26 @@ function fit(layer,bounds){
  }finally{if(oldSnap)pixelSnap(oldSnap);}
 }
 function place(file){var doc=app.activeDocument,holder=doc.artLayers.add(),holderId=holder.id;try{var p=new ActionDescriptor();p.putPath(charIDToTypeID('null'),new File(file));executeAction(charIDToTypeID('Plc '),p,DialogModes.NO);var placed=doc.activeLayer;if(placed.id!==holderId)try{holder.remove();}catch(ignoreEmptyHolder){}return placed;}catch(error){try{holder.remove();}catch(ignoreHolder){}throw error;}}
+function attachLayerMask(targetLayer,maskFile,bounds){
+ if(!maskFile)return;
+ var maskLayer=place(maskFile);
+ try{
+  fit(maskLayer,bounds);
+  var td=new ActionDescriptor(),tr=new ActionReference(),trsp=new ActionReference();
+  tr.putProperty(charIDToTypeID('Chnl'),charIDToTypeID('fsel'));td.putReference(charIDToTypeID('null'),tr);
+  trsp.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Trsp'));td.putReference(charIDToTypeID('T   '),trsp);
+  executeAction(charIDToTypeID('setd'),td,DialogModes.NO);
+  maskLayer.remove();maskLayer=null;
+  doc.activeLayer=targetLayer;
+  var mk=new ActionDescriptor(),atRef=new ActionReference();
+  mk.putClass(charIDToTypeID('Nw  '),charIDToTypeID('Chnl'));
+  atRef.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Msk '));
+  mk.putReference(charIDToTypeID('At  '),atRef);
+  mk.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('UsrM'),charIDToTypeID('RvlS'));
+  executeAction(charIDToTypeID('Mk  '),mk,DialogModes.NO);
+  doc.selection.deselect();
+ }finally{if(maskLayer)try{maskLayer.remove();}catch(ignoreMaskLayer){}}
+}
 "+PreviewValidation+@"
 function apply(){
  try{
@@ -150,7 +173,7 @@ function apply(){
  if(target){
   doc.activeLayer=target;
   if(!findComp(target,meta.containerCompName)){var p=new ActionDescriptor();p.putPath(charIDToTypeID('null'),new File(containerPath));executeAction(stringIDToTypeID('placedLayerReplaceContents'),p,DialogModes.NO);}
- }else{target=place(containerPath);target.name='RECAST · 生成方案';if(meta.sourceLayerId){var anchor=find(doc,meta.sourceLayerId);if(anchor && anchor.id!==target.id)target.move(anchor,ElementPlacement.PLACEBEFORE);else target.move(doc,ElementPlacement.PLACEATBEGINNING);}fit(target,meta.canvasPlacementBounds || meta.placementBounds || meta.bounds);}
+ }else{target=place(containerPath);target.name='RECAST · 生成方案';if(meta.sourceLayerId){var anchor=find(doc,meta.sourceLayerId);if(anchor && anchor.id!==target.id)target.move(anchor,ElementPlacement.PLACEBEFORE);else target.move(doc,ElementPlacement.PLACEATBEGINNING);}var placeBounds=meta.canvasPlacementBounds || meta.placementBounds || meta.bounds;fit(target,placeBounds);if(typeof layerMaskPath!=='undefined' && layerMaskPath)attachLayerMask(target,layerMaskPath,placeBounds);}
  compId=findComp(target,meta.containerCompName);if(!compId)throw new Error('生成方案不在智能对象的图层复合中。');
  var displayCompId=displayCompName?findComp(target,displayCompName):compId;if(!displayCompId)throw new Error('之前选中的方案已不可用，未切换到新方案。');
  var set=new ActionDescriptor(),ref=new ActionReference();ref.putEnumerated(charIDToTypeID('Lyr '),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));set.putReference(charIDToTypeID('null'),ref);set.putInteger(stringIDToTypeID('compID'),displayCompId);executeAction(stringIDToTypeID('setPlacedLayerComp'),set,DialogModes.NO);
