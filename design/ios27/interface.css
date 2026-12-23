@@ -463,3 +463,65 @@
 :root[data-ui=ios] .env-check-item span{color:#a8b0be;font-size:11px;line-height:1.5}
 :root[data-ui=ios][data-theme=light] .env-check-item{border-color:rgba(17,24,39,.08);background:rgba(17,24,39,.025)}
 :root[data-ui=ios][data-theme=light] .env-check-item span{color:#5a6270}
+
+/* v1.3.8 6-Principle Fluid Motion System (Rhythm, Weight, Stagger, Follow-through, Instant, Restrained Spring) */
+:root[data-ui=ios]{
+  --motion-fast:130ms;
+  --motion-mid:220ms;
+  --motion-heavy:280ms;
+  --ease-instant:cubic-bezier(.22,1,.36,1);
+  --ease-spring:cubic-bezier(.34,1.38,.64,1);
+}
+@keyframes recastStaggerRise{
+  from{opacity:0;transform:translateY(6px) scale(.985)}
+  to{opacity:1;transform:translateY(0) scale(1)}
+}
+@keyframes recastPanelSettle{
+  from{opacity:0;transform:translateY(8px)}
+  to{opacity:1;transform:translateY(0)}
+}
+/* 1. Rhythm & 2. Weight: fast press squat on light buttons, restrained spring on release */
+:root[data-ui=ios] button,:root[data-ui=ios] .skill-choice,:root[data-ui=ios] .settings-subpage-link{
+  transition:transform var(--motion-fast) var(--ease-instant),background-color var(--motion-fast) var(--ease-instant),border-color var(--motion-fast) var(--ease-instant),color var(--motion-fast) var(--ease-instant),box-shadow var(--motion-fast) var(--ease-instant);
+}
+:root[data-ui=ios] button:active:not(:disabled),:root[data-ui=ios] .skill-choice:active:not(:disabled){
+  transform:scale(.95);
+  transition-duration:75ms;
+}
+:root[data-ui=ios] #generate:active:not(:disabled){
+  transform:scale(.94);
+  transition-duration:75ms;
+}
+/* 6. Restrained Spring: only on primary CTA and compact toggle controls */
+:root[data-ui=ios] #generate{
+  transition:transform var(--motion-mid) var(--ease-spring),background-color var(--motion-fast) var(--ease-instant),box-shadow var(--motion-fast) var(--ease-instant);
+}
+:root[data-ui=ios] .composer-skills-panel:not([hidden]),:root[data-ui=ios] .taskbar-quantity-panel:not([hidden]){
+  animation:recastPanelSettle var(--motion-mid) var(--ease-instant) both;
+}
+/* 3. Stagger (35ms) on skill cards, settings links & environment check rows */
+:root[data-ui=ios] .composer-skills-panel:not([hidden]) .skill-choice{
+  animation:recastStaggerRise var(--motion-mid) var(--ease-instant) both;
+}
+:root[data-ui=ios] .composer-skills-panel:not([hidden]) .skill-choice:nth-child(1){animation-delay:0ms}
+:root[data-ui=ios] .composer-skills-panel:not([hidden]) .skill-choice:nth-child(2){animation-delay:35ms}
+:root[data-ui=ios] .composer-skills-panel:not([hidden]) .skill-choice:nth-child(3){animation-delay:70ms}
+:root[data-ui=ios] .composer-skills-panel:not([hidden]) .skill-choice:nth-child(4){animation-delay:105ms}
+:root[data-ui=ios] .composer-skills-panel:not([hidden]) .skill-choice:nth-child(5){animation-delay:140ms}
+:root[data-ui=ios] .env-check-item{
+  animation:recastStaggerRise var(--motion-mid) var(--ease-instant) both;
+}
+:root[data-ui=ios] .env-check-item:nth-child(1){animation-delay:0ms}
+:root[data-ui=ios] .env-check-item:nth-child(2){animation-delay:35ms}
+:root[data-ui=ios] .env-check-item:nth-child(3){animation-delay:70ms}
+:root[data-ui=ios] .env-check-item:nth-child(4){animation-delay:105ms}
+:root[data-ui=ios] .env-check-item:nth-child(5){animation-delay:140ms}
+/* 4. Follow-through: inner text/arrows lag 30ms behind card hover */
+:root[data-ui=ios] .settings-subpage-link i,:root[data-ui=ios] .skill-choice strong{
+  transition:transform var(--motion-fast) var(--ease-instant) 30ms;
+}
+:root[data-ui=ios] .settings-subpage-link:hover i{transform:translateX(3px)}
+:root[data-ui=ios] .skill-choice:hover strong{transform:translateX(2px)}
+:root[data-ui=ios] .settings-subpage:not([hidden]){
+  animation:recastPanelSettle var(--motion-heavy) var(--ease-instant) both;
+}

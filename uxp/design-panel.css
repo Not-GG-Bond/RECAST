@@ -41,9 +41,12 @@ body.ios :is(button,[tabindex]):focus-visible{outline:2px solid #5ba8ff;outline-
 #properties .result-preview{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:10px;cursor:zoom-in;background:#1b1b1d;height:182px}
 #properties .compare-badge{position:absolute;left:8px;top:8px;padding:2px 8px;border-radius:6px;background:rgba(10,132,255,.92);color:#fff;font-size:11px;font-weight:600;pointer-events:none;letter-spacing:.02em}
 #properties .panel-actions-bar{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-#properties .panel-actions-bar .panel-action{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;min-height:28px;border:1px solid #ffffff1a;border-radius:8px;background:#202329;color:#d6e6fa;font-size:12px;line-height:1;user-select:none}
+#properties .panel-actions-bar .panel-action{display:inline-flex;align-items:center;justify-content:center;padding:5px 10px;min-height:28px;border:1px solid #ffffff1a;border-radius:8px;background:#202329;color:#d6e6fa;font-size:12px;line-height:1;user-select:none;transition:transform 130ms cubic-bezier(.22,1,.36,1),background-color 130ms cubic-bezier(.22,1,.36,1),border-color 130ms cubic-bezier(.22,1,.36,1),color 130ms cubic-bezier(.22,1,.36,1)}
 #properties .panel-actions-bar .panel-action:hover,#properties .panel-actions-bar .panel-action:focus{border-color:#5ba8ff;background:#26303d;color:#fff}
-#properties .panel-actions-bar .panel-action:active{background:#193554}
+#properties .panel-actions-bar .panel-action:active{background:#193554;transform:scale(.95);transition-duration:75ms}
+#properties .variant-card{transition:transform 160ms cubic-bezier(.34,1.38,.64,1),border-color 130ms cubic-bezier(.22,1,.36,1)}
+#properties .variant-card:active{transform:scale(.94);transition-duration:75ms}
+#group-arrow{transition:transform 180ms cubic-bezier(.22,1,.36,1) 25ms}
 #properties .panel-actions-bar #upscale-4k{border-color:#0a84ff66;background:#0a84ff24;color:#8cc8ff;font-weight:500}
 #properties .panel-actions-bar #upscale-4k:hover{background:#0a84ff40;color:#fff}
 body.theme-light #properties .panel-actions-bar .panel-action{background:#eef1f6;border-color:#11182718;color:#252a32}
