@@ -53,7 +53,12 @@ internal sealed class NativePropertiesTransport : IDisposable {
             if(!ready || !visible || page!=session)return;
             if(path=="resize") {
                 object rbody;var rdata=message.TryGetValue("data",out rbody)?rbody as Dictionary<string,object>:null;
-                int h;if(rdata!=null && int.TryParse(Json.Str(rdata,"height"),out h) && h>=220 && h<=900 && onResize!=null)onResize(h);
+                object rawH;
+                if(rdata!=null && rdata.TryGetValue("height",out rawH) && rawH!=null && onResize!=null) {
+                    int h;
+                    try{h=Convert.ToInt32(rawH);}catch{h=0;}
+                    if(h>=220 && h<=900)onResize(h);
+                }
                 return;
             }
             if(id.Length==0 || id.Length>64)throw new Exception("属性请求编号无效");
