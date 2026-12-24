@@ -100,5 +100,22 @@ internal static class PhotoshopEditingState {
         return IndicatorFocus(state,taskbarRoot!=IntPtr.Zero && info.Focus!=IntPtr.Zero &&
             (info.Focus==taskbarRoot || IsChild(taskbarRoot,info.Focus)));
     }
+    // Selecting a layer in Photoshop's Layers panel leaves focus on OWL.Palette.
+    // For read-only ActiveLayerInfo queries from the Properties window, only yield
+    // during an active text input, caret, menu, move/resize or mouse drag.
+    internal static bool CanReadActiveLayer(uint photoshopPid){
+        if(photoshopPid==0)return true;
+        IntPtr foreground=GetForegroundWindow();uint pid;uint thread=GetWindowThreadProcessId(foreground,out pid);
+        if(foreground==IntPtr.Zero || thread==0 || pid!=photoshopPid)return true;
+        var info=new Gui{Size=Marshal.SizeOf(typeof(Gui))};
+        if(!GetGUIThreadInfo(thread,ref info))return true;
+        if((info.Flags & 30)!=0 || info.Capture!=IntPtr.Zero || info.Menu!=IntPtr.Zero || info.Move!=IntPtr.Zero)return false;
+        if(Owned(info.Caret,photoshopPid))return false;
+        if(info.Focus!=IntPtr.Zero){
+            var name=new StringBuilder(128);
+            if(GetClassName(info.Focus,name,name.Capacity)>0 && EditorClass(name.ToString()))return false;
+        }
+        return true;
+    }
 }
 }

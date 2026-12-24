@@ -558,8 +558,10 @@ public sealed partial class FillBar : Form {
         // Network generation is not a Photoshop transaction. Keep the same
         // foreground-only read/cache rule while its immutable input is in flight.
         IntPtr foreground=GetForegroundWindow();
-        if(foreground==Handle || PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid) || (nativeProperties!=null && nativeProperties.OwnsForeground(foreground))){
-            if(passive && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || PropertiesReadPolicy.Defer(true,IdleMilliseconds()) || CanvasEditing()))return new{contextDeferred=true};
+        bool ownProperties=nativeProperties!=null && nativeProperties.OwnsForeground(foreground);
+        if(foreground==Handle || ownProperties || PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid)){
+            if(passive && !ownProperties && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || (lastPropertiesContext!=null && PropertiesReadPolicy.Defer(true,IdleMilliseconds())) || !PhotoshopEditingState.CanReadActiveLayer((uint)photoshopPid)))return new{contextDeferred=true};
+            if(ownProperties && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop)))return lastPropertiesContext??(object)new{contextPending=true};
             try{if(force || lastPropertiesContext==null || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
             catch(PhotoshopBusyException){return lastPropertiesContext??(object)new{contextPending=true};}
             return lastPropertiesContext;
@@ -1116,6 +1118,10 @@ public sealed partial class FillBar : Form {
                 ()=>Task.FromResult<object>(new{ok=true,version=BuildInfo.Version,nativePropertiesProtocol=1,uiAppearance=InterfacePreferences.Get(folder),uiTheme=InterfacePreferences.GetTheme(folder),activity=Volatile.Read(ref bridgeActivitySnapshot)}),InterfacePreferences.GetTheme(folder));
             var created=nativeProperties;
             nativeProperties.InitializationFailed+=delegate(Exception error){created.Dispose();Status("生成方案窗口未能加载："+error.Message+"，可重新点击属性按钮重试。","error");};
+        }
+        propertiesContextReadAt=DateTime.MinValue;
+        if(!PropertiesLocked && startupMode.AllowPhotoshopReads && !sceneModal && canvasRead==null){
+            try{lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}catch{}
         }
         nativeProperties.Open(photoshop);
     }
