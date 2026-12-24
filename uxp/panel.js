@@ -190,7 +190,7 @@ function scheduleWindowResize() {
     } else if ($('empty') && !$('empty').hidden) {
       target = Math.max(260, Math.min(360, Math.ceil($('empty').offsetHeight + 44)));
     } else if ($('properties') && !$('properties').hidden) {
-      target = Math.max(380, Math.min(780, Math.ceil($('properties').offsetHeight + 36)));
+      target = Math.max(440, Math.min(840, Math.ceil($('properties').offsetHeight + 36)));
     }
     if (Math.abs(target - lastWindowHeight) >= 4) {
       lastWindowHeight = target;

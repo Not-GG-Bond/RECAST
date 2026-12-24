@@ -708,12 +708,12 @@ body.fill-taskbar #settings .settings-provider-row:not([hidden]){grid-template-c
    & .composer-editor .composer-send-tools button[data-symbol]::before {display:block!important;width:18px!important;height:18px!important;mask:var(--symbol) center/contain no-repeat!important;background:currentColor!important;content:''!important;margin:0!important}
    & .composer-top-actions #pin {position:absolute;top:0;left:calc(50% + 36px);z-index:4;opacity:0;width:26px;height:22px;padding:0;font-size:0!important;transition:opacity .15s}
    & .composer-top-actions:hover #pin,& #pin:is(:hover,:focus-visible,[aria-pressed=true]) {opacity:1!important}
-   & .composer-controls :is(#layer-studio-open,#properties-panel-toggle,#skills-open,#queue-open):not([hidden]) {display:inline-flex!important;align-items:center;justify-content:center;height:32px;min-width:0;flex:none;width:auto;font:500 14px/20px 'Segoe UI','Microsoft YaHei UI',sans-serif!important;border:none;background:none;box-shadow:none;color:var(--quiet);padding:0 8px;border-radius:16px;white-space:nowrap}
+   & .composer-controls :is(#layer-studio-open,#properties-panel-toggle,#skills-open):not([hidden]) {display:inline-flex!important;align-items:center;justify-content:center;height:32px;min-width:0;flex:none;width:auto;font:500 14px/20px 'Segoe UI','Microsoft YaHei UI',sans-serif!important;border:none;background:none;box-shadow:none;color:var(--quiet);padding:0 8px;border-radius:16px;white-space:nowrap}
    & #layer-studio-open svg {display:none!important}
    & .composer-controls #layer-studio-open::after {content:'智能编辑'!important;display:block!important;line-height:20px}
    & .composer-controls #layer-studio-open, & .composer-controls #properties-panel-toggle {position:relative;margin-left:8px}
    & .composer-controls #layer-studio-open::before, & .composer-controls #properties-panel-toggle::before {display:block!important;content:'';position:absolute;left:-8px;top:8px;width:1px;height:16px;background:var(--hair);mask:none}
-   & .composer-controls #queue-open {display:none!important}
+   & .composer-controls #queue-open,& .composer-controls #queue-open:not([hidden]) {display:none!important}
    & .composer-controls #composer-cost {font:400 10px/14px 'Segoe UI',sans-serif!important;font-variant-numeric:tabular-nums!important;letter-spacing:0!important;margin-left:auto;margin-right:8px;text-align:right;flex:none}
    & :is(.composer-send-tools,.composer-controls) button:is(#layer-studio-open,#properties-panel-toggle,#queue-open,#skills-open,#settings-open,#draft-clear,#editor-expand):hover {background:var(--wash)!important;color:var(--ink)!important}
    & .composer-editor #references-panel:has(.reference-card){--travel:220ms;--ease:cubic-bezier(.2,.72,.23,1);position:relative!important;display:block!important;overflow:visible!important;flex:none!important;width:57px!important;transition:width var(--travel) var(--ease)!important}

@@ -45,7 +45,7 @@ body.ios #empty p,body.ios #status{color:var(--p-muted);font-size:12px;line-heig
 #properties #count{padding:2px 8px;border-radius:999px;background:var(--p-surface);border:1px solid var(--p-line);font-size:11px;font-weight:500;font-variant-numeric:tabular-nums;color:var(--p-muted)}
 
 /* Hero Preview Stage */
-#properties .result-preview{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;border:1px solid var(--p-line);cursor:zoom-in;background:var(--p-stage);height:236px;box-shadow:0 6px 20px rgba(0,0,0,.26);transition:border-color var(--m-fast) var(--ease-instant),box-shadow var(--m-mid) var(--ease-instant)}
+#properties .result-preview{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;border:1px solid var(--p-line);cursor:zoom-in;background:var(--p-stage);height:310px;box-shadow:0 6px 20px rgba(0,0,0,.26);transition:border-color var(--m-fast) var(--ease-instant),box-shadow var(--m-mid) var(--ease-instant)}
 #properties .result-preview:hover{border-color:var(--p-line-strong);box-shadow:0 10px 26px rgba(0,0,0,.36)}
 #properties #selected-image{width:100%;height:100%;object-fit:contain;border-radius:11px;transition:transform var(--m-mid) var(--ease-instant),opacity var(--m-fast) var(--ease-instant)}
 #properties #selected-image.preview-switching{animation:recastPreviewSettle var(--m-mid) var(--ease-instant) both}

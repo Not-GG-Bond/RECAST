@@ -1,4 +1,4 @@
-﻿# RECAST 1.4.5 · Windows x64
+﻿# RECAST 1.4.6 · Windows x64
 
 [使用说明](docs/RECAST.md) · [历史技术记录（不是当前安装指南）](docs/legacy-readme.md)
 
@@ -13,13 +13,13 @@ python -B tests/test_recast_128_standalone.py --package D:/RECAST-build-cache/ne
 
 新增静态资源时同步更新 `scripts/release-assets.json`。当前使用独立完整包分发：只需将 `RECAST` 文件夹放入 Photoshop 的 `Plug-ins` 目录即可使用，无需安装任何外部 UXP / CCX 插件。
 
-## 当前版本（1.4.5）
+## 当前版本（1.4.6）
 
 - **6 项灵动 UI 动效系统（纯 View 硬件加速层）**：
   - 节奏（按钮按下 `75ms` 蓄力下压）、轻重（`130ms / 220ms / 280ms` 三档体量分层）、错峰（技能/体检列表 `35ms` 依次滑入）、跟随（卡片内文字/箭头 `30ms` 慢半拍跟进）、即时（`cubic-bezier(.22,1,.36,1)` 零拖沓可打断）、克制回弹（仅小控件与主按钮微过冲，大面板稳重无果冻感）。
 - **首轮 MVVM 清晰分层（内部改、接口不变）**：
   - 抽离 `UsageStatsService.cs` 与 `ApiDiagnosticsService.cs` 独立 Model 服务，减轻 `Program.cs` 耦合，外部接口 100% 稳定零回归。
-- **单一版本号统一**：`1.4.5`。
+- **单一版本号统一**：`1.4.6`。
 
 - **真机实操全链路打磨（PS 2026 + 真云端实测全通过）**：
   - 修复 `EnvironmentCheck` 验签公钥误报黄灯（改为校验 `updates/RECAST-Updater.exe` 与 `updates/channel.json`，健康设备 5/5 全绿）。

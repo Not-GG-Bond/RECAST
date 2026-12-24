@@ -99,7 +99,7 @@ def release_path(name):
         return True
     if '/' not in name:
         return False
-    return name.startswith(('web/', 'presets/'))
+    return name.startswith(('web/', 'presets/', 'properties/'))
 
 
 def source_files(source, private_key):
