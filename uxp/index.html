@@ -8,12 +8,16 @@
       <img id="selected-image" alt="当前生成方案完整预览">
       <div id="compare-layer" class="compare-layer" hidden>
         <img id="compare-original-img" alt="原图对比">
-        <div id="compare-divider" class="compare-divider"><span class="compare-handle" aria-hidden="true">↔</span></div>
+        <div id="compare-scrim" class="compare-scrim">
+          <span id="compare-badge" class="compare-tag left">原图</span>
+          <span id="compare-gen-tag" class="compare-tag right">生成图</span>
+        </div>
+        <div id="compare-divider" class="compare-divider"><span class="compare-chev-pair" aria-hidden="true"><span>‹</span><span>›</span></span></div>
       </div>
       <div id="stage-prev" class="stage-nav prev" role="button" tabindex="0" aria-label="上一个方案" hidden>‹</div>
       <div id="stage-next" class="stage-nav next" role="button" tabindex="0" aria-label="下一个方案" hidden>›</div>
-      <div id="stage-fullscreen" class="stage-fullscreen" role="button" tabindex="0" aria-label="放大查看完整预览" title="放大预览"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 0 1 1-1h3M13 3h3a1 1 0 0 1 1 1v3M17 13v3a1 1 0 0 1-1 1h-3M7 17H4a1 1 0 0 1-1-1v-3"/></svg></div>
-      <span id="compare-badge" class="compare-badge" hidden>原图</span>
+      <div id="stage-zoom-compare" class="stage-zoom-compare" role="button" tabindex="0" aria-label="放大态滑动对比" hidden><svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="11" rx="2"/><path d="M10 2.5v15"/><rect x="11.5" y="6.5" width="3.5" height="7" rx=".6" fill="currentColor" stroke="none"/></svg><span id="zoom-compare-label">滑动对比</span></div>
+      <div id="stage-fullscreen" class="stage-fullscreen" role="button" tabindex="0" aria-label="放大查看完整预览" title="放大预览"><svg class="icon-expand" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V4a1 1 0 0 1 1-1h3M13 3h3a1 1 0 0 1 1 1v3M17 13v3a1 1 0 0 1-1 1h-3M7 17H4a1 1 0 0 1-1-1v-3"/></svg><svg class="icon-close" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg></div>
       <span id="selected-label" hidden></span>
     </div>
     <div class="result-strip">
@@ -23,7 +27,7 @@
         <div id="variant-3" class="variant-card" role="button" tabindex="0" hidden><img id="variant-image-3" alt="方案 3"><span id="variant-number-3" class="variant-number">3</span><span id="variant-label-3" class="variant-label" hidden></span><span id="variant-mark-3" class="variant-selected-mark" hidden>✓</span><span id="variant-pending-3" class="pending-label" hidden>等待载入</span></div>
         <div id="variant-4" class="variant-card" role="button" tabindex="0" hidden><img id="variant-image-4" alt="方案 4"><span id="variant-number-4" class="variant-number">4</span><span id="variant-label-4" class="variant-label" hidden></span><span id="variant-mark-4" class="variant-selected-mark" hidden>✓</span><span id="variant-pending-4" class="pending-label" hidden>等待载入</span></div>
       </div>
-      <div role="button" tabindex="0" class="compare-toggle" id="compare-original" hidden><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M10 2v16"/></svg><span>滑动对比</span></div>
+      <div role="button" tabindex="0" class="compare-toggle" id="compare-original" hidden><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="14" height="11" rx="2"/><path d="M10 2.5v15"/><rect x="11.5" y="6.5" width="3.5" height="7" rx=".6" fill="currentColor" stroke="none"/></svg><span id="compare-toggle-label">滑动对比</span></div>
     </div>
     <div id="variant-pages" class="variant-pages" hidden><div id="variants-previous" class="panel-action" role="button" tabindex="0" aria-label="上一页方案">上一页</div><span id="variants-page-label" role="status"></span><div id="variants-next" class="panel-action" role="button" tabindex="0" aria-label="下一页方案">下一页</div></div>
     <div class="group-row">

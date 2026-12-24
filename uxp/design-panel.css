@@ -49,27 +49,42 @@ body.ios #empty p,body.ios #status{color:var(--p-muted);font-size:12px;line-heig
 /* 2. Giant Hero Preview Stage with < > chevrons, [ ] fullscreen & Split-Swipe Compare */
 #properties .result-preview{position:relative;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;background:var(--p-stage);height:348px;cursor:zoom-in;user-select:none;transition:box-shadow var(--m-mid) var(--ease-instant)}
 #properties .result-preview.comparing{cursor:ew-resize}
+#properties .result-preview.stage-zoomed{position:fixed;inset:8px;z-index:30;height:calc(100% - 16px);border-radius:12px;background:var(--p-stage)}
 #properties #selected-image{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none;transition:transform var(--m-mid) var(--ease-instant),opacity var(--m-fast) var(--ease-instant)}
 #properties #selected-image.preview-switching{animation:recastPreviewSettle var(--m-mid) var(--ease-instant) both}
 
-/* Split-Swipe Compare Layer */
+/* Photo-Bounded Split-Swipe Compare Layer */
 #properties .compare-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
-#properties #compare-original-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;clip-path:inset(0 var(--split-right,50%) 0 0);pointer-events:none}
-#properties .compare-divider{position:absolute;top:0;bottom:0;left:var(--split-left,50%);width:2px;margin-left:-1px;background:rgba(255,255,255,.92);box-shadow:0 0 10px rgba(0,0,0,.6);pointer-events:none}
-#properties .compare-handle{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:28px;height:28px;border-radius:50%;background:rgba(24,25,29,.88);border:1.5px solid rgba(255,255,255,.92);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.45)}
-#properties .compare-badge{position:absolute;left:10px;top:10px;z-index:4;padding:3px 9px;border-radius:999px;background:rgba(16,17,20,.78);border:1px solid rgba(255,255,255,.16);color:#fff;font-size:11px;font-weight:500;pointer-events:none;animation:recastBadgeDrop var(--m-fast) var(--ease-spring) both}
+#properties #compare-original-img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;clip-path:inset(0 var(--split-right-px,50%) 0 0);pointer-events:none}
+#properties .compare-scrim{position:absolute;left:var(--photo-left,0px);width:var(--photo-width,100%);bottom:0;height:36px;background:linear-gradient(to top,rgba(20,19,24,.58),rgba(20,19,24,0));pointer-events:none}
+#properties .compare-tag{position:absolute;bottom:9px;font-size:11px;font-weight:600;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.55);pointer-events:none;transition:opacity 120ms ease}
+#properties .compare-tag.left{left:9px}
+#properties .compare-tag.right{right:9px}
+#properties .compare-tag.fade-out{opacity:0}
+#properties .compare-divider{position:absolute;top:0;bottom:0;left:var(--split-x,50%);width:1.5px;margin-left:-.75px;background:#fff;box-shadow:0 0 6px rgba(0,0,0,.55);pointer-events:none}
+#properties .compare-chev-pair{position:absolute;bottom:8px;left:0;transform:translateX(-50%);display:flex;align-items:center;gap:10px;color:#fff;font-size:13px;font-weight:600;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.65);pointer-events:none}
 
 /* Left/Right Stage Navigation Chevrons */
-#properties .stage-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:30px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:rgba(255,255,255,.62);font-size:24px;line-height:1;cursor:pointer;transition:color var(--m-fast) var(--ease-instant),background-color var(--m-fast) var(--ease-instant),transform var(--m-fast) var(--ease-instant)}
+#properties .stage-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:30px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:rgba(255,255,255,.62);font-size:24px;line-height:1;cursor:pointer;transition:color var(--m-fast) var(--ease-instant),opacity var(--m-fast) var(--ease-instant),background-color var(--m-fast) var(--ease-instant)}
 #properties .stage-nav.prev{left:6px}
 #properties .stage-nav.next{right:6px}
 #properties .stage-nav:hover{color:#fff;background:rgba(255,255,255,.08)}
 #properties .stage-nav:active{transform:translateY(-50%) scale(.9);transition-duration:75ms}
+#properties .result-preview.comparing .stage-nav,#properties .result-preview.stage-zoomed .stage-nav{opacity:0;pointer-events:none}
 
-/* Top-Right Fullscreen Icon */
-#properties .stage-fullscreen{position:absolute;top:10px;right:10px;z-index:3;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.72);background:rgba(18,19,22,.45);cursor:pointer;transition:color var(--m-fast) var(--ease-instant),background-color var(--m-fast) var(--ease-instant),transform var(--m-fast) var(--ease-instant)}
-#properties .stage-fullscreen:hover{color:#fff;background:rgba(255,255,255,.14)}
+/* Zoomed-State Floating Compare Toggle + Top-Right Fullscreen/Close */
+#properties .stage-zoom-compare{display:none;position:absolute;top:10px;left:10px;z-index:5;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;background:rgba(24,25,29,.78);border:1px solid rgba(255,255,255,.16);color:#f0f2f6;font-size:12px;font-weight:500;cursor:pointer;user-select:none;transition:background-color var(--m-fast) var(--ease-instant),color var(--m-fast) var(--ease-instant),transform var(--m-fast) var(--ease-instant)}
+#properties .result-preview.stage-zoomed .stage-zoom-compare:not([hidden]){display:inline-flex}
+#properties .stage-zoom-compare:hover{background:rgba(46,48,56,.92)}
+#properties .stage-zoom-compare:active{transform:scale(.95);transition-duration:75ms}
+#properties .stage-zoom-compare.active{background:rgba(51,69,90,.92);border-color:rgba(121,186,255,.45);color:#79baff}
+
+#properties .stage-fullscreen{position:absolute;top:10px;right:10px;z-index:5;width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.78);background:rgba(18,19,22,.62);cursor:pointer;transition:color var(--m-fast) var(--ease-instant),background-color var(--m-fast) var(--ease-instant),transform var(--m-fast) var(--ease-instant)}
+#properties .stage-fullscreen:hover{color:#fff;background:rgba(255,255,255,.16)}
 #properties .stage-fullscreen:active{transform:scale(.92);transition-duration:75ms}
+#properties .stage-fullscreen .icon-close{display:none}
+#properties .result-preview.stage-zoomed .stage-fullscreen .icon-expand{display:none}
+#properties .result-preview.stage-zoomed .stage-fullscreen .icon-close{display:block}
 
 /* 3. Thumbnail Strip + Clean 滑动对比 Toggle */
 #properties .result-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 14px}

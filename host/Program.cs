@@ -552,17 +552,27 @@ public sealed partial class FillBar : Form {
     object PropertiesView(Dictionary<string,object> context){if(gallery==null)gallery=new VariantGallery(FilePath("outputs"));var view=Json.Object(Json.Encode(LayerProperties.View(results,context,gallery,!PropertiesLocked)));view["uiAppearance"]=InterfacePreferences.Get(folder);view["uiTheme"]=InterfacePreferences.GetTheme(folder);return view;}
     Dictionary<string,object> lastPropertiesContext;
     DateTime propertiesContextReadAt=DateTime.MinValue;
+    string lastPropertiesPsTitle="";
+    bool wasOwnPropertiesForeground;
     object ReadPropertiesContext(bool passive=true,bool force=false){
         if(!initialized || PropertiesLocked)return new{contextPending=true};
         if(!startupMode.AllowPhotoshopReads)return null;
-        // Network generation is not a Photoshop transaction. Keep the same
-        // foreground-only read/cache rule while its immutable input is in flight.
+        // Network generation is not a Photoshop transaction. Never poll DoJavaScript
+        // periodically while the user works in Photoshop (it flickers PS's contextual taskbar).
+        // Only query ActiveLayerInfo on explicit force, first load, PS window title change,
+        // or when focus enters the RECAST Properties window.
         IntPtr foreground=GetForegroundWindow();
         bool ownProperties=nativeProperties!=null && nativeProperties.OwnsForeground(foreground);
+        bool enteredProperties=ownProperties && !wasOwnPropertiesForeground;
+        wasOwnPropertiesForeground=ownProperties;
         if(foreground==Handle || ownProperties || PhotoshopRedrawScope.PhotoshopForeground(foreground,photoshop,(uint)photoshopPid)){
+            string psTitle=PhotoshopWindow.Title(photoshop)??"";
+            bool titleChanged=psTitle.Length>0 && psTitle!=lastPropertiesPsTitle;
+            bool needRead=force || lastPropertiesContext==null || titleChanged || enteredProperties;
+            if(!needRead)return lastPropertiesContext;
             if(passive && !ownProperties && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop) || (lastPropertiesContext!=null && PropertiesReadPolicy.Defer(true,IdleMilliseconds())) || !PhotoshopEditingState.CanReadActiveLayer((uint)photoshopPid)))return new{contextDeferred=true};
             if(ownProperties && (sceneModal || canvasRead!=null || !IsWindowEnabled(photoshop)))return lastPropertiesContext??(object)new{contextPending=true};
-            try{if(force || lastPropertiesContext==null || DateTime.UtcNow-propertiesContextReadAt>TimeSpan.FromMilliseconds(750)){lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}}
+            try{lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;lastPropertiesPsTitle=psTitle;}
             catch(PhotoshopBusyException){return lastPropertiesContext??(object)new{contextPending=true};}
             return lastPropertiesContext;
         }
@@ -695,7 +705,7 @@ public sealed partial class FillBar : Form {
             LayerProperties.RememberChoice(siblings,chosen,current,Json.Bool(data,"unprotected"));
             foreach(var sibling in siblings)sibling.Selected=sibling.Id==chosen.Id;SaveResults();
             propertiesContextReadAt=DateTime.MinValue;
-            var selectedContext=FillCapture.ActiveLayerInfo();lastPropertiesContext=selectedContext;propertiesContextReadAt=DateTime.UtcNow;
+            var selectedContext=FillCapture.ActiveLayerInfo();lastPropertiesContext=selectedContext;propertiesContextReadAt=DateTime.UtcNow;lastPropertiesPsTitle=PhotoshopWindow.Title(photoshop)??"";
             placing=false;propertiesWrite=false;UpdateBridgeActivity();
             if(job==null)Status("已切换到方案 "+VariantGallery.Number(chosen),"complete");
             task.TrySetResult(PropertiesView(selectedContext));
@@ -1119,9 +1129,9 @@ public sealed partial class FillBar : Form {
             var created=nativeProperties;
             nativeProperties.InitializationFailed+=delegate(Exception error){created.Dispose();Status("生成方案窗口未能加载："+error.Message+"，可重新点击属性按钮重试。","error");};
         }
-        propertiesContextReadAt=DateTime.MinValue;
+        propertiesContextReadAt=DateTime.MinValue;lastPropertiesPsTitle="";
         if(!PropertiesLocked && startupMode.AllowPhotoshopReads && !sceneModal && canvasRead==null){
-            try{lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;}catch{}
+            try{lastPropertiesContext=FillCapture.ActiveLayerInfo();propertiesContextReadAt=DateTime.UtcNow;lastPropertiesPsTitle=PhotoshopWindow.Title(photoshop)??"";}catch{}
         }
         nativeProperties.Open(photoshop);
     }
