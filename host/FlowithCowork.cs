@@ -183,7 +183,7 @@ public static class FlowithCowork {
             if(aspect!="auto" && !selected.supportedAspectRatios.Contains(aspect))aspect="auto";
             string[] sizes=selected.supportedImageSizes;
             if(selected.sizesByAspect!=null && selected.sizesByAspect.ContainsKey(aspect))sizes=selected.sizesByAspect[aspect];
-            next["flowithAspect"]=aspect;next["flowithSize"]=sizes.FirstOrDefault(s=>String.Equals(s,size,StringComparison.OrdinalIgnoreCase))??sizes.FirstOrDefault(s=>String.Equals(s,"1k",StringComparison.OrdinalIgnoreCase))??sizes[0];
+            next["flowithAspect"]=aspect;next["flowithSize"]=String.Equals(size,"auto",StringComparison.OrdinalIgnoreCase)?"auto":(sizes.FirstOrDefault(s=>String.Equals(s,size,StringComparison.OrdinalIgnoreCase))??sizes.FirstOrDefault(s=>String.Equals(s,"1k",StringComparison.OrdinalIgnoreCase))??sizes[0]);
         }
         next["generationChannel"]=channel;
         ApiClient.ValidateSettings(next);

@@ -217,7 +217,7 @@ public static class DesignFlow {
         next["generationChannel"]="designflow";next["designflowModel"]=model;
         string aspect=Json.Str(next,"designflowAspect","auto"),size=Json.Str(next,"designflowSize","2K");
         if(aspect!="auto"&&!selected.capabilities.supportedAspectRatios.Contains(aspect))aspect="auto";
-        next["designflowAspect"]=aspect;next["designflowSize"]=selected.capabilities.supportedImageSizes.FirstOrDefault(s=>String.Equals(s,size,StringComparison.OrdinalIgnoreCase))??selected.capabilities.supportedImageSizes[0];
+        next["designflowAspect"]=aspect;next["designflowSize"]=String.Equals(size,"auto",StringComparison.OrdinalIgnoreCase)?"auto":(selected.capabilities.supportedImageSizes.FirstOrDefault(s=>String.Equals(s,size,StringComparison.OrdinalIgnoreCase))??selected.capabilities.supportedImageSizes[0]);
         ApiClient.ValidateSettings(next);return next;
     }
     internal static List<string> GenerateArgs(string canvas,string prompt,string model,string ratio,string size,int count,IEnumerable<string> refs,string requestId,bool dryRun){

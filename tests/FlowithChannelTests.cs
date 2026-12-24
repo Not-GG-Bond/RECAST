@@ -115,6 +115,15 @@ class FlowithChannelTests {
         Check(Json.Encode(apiSelected)==beforeFailure,"failed routing leaves persisted settings untouched");
         var apiSnap=new Dictionary<string,object>{{"imageModel","gemini-3-pro-image-preview"},{"imageProtocol","gemini"},{"geminiExtra","{}"},{"resolution","2K"}};
         Check(GenerationPlan.Create(apiSnap,1023,1023).label=="2K","original API planning remains independent of Flowith catalogue");
+        var autoModel=new FlowithModelInfo{id="banana3",supportedAspectRatios=new[]{"1:1","3:4"},supportedImageSizes=new[]{"1k","2k","4k","8k"},supportsSizing=true};
+        var autoFlow=new Dictionary<string,object>{{"generationChannel","flowith"},{"flowithModel","banana3"},{"flowithAspect","auto"},{"flowithSize","auto"}};
+        Check(GenerationPlan.Create(autoFlow,800,800,autoModel).size=="1k","Flowith auto resolution picks 1k for small canvas");
+        Check(GenerationPlan.Create(autoFlow,1600,1600,autoModel).size=="2k","Flowith auto resolution picks 2k for medium canvas");
+        Check(GenerationPlan.Create(autoFlow,3000,3000,autoModel).size=="4k","Flowith auto resolution picks 4k for large canvas and caps below 8k");
+        var desModel=new FlowithModelInfo{id="seedream",supportedAspectRatios=new[]{"1:1","3:4"},supportedImageSizes=new[]{"2K","4K"},supportsSizing=true};
+        var autoDes=new Dictionary<string,object>{{"generationChannel","designflow"},{"designflowModel","seedream"},{"designflowAspect","auto"},{"designflowSize","auto"}};
+        Check(GenerationPlan.Create(autoDes,800,800,desModel).size=="2K","DesignFlow auto resolution picks smallest supported tier when 1K unavailable");
+        Check(GenerationPlan.Create(autoDes,3000,3000,desModel).size=="4K","DesignFlow auto resolution picks 4K for large canvas");
         Console.WriteLine("TOTAL "+checks+" assertions; no network, credentials, Photoshop or clipboard accessed");return 0;
     }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}finally{FlowithCowork.Runner=null;}}
 }

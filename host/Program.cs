@@ -2137,8 +2137,8 @@ public sealed partial class FillBar : Form {
                     if(aspect!="auto" && !selected.supportedAspectRatios.Contains(aspect))throw new Exception("所选 Flowith 模型不支持该画幅比例。");
                     string[] offered=selected.supportedImageSizes;
                     if(selected.sizesByAspect!=null && aspect!="auto" && selected.sizesByAspect.ContainsKey(aspect))offered=selected.sizesByAspect[aspect];
-                    if(!offered.Contains(size,StringComparer.OrdinalIgnoreCase))throw new Exception("所选 Flowith 模型不支持该尺寸与画幅组合。");
-                    fs["flowithAspect"]=aspect;fs["flowithSize"]=offered.First(t=>String.Equals(t,size,StringComparison.OrdinalIgnoreCase));
+                    if(!String.Equals(size,"auto",StringComparison.OrdinalIgnoreCase) && !offered.Contains(size,StringComparer.OrdinalIgnoreCase))throw new Exception("所选 Flowith 模型不支持该尺寸与画幅组合。");
+                    fs["flowithAspect"]=aspect;fs["flowithSize"]=String.Equals(size,"auto",StringComparison.OrdinalIgnoreCase)?"auto":offered.First(t=>String.Equals(t,size,StringComparison.OrdinalIgnoreCase));
                 }
                 ApiClient.ValidateSettings(fs);configFile.SaveChecked(Json.Encode(fs));settings=fs;value=settings;break;
             case "channel-count":

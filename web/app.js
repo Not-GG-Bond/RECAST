@@ -616,7 +616,7 @@
       const m=window.aiFillDesignFlow?.models().find(m=>m.id===settings.designflowModel);
       if(!m)$('model').add(new Option((settings.designflowModel || '连接 DesignFlow')+' · DES','designflow:'+(settings.designflowModel || '')));
       $('model').value='designflow:'+(settings.designflowModel || '');$('model').title='DesignFlow · '+(m?.title || settings.designflowModel || '未连接');
-      $('resolution').replaceChildren();for(const size of m?.capabilities?.supportedImageSizes || [settings.designflowSize || '2K'])$('resolution').add(new Option(size,size));
+      $('resolution').replaceChildren();$('resolution').add(new Option('自动清晰度','auto'));for(const size of m?.capabilities?.supportedImageSizes || [settings.designflowSize || '2K'])if(size!=='auto')$('resolution').add(new Option(size,size));
       $('resolution').value=settings.designflowSize || '2K';
 
       $('color-preset').value=settings.colorPreset || 'none';window.aiFillSelects?.sync();return;
@@ -625,9 +625,10 @@
       if(settings.flowithModel && !list.some(m=>m.id===settings.flowithModel))$('model').add(new Option(settings.flowithModel+' · Flowith','flowith:'+settings.flowithModel));
       $('model').value='flowith:'+(settings.flowithModel || ''); $('model').title='Flowith 官方 Cowork · '+(settings.flowithModel || '');
       $('resolution').replaceChildren();
+      $('resolution').add(new Option('自动清晰度','auto'));
       const m=list.find(m=>m.id===settings.flowithModel);
       const offered=m?.sizesByAspect?.[settings.flowithAspect] || m?.supportedImageSizes;
-      for(const size of offered?.length ? offered : [settings.flowithSize || '2k']) $('resolution').add(new Option(size.toUpperCase(),size));
+      for(const size of offered?.length ? offered : [settings.flowithSize || '2k'])if(size!=='auto') $('resolution').add(new Option(size.toUpperCase(),size));
       $('resolution').value=settings.flowithSize || '2k'; $('color-preset').value=settings.colorPreset || 'none';
       if(window.aiFillSelects)window.aiFillSelects.sync(); return;
     }
@@ -1039,7 +1040,7 @@
     switching = true; referenceBusy();
     try {
       settings = await request(flowith ? 'flowith-settings' : 'designflow-settings', flowith
-        ? {flowithAspect:value, flowithSize:sizes?.includes(settings.flowithSize) ? settings.flowithSize : sizes?.[0] || settings.flowithSize}
+        ? {flowithAspect:value, flowithSize:settings.flowithSize==='auto' || sizes?.includes(settings.flowithSize) ? settings.flowithSize : sizes?.[0] || settings.flowithSize}
         : {designflowAspect:value});
       window.aiFillFlowith?.open(settings); window.aiFillDesignFlow?.open(settings);
       refreshModel();

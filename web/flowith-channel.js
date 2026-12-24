@@ -53,11 +53,12 @@
     const preferredAspect=preserveDraft&&ratios.includes(oldAspect)?oldAspect:current.flowithAspect||'auto';
     const selectedAspect=ratios.includes(preferredAspect)?preferredAspect:'auto';
     const sizes=m?.sizesByAspect?.[selectedAspect] || m?.supportedImageSizes || [];
-    const preferredSize=preserveDraft&&sizes.includes(oldSize)?oldSize:current.flowithSize||sizes[0];
+    const sizeChoices=['auto',...sizes.filter(s=>s!=='auto')];
+    const preferredSize=preserveDraft&&sizeChoices.includes(oldSize)?oldSize:current.flowithSize||sizes[0]||'auto';
     // Until the first read-only catalogue check returns, preserve the saved values.
     // The host requires a known catalogue before it can submit anything.
     choices($('flowith-aspect'), !m&&current.flowithAspect&&current.flowithAspect!=='auto'?[{value:'auto',label:'跟随画面'},current.flowithAspect]:[{value:'auto',label:'跟随画面'},...offered], !m?current.flowithAspect:selectedAspect);
-    choices($('flowith-size'), !m&&current.flowithSize?[current.flowithSize]:sizes, !m?current.flowithSize:sizes.includes(preferredSize)?preferredSize:sizes[0]);
+    choices($('flowith-size'), !m&&current.flowithSize&&current.flowithSize!=='auto'?[{value:'auto',label:'自动清晰度'},current.flowithSize]:[{value:'auto',label:'自动清晰度'},...sizes.filter(s=>s!=='auto')], !m?current.flowithSize:sizeChoices.includes(preferredSize)?preferredSize:sizeChoices[0]);
   }
   function open(settings) {
     current = settings; const channel=settings.generationChannel || 'api'; $('generation-channel').value = channel;

@@ -111,6 +111,26 @@ public sealed class GenerationPlan {
         if(maxDim<=2048 || Math.Min(width,height)<=1600)return "2K";
         return "4K";
     }
+    static string AutoRemoteSize(string[] allowedSizes,string aspect,int width,int height,double outputRatio) {
+        int index=Array.IndexOf(ratios,aspect);
+        string desired;
+        if(index>=0) {
+            if(width<=banana1K[index,0] && height<=banana1K[index,1])desired="1K";
+            else if((width<=banana2K[index,0] && height<=banana2K[index,1]) || Math.Min(width,height)<=1600)desired="2K";
+            else desired="4K";
+        } else {
+            double maxDim=Math.Max(Math.Max(width,height*outputRatio),Math.Max(height,width/outputRatio));
+            if(maxDim<=1024)desired="1K";
+            else if(maxDim<=2048 || Math.Min(width,height)<=1600)desired="2K";
+            else desired="4K";
+        }
+        string[] order=desired=="1K"?new[]{"1K","2K","4K"}:desired=="2K"?new[]{"2K","4K","1K"}:new[]{"4K","2K","1K"};
+        foreach(string candidate in order) {
+            string match=allowedSizes.FirstOrDefault(s=>String.Equals(s,candidate,StringComparison.OrdinalIgnoreCase));
+            if(match!=null)return match;
+        }
+        return allowedSizes[0];
+    }
     static double Ratio(string value) {var p=value.Split(':');double a,b;if(p.Length!=2 || !double.TryParse(p[0],out a) || !double.TryParse(p[1],out b) || a<=0 || b<=0 || double.IsInfinity(a/b) || double.IsNaN(a/b))throw new Exception("生成宽高比无效。");return a/b;}
     static Dictionary<string,object> Object(Dictionary<string,object> parent,string key) {
         object raw;if(!parent.TryGetValue(key,out raw)){var created=new Dictionary<string,object>();parent[key]=created;return created;}
@@ -124,18 +144,25 @@ public sealed class GenerationPlan {
         string remoteChannel=Json.Str(settings,"generationChannel","api"),remotePrefix=remoteChannel=="designflow"?"designflow":"flowith";
         if(remoteChannel=="flowith" || remoteChannel=="designflow") {
             if(flowithModel==null || flowithModel.supportedAspectRatios==null || flowithModel.supportedAspectRatios.Length==0 || flowithModel.supportedImageSizes==null || flowithModel.supportedImageSizes.Length==0)throw new Exception("当前渠道模型未提供可用的比例/尺寸目录，请检查连接或换模型。");
+            string configuredSize=Json.Str(settings,remotePrefix+"Size",remotePrefix=="designflow"?"2K":"2k");
+            bool autoSize=String.Equals(configuredSize,"auto",StringComparison.OrdinalIgnoreCase);
             plan.aspect=Json.Str(settings,remotePrefix+"Aspect","auto");
             if(plan.aspect=="auto"){
-                string tier=Json.Str(settings,remotePrefix+"Size",remotePrefix=="designflow"?"2K":"2k");
-                var offered=flowithModel.supportedAspectRatios.Where(r=>!String.Equals(r,"auto",StringComparison.OrdinalIgnoreCase)).Where(r=>flowithModel.sizesByAspect==null || !flowithModel.sizesByAspect.ContainsKey(r) || flowithModel.sizesByAspect[r].Contains(tier)).ToArray();
+                var offered=flowithModel.supportedAspectRatios.Where(r=>!String.Equals(r,"auto",StringComparison.OrdinalIgnoreCase)).Where(r=>autoSize || flowithModel.sizesByAspect==null || !flowithModel.sizesByAspect.ContainsKey(r) || flowithModel.sizesByAspect[r].Contains(configuredSize)).ToArray();
                 if(offered.Length==0)throw new Exception("当前渠道模型不支持所选尺寸，请重新选择。");
                 plan.aspect=offered.OrderBy(r=>Math.Abs(Math.Log(Ratio(r)/ratio))).First();
             }
-            outputRatio=Ratio(plan.aspect);plan.size=Json.Str(settings,remotePrefix+"Size",remotePrefix=="designflow"?"2K":"2k");plan.label=plan.size.ToUpperInvariant();
+            outputRatio=Ratio(plan.aspect);
             string[] allowedSizes;
             if(!flowithModel.supportedAspectRatios.Contains(plan.aspect))throw new Exception("当前渠道模型不支持比例 "+plan.aspect+"，请重新选择。");
             if(flowithModel.sizesByAspect==null || !flowithModel.sizesByAspect.TryGetValue(plan.aspect,out allowedSizes))allowedSizes=flowithModel.supportedImageSizes;
-            if(!allowedSizes.Contains(plan.size))throw new Exception("当前渠道模型的 "+plan.aspect+" 比例不支持尺寸 "+plan.size+"，请重新选择。");
+            if(autoSize){
+                plan.size=AutoRemoteSize(allowedSizes,plan.aspect,width,height,outputRatio);
+            } else {
+                plan.size=configuredSize;
+                if(!allowedSizes.Contains(plan.size))throw new Exception("当前渠道模型的 "+plan.aspect+" 比例不支持尺寸 "+plan.size+"，请重新选择。");
+            }
+            plan.label=plan.size.ToUpperInvariant();
         } else if(Json.Str(settings,"imageProtocol")=="gemini") {
             var extra=Json.Object(Json.Str(settings,"geminiExtra","{}"));var generation=Object(extra,"generationConfig");var config=Object(generation,"imageConfig");
             plan.aspect=Json.Str(config,"aspectRatio");if(plan.aspect.Length==0)plan.aspect=ratios.OrderBy(r=>Math.Abs(Math.Log(Ratio(r)/ratio))).First();
