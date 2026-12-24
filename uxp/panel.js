@@ -288,7 +288,13 @@ function render(view) {
   const previewImage = $('selected-image');
   previewImage.hidden = !preview || !preview.thumbnail;
   if (preview) {
+    const prevSrc = previewImage.getAttribute('src') || '';
     attribute(previewImage, 'src', preview.thumbnail); attribute(previewImage, 'alt', (preview.label || '方案 ' + preview.number) + ' · 完整预览');
+    if (prevSrc && prevSrc !== preview.thumbnail && previewImage.classList) {
+      previewImage.classList.remove('preview-switching');
+      void previewImage.offsetWidth;
+      previewImage.classList.add('preview-switching');
+    }
     text($('selected-label'), preview.thumbnail ? (preview.label || '方案 ' + preview.number) : '暂无预览');
   } else { previewImage.removeAttribute('src'); text($('selected-label'), '方案生成后将在这里显示'); }
   $('selected-label').hidden=!previewImage.hidden;

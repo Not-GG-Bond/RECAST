@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -10,24 +11,42 @@ using Microsoft.Web.WebView2.WinForms;
 namespace PSAICanvas {
 // This window owns presentation, not a second result store or Photoshop writer.
 public sealed class NativePropertiesWindow : Form {
+    [DllImport("dwmapi.dll")]static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
     const string Page=NativePropertiesTransport.Page;
     readonly WebView2 web=new WebView2();
     readonly string assets,data;
     readonly NativePropertiesTransport transport;
     readonly HashSet<ulong> blockedNavigations=new HashSet<ulong>();
+    string currentTheme="dark";
     bool dead;
     public bool Ready {get{return transport.Ready;}}
     public event Action<Exception> InitializationFailed;
     public NativePropertiesWindow(string assetFolder,string dataFolder,Func<string,Dictionary<string,object>,Task<object>> dispatcher,Func<Task<object>> healthReader,string theme="dark") {
         if(dispatcher==null || healthReader==null)throw new ArgumentNullException("dispatcher/healthReader");
         assets=Path.GetFullPath(assetFolder);data=Path.GetFullPath(dataFolder);
+        currentTheme=theme=="light"?"light":"dark";
         transport=new NativePropertiesTransport(dispatcher,healthReader,Post);
-        Text="RECAST · 生成方案";ClientSize=new Size(360,720);MinimumSize=new Size(280,400);
-        ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=theme=="light"?Color.White:Color.FromArgb(48,49,50);
+        Text="RECAST 属性";ShowIcon=false;ClientSize=new Size(344,620);MinimumSize=new Size(288,420);
+        ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=currentTheme=="light"?Color.FromArgb(244,245,247):Color.FromArgb(28,29,32);
         web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
-        Load+=async delegate{await Initialize();};
+        HandleCreated+=delegate{ApplyWindowChrome(currentTheme);};
+        Load+=async delegate{ApplyWindowChrome(currentTheme);await Initialize();};
         VisibleChanged+=delegate{transport.SetVisible(Visible);};
         FormClosed+=delegate{dead=true;transport.Dispose();web.Dispose();};
+    }
+    void ApplyWindowChrome(string theme) {
+        if(dead || IsDisposed || !IsHandleCreated)return;
+        try {
+            bool dark=theme!="light";
+            int useDark=dark?1:0;
+            DwmSetWindowAttribute(Handle,20,ref useDark,sizeof(int));
+            int caption=dark?0x00201D1C:0x00F7F5F4;
+            DwmSetWindowAttribute(Handle,35,ref caption,sizeof(int));
+            int border=dark?0x00363330:0x00DCDCE0;
+            DwmSetWindowAttribute(Handle,34,ref border,sizeof(int));
+            int corner=2;
+            DwmSetWindowAttribute(Handle,33,ref corner,sizeof(int));
+        }catch{}
     }
     sealed class WindowOwner:IWin32Window {
         readonly IntPtr handle;
@@ -42,8 +61,10 @@ public sealed class NativePropertiesWindow : Form {
     public bool OwnsForeground(IntPtr foreground){return !dead && Visible && IsHandleCreated && foreground==Handle;}
     public void UpdateTheme(string theme) {
         if(dead || IsDisposed)return;
-        var next=theme=="light"?Color.White:Color.FromArgb(48,49,50);
+        currentTheme=theme=="light"?"light":"dark";
+        var next=currentTheme=="light"?Color.FromArgb(244,245,247):Color.FromArgb(28,29,32);
         BackColor=next;
+        ApplyWindowChrome(currentTheme);
         try{if(!web.IsDisposed)web.DefaultBackgroundColor=next;}catch(InvalidOperationException){}
     }
     protected override void Dispose(bool disposing) {
