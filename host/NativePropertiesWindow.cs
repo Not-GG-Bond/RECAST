@@ -17,6 +17,9 @@ public sealed class NativePropertiesWindow : Form {
     readonly string assets,data;
     readonly NativePropertiesTransport transport;
     readonly HashSet<ulong> blockedNavigations=new HashSet<ulong>();
+    readonly Timer heightTimer=new Timer{Interval=15};
+    int animStartHeight,animTargetHeight;
+    DateTime animStartTime;
     string currentTheme="dark";
     bool dead;
     public bool Ready {get{return transport.Ready;}}
@@ -25,14 +28,39 @@ public sealed class NativePropertiesWindow : Form {
         if(dispatcher==null || healthReader==null)throw new ArgumentNullException("dispatcher/healthReader");
         assets=Path.GetFullPath(assetFolder);data=Path.GetFullPath(dataFolder);
         currentTheme=theme=="light"?"light":"dark";
-        transport=new NativePropertiesTransport(dispatcher,healthReader,Post);
-        Text="RECAST 属性";ShowIcon=false;ClientSize=new Size(344,620);MinimumSize=new Size(288,420);
+        transport=new NativePropertiesTransport(dispatcher,healthReader,Post,AnimateClientHeight);
+        Text="RECAST 属性";ShowIcon=false;ClientSize=new Size(344,468);MinimumSize=new Size(288,250);
         ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=currentTheme=="light"?Color.FromArgb(244,245,247):Color.FromArgb(28,29,32);
         web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
+        heightTimer.Tick+=OnHeightTick;
         HandleCreated+=delegate{ApplyWindowChrome(currentTheme);};
         Load+=async delegate{ApplyWindowChrome(currentTheme);await Initialize();};
         VisibleChanged+=delegate{transport.SetVisible(Visible);};
-        FormClosed+=delegate{dead=true;transport.Dispose();web.Dispose();};
+        FormClosed+=delegate{dead=true;heightTimer.Stop();heightTimer.Dispose();transport.Dispose();web.Dispose();};
+    }
+    void AnimateClientHeight(int logicalHeight) {
+        if(dead || IsDisposed || !IsHandleCreated || WindowState!=FormWindowState.Normal)return;
+        float scale=DeviceDpi>0?DeviceDpi/96f:1f;
+        int scaled=(int)Math.Round(logicalHeight*scale);
+        int maxWork=Math.Max(300,Screen.FromControl(this).WorkingArea.Height-80);
+        int target=Math.Max(MinimumSize.Height,Math.Min(maxWork,scaled));
+        if(Math.Abs(ClientSize.Height-target)<4)return;
+        animStartHeight=ClientSize.Height;
+        animTargetHeight=target;
+        animStartTime=DateTime.UtcNow;
+        if(!heightTimer.Enabled)heightTimer.Start();
+    }
+    void OnHeightTick(object sender,EventArgs e) {
+        if(dead || IsDisposed || !IsHandleCreated){heightTimer.Stop();return;}
+        double t=Math.Min(1.0,(DateTime.UtcNow-animStartTime).TotalMilliseconds/210.0);
+        double eased=1.0-Math.Pow(1.0-t,3.0);
+        int next=(int)Math.Round(animStartHeight+(animTargetHeight-animStartHeight)*eased);
+        if(ClientSize.Height!=next)ClientSize=new Size(ClientSize.Width,next);
+        if(t>=1.0){
+            heightTimer.Stop();
+            var work=Screen.FromControl(this).WorkingArea;
+            if(Bottom>work.Bottom)Top=Math.Max(work.Top,work.Bottom-Height);
+        }
     }
     void ApplyWindowChrome(string theme) {
         if(dead || IsDisposed || !IsHandleCreated)return;

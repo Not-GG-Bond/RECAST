@@ -49,7 +49,13 @@
     request(path, data) {
       return allowed.has(path) ? rpc(path, data) : Promise.reject(new Error('不支持的属性操作'));
     },
-    setup(value) { lifecycle = value; window.chrome.webview.postMessage({ path: 'ready', id: '', session, data: {} }); }
+    setup(value) { lifecycle = value; window.chrome.webview.postMessage({ path: 'ready', id: '', session, data: {} }); },
+    resizeHeight(height) {
+      if (destroyed || !shown) return;
+      const h = Math.round(Number(height) || 0);
+      if (h < 220 || h > 900) return;
+      try { window.chrome.webview.postMessage({ path: 'resize', id: '', session, data: { height: h } }); } catch {}
+    }
   };
   window.addEventListener('beforeunload', () => {
     destroyed = true; shown = false; if (lifecycle) lifecycle.destroy(); clear('属性窗已关闭');

@@ -10,14 +10,15 @@ internal sealed class NativePropertiesTransport : IDisposable {
     readonly Func<string,Dictionary<string,object>,Task<object>> dispatch;
     readonly Func<Task<object>> health;
     readonly Action<object> post;
+    readonly Action<int> onResize;
     readonly HashSet<string> active=new HashSet<string>();
     bool visible,dead,ready;
     string session="";
     long epoch;
     internal bool Ready {get{return ready && !dead;}}
-    internal NativePropertiesTransport(Func<string,Dictionary<string,object>,Task<object>> dispatcher,Func<Task<object>> healthReader,Action<object> sender) {
+    internal NativePropertiesTransport(Func<string,Dictionary<string,object>,Task<object>> dispatcher,Func<Task<object>> healthReader,Action<object> sender,Action<int> resizeHandler=null) {
         if(dispatcher==null || healthReader==null || sender==null)throw new ArgumentNullException("dispatcher/healthReader/sender");
-        dispatch=dispatcher;health=healthReader;post=sender;
+        dispatch=dispatcher;health=healthReader;post=sender;onResize=resizeHandler;
     }
     internal void SetVisible(bool value) {
         if(dead || visible==value)return;
@@ -50,6 +51,11 @@ internal sealed class NativePropertiesTransport : IDisposable {
                 Post(new{lifecycle=visible?"show":"hide"});return;
             }
             if(!ready || !visible || page!=session)return;
+            if(path=="resize") {
+                object rbody;var rdata=message.TryGetValue("data",out rbody)?rbody as Dictionary<string,object>:null;
+                int h;if(rdata!=null && int.TryParse(Json.Str(rdata,"height"),out h) && h>=220 && h<=900 && onResize!=null)onResize(h);
+                return;
+            }
             if(id.Length==0 || id.Length>64)throw new Exception("属性请求编号无效");
             key=page+":"+id;
             // Do not send a second reply for a duplicate id: it could settle

@@ -24,11 +24,13 @@ function closePreview(restoreFocus) {
   $('full-image').hidden = true;
   $('full-image').removeAttribute('src');
   if (restoreFocus && visible) $('preview-open').focus();
+  scheduleWindowResize();
 }
 async function openPreview() {
   if (!visible || !previewId || !$('full-preview').hidden) return;
   const id = previewId, revision = ++previewRevision;
   $('full-preview').hidden = false; text($('preview-message'), '正在读取完整预览…');
+  scheduleWindowResize();
   text($('preview-dimensions'), ''); $('full-image').hidden = true; $('preview-close').focus();
   try {
     const value = await request('/v1/preview', { resultId: id, ...(previewRaw ? {unprotected:true} : {}) });
@@ -175,15 +177,37 @@ async function startCompare(selected){
     text($('status'),err&&err.message?err.message:'当前方案无原图对比');$('status').hidden=false;
   }
 }
+let lastWindowHeight = 0, resizeRaf = 0;
+function scheduleWindowResize() {
+  if (!nativePlatform || typeof nativePlatform.resizeHeight !== 'function') return;
+  if (resizeRaf) cancelAnimationFrame(resizeRaf);
+  resizeRaf = requestAnimationFrame(() => {
+    resizeRaf = 0;
+    const modal = $('full-preview');
+    let target = 468;
+    if (modal && !modal.hidden) {
+      target = 620;
+    } else if ($('empty') && !$('empty').hidden) {
+      target = Math.max(260, Math.min(360, Math.ceil($('empty').offsetHeight + 44)));
+    } else if ($('properties') && !$('properties').hidden) {
+      target = Math.max(380, Math.min(780, Math.ceil($('properties').offsetHeight + 36)));
+    }
+    if (Math.abs(target - lastWindowHeight) >= 4) {
+      lastWindowHeight = target;
+      nativePlatform.resizeHeight(target);
+    }
+  });
+}
 function updateGroup(view,selected){
   const button=$('group-toggle'),body=$('group-body'),field=$('instruction'),copy=$('group-copy'),protect=$('outpaint-protect'),upscale=$('upscale-4k'),compare=$('compare-original'),reuse=$('reuse-group');
   const fallback=$('copy-fallback'),group=view.matched?(view.batchId||view.layerName||''):null;
   const prompt=view.instruction||'';
   function toggle(open){
     body.hidden=!open;copy.hidden=!open||!prompt;
-    text($('group-arrow'),open?'⌃':'⌄');attribute(button,'aria-expanded',open);
+    text($('group-arrow'),'⌄');attribute(button,'aria-expanded',open);
     button.className=open?'expanded':'';
     fallback.hidden=true;fallback.value='';field.hidden=false;text(copy,'复制');
+    scheduleWindowResize();
   }
   if(promptGroup!==group){promptGroup=group;toggle(false);stopCompare();compareCacheId='';compareCacheImg='';}
   text(field,prompt||'未记录');copy.hidden=body.hidden||!prompt;copy.disabled=!prompt;
@@ -269,7 +293,7 @@ function render(view) {
   renderKey = key;
   updateGroup(view,selected);
   $('empty').hidden = !!view.matched; $('properties').hidden = !view.matched;
-  if (!view.matched) { if (previewId) closePreview(false); previewId = ''; text($('empty-label'), view.hint + (view.error ? '\n' + view.error : '')); $('retry').hidden = !view.disconnected; return; }
+  if (!view.matched) { if (previewId) closePreview(false); previewId = ''; text($('empty-label'), view.hint + (view.error ? '\n' + view.error : '')); $('retry').hidden = !view.disconnected; scheduleWindowResize(); return; }
   const meta=[view.requestedModel,view.requestedResolution].filter(Boolean).join('  ·  ');
   text($('result-meta'),meta);$('result-meta').hidden=!meta;attribute($('result-meta'),'title',meta);
   attribute($('preview-open'),'title',(view.layerName||'生成方案')+' · 双击放大');
@@ -318,6 +342,7 @@ function render(view) {
   }
   text($('status'), view.error || view.hint || (view.selecting ? '正在切换…' : !view.canSelect ? '正在载入，稍后可选择' : view.items.length < view.total ? '方案逐张到达，已完成的方案可先选' : ''));
   $('status').hidden=!$('status').textContent;
+  scheduleWindowResize();
 }
 const controller = new ControllerType({ context, request, render });
 // Solid surfaces do not need any background canvas reads or modal pixel leases.
