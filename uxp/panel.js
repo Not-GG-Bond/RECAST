@@ -150,30 +150,45 @@ let promptGroup=null,upscaling4k=false,comparingOriginal=false,compareCacheId=''
 function stopCompare(){
   if(!comparingOriginal)return;
   comparingOriginal=false;
-  const badge=$('compare-badge'),img=$('selected-image');
+  const badge=$('compare-badge'),layer=$('compare-layer'),stage=$('preview-open'),btn=$('compare-original');
   if(badge)badge.hidden=true;
-  if(img && compareActiveThumb)attribute(img,'src',compareActiveThumb);
+  if(layer)layer.hidden=true;
+  if(stage && stage.classList)stage.classList.remove('comparing');
+  if(btn && btn.classList)btn.classList.remove('active');
+}
+function setSplitPosition(clientX){
+  const stage=$('preview-open'),layer=$('compare-layer');
+  if(!stage || !layer || !stage.getBoundingClientRect)return;
+  const rect=stage.getBoundingClientRect();
+  if(!rect.width)return;
+  const pct=Math.max(4,Math.min(96,((clientX-rect.left)/rect.width)*100));
+  layer.style.setProperty('--split-left',pct.toFixed(2)+'%');
+  layer.style.setProperty('--split-right',(100-pct).toFixed(2)+'%');
 }
 async function startCompare(selected){
-  if(!visible||!selected||comparingOriginal)return;
-  const img=$('selected-image'),badge=$('compare-badge');
-  if(!img)return;
-  compareActiveThumb=selected.thumbnail||img.getAttribute('src')||'';
+  if(!visible||!selected)return;
+  if(comparingOriginal){stopCompare();return;}
+  const layer=$('compare-layer'),origImg=$('compare-original-img'),badge=$('compare-badge'),stage=$('preview-open'),btn=$('compare-original');
+  if(!layer || !origImg)return;
   comparingOriginal=true;
-  if(compareCacheId===selected.id && compareCacheImg){
-    attribute(img,'src',compareCacheImg);
+  const activate=src=>{
+    attribute(origImg,'src',src);
+    layer.style.setProperty('--split-left','50%');
+    layer.style.setProperty('--split-right','50%');
+    layer.hidden=false;
     if(badge)badge.hidden=false;
-    return;
-  }
+    if(stage && stage.classList)stage.classList.add('comparing');
+    if(btn && btn.classList)btn.classList.add('active');
+  };
+  if(compareCacheId===selected.id && compareCacheImg){activate(compareCacheImg);return;}
   try{
     const res=await request('/v1/preview',{resultId:selected.id,original:true});
     if(res && res.image){
       compareCacheId=selected.id;compareCacheImg=res.image;
-      if(comparingOriginal){attribute(img,'src',res.image);if(badge)badge.hidden=false;}
-    }
+      if(comparingOriginal)activate(res.image);
+    }else{stopCompare();}
   }catch(err){
-    comparingOriginal=false;
-    if(badge)badge.hidden=true;
+    stopCompare();
     text($('status'),err&&err.message?err.message:'当前方案无原图对比');$('status').hidden=false;
   }
 }
@@ -190,7 +205,7 @@ function scheduleWindowResize() {
     } else if ($('empty') && !$('empty').hidden) {
       target = Math.max(260, Math.min(360, Math.ceil($('empty').offsetHeight + 44)));
     } else if ($('properties') && !$('properties').hidden) {
-      target = Math.max(440, Math.min(840, Math.ceil($('properties').offsetHeight + 36)));
+      target = Math.max(460, Math.min(860, Math.ceil($('properties').offsetHeight + 28)));
     }
     if (Math.abs(target - lastWindowHeight) >= 4) {
       lastWindowHeight = target;
@@ -212,6 +227,8 @@ function updateGroup(view,selected){
   if(promptGroup!==group){promptGroup=group;toggle(false);stopCompare();compareCacheId='';compareCacheImg='';}
   text(field,prompt||'未记录');copy.hidden=body.hidden||!prompt;copy.disabled=!prompt;
   button.onclick=()=>toggle(body.hidden);
+  const arrow=$('group-arrow');
+  if(arrow)arrow.onclick=()=>toggle(body.hidden);
   copy.onclick=async()=>{
     if(copy.disabled||copy.hidden)return;
     try{
@@ -229,12 +246,28 @@ function updateGroup(view,selected){
   if(compare){
     const canCompare=!!(view.matched && selected && !selected.pending && !selected.unavailable && selected.thumbnail);
     compare.hidden=!canCompare;compare.disabled=!canCompare;
-    compare.onpointerdown=e=>{if(!compare.disabled){e.preventDefault();startCompare(selected);}};
-    compare.onpointerup=stopCompare;compare.onpointerleave=stopCompare;compare.onpointercancel=stopCompare;
-    compare.onmousedown=e=>{if(!compare.disabled){e.preventDefault();startCompare(selected);}};
-    compare.onmouseup=stopCompare;compare.onmouseleave=stopCompare;
-    compare.onkeydown=e=>{if(!compare.disabled && !e.repeat && (e.key==='Enter'||e.key===' ')){e.preventDefault();startCompare(selected);}};
-    compare.onkeyup=stopCompare;compare.onblur=stopCompare;
+    compare.onclick=()=>{if(!compare.disabled)startCompare(selected);};
+    const stage=$('preview-open');
+    if(stage){
+      let draggingSplit=false;
+      stage.onpointerdown=e=>{if(!comparingOriginal)return;draggingSplit=true;setSplitPosition(e.clientX);if(stage.setPointerCapture)try{stage.setPointerCapture(e.pointerId);}catch{}};
+      stage.onpointermove=e=>{if(draggingSplit&&comparingOriginal)setSplitPosition(e.clientX);};
+      stage.onpointerup=()=>{draggingSplit=false;};
+      stage.onpointercancel=()=>{draggingSplit=false;};
+    }
+  }
+  const fullBtn=$('stage-fullscreen');
+  if(fullBtn){
+    fullBtn.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();openPreview();};
+  }
+  const prevBtn=$('stage-prev'),nextBtn=$('stage-next');
+  if(prevBtn && nextBtn){
+    const readyItems=view.matched?(view.items||[]).filter(i=>!i.pending&&!i.unavailable):[];
+    const curIdx=selected?readyItems.findIndex(i=>i.id===selected.id):-1;
+    const canNav=readyItems.length>1 && !!view.canSelect && !view.selecting;
+    prevBtn.hidden=!canNav;nextBtn.hidden=!canNav;
+    prevBtn.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();if(!canNav||curIdx<0)return;const target=readyItems[(curIdx-1+readyItems.length)%readyItems.length];if(target)controller.select(target.id,!!view.unprotected);};
+    nextBtn.onclick=e=>{if(e&&e.stopPropagation)e.stopPropagation();if(!canNav||curIdx<0)return;const target=readyItems[(curIdx+1)%readyItems.length];if(target)controller.select(target.id,!!view.unprotected);};
   }
   if(reuse){
     const canReuse=!!(view.matched && selected && prompt);

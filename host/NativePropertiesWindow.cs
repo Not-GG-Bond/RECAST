@@ -29,7 +29,7 @@ public sealed class NativePropertiesWindow : Form {
         assets=Path.GetFullPath(assetFolder);data=Path.GetFullPath(dataFolder);
         currentTheme=theme=="light"?"light":"dark";
         transport=new NativePropertiesTransport(dispatcher,healthReader,Post,AnimateClientHeight);
-        Text="RECAST 属性";ShowIcon=false;ClientSize=new Size(376,540);MinimumSize=new Size(300,250);
+        Text="RECAST 属性";ShowIcon=false;ClientSize=new Size(376,556);MinimumSize=new Size(300,250);
         ShowInTaskbar=false;StartPosition=FormStartPosition.CenterParent;BackColor=currentTheme=="light"?Color.FromArgb(244,245,247):Color.FromArgb(28,29,32);
         web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;Controls.Add(web);
         heightTimer.Tick+=OnHeightTick;
