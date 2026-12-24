@@ -6,7 +6,7 @@
   // Numeric request ids restart after a renderer reload. Bind every message
   // to this document, including lifecycle events from the native host.
   const session = window.crypto.randomUUID();
-  const allowed = new Set(['/v1/context', '/v1/view', '/v1/select', '/v1/preview']);
+  const allowed = new Set(['/v1/context', '/v1/view', '/v1/select', '/v1/preview', '/v1/upscale4k', '/v1/reuse']);
   let sequence = 0, lifecycle = null, shown = false, destroyed = false;
   function clear(reason) {
     for (const task of pending.values()) { clearTimeout(task.timer); task.reject(new Error(reason)); }

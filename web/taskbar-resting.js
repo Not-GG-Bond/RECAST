@@ -48,7 +48,7 @@
     if(data.busy && currentJob!==id)started=0;
     currentJob=data.busy?id:null;
     placed=!data.busy&&!pending&&data.stage==='complete'&&(hadPending||!!started)&&data.placementComplete===true;
-    activity=({layering:'分层中',capture:'读取画面',compose:'合成中',place:'载入中',download:'下载中'})[data.stage]||'生成中';
+    activity=data.stage==='generate'&&data.batchTotal>1&&data.batchLoaded>0?`生成中 ${data.batchLoaded}/${data.batchTotal}`:({layering:'分层中',capture:'读取画面',compose:'合成中',place:'载入中',download:'下载中'})[data.stage]||'生成中';
     if(data.busy && started){updateSummary();return;}
     clearTimeout(timer);clearInterval(timer);
     if(data.busy){

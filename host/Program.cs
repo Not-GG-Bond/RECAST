@@ -1145,6 +1145,9 @@ public sealed partial class FillBar : Form {
     }
     // A background return can update the queue but never replace the selected run's message.
     void ReturnStatus(string text,string nextStage){
+        if(job!=null && stage=="place" && batchTotal>1 && batchSaved<batchTotal){
+            Status("已载入 "+batchSaved+"/"+batchTotal+" 张 · 其余方案生成中…","generate");return;
+        }
         if(job!=null || (placingBatch.Length>0 && VisibleBatch().Length>0 && placingBatch!=VisibleBatch()) || stage=="error" || stage=="cancelled")Status();
         else Status(text,nextStage);
     }

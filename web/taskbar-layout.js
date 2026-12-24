@@ -325,6 +325,13 @@
   }
   studioButton.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7Z M2 12l10 5 10-5 M2 17l10 5 10-5"/></svg>';
   studioButton.onclick=()=>{closeSkills();window.openLayerStudio();};
+  const propertiesToggleButton=document.createElement('button');
+  propertiesToggleButton.type='button';propertiesToggleButton.id='properties-panel-toggle';
+  propertiesToggleButton.textContent='属性';
+  propertiesToggleButton.dataset.caption='属性';
+  propertiesToggleButton.title='打开 RECAST 属性 · 切换方案 / 对比原图 / 升 4K';
+  propertiesToggleButton.setAttribute('aria-label','打开 RECAST 属性');
+  propertiesToggleButton.onclick=()=>{closeSkills();closeOptions();resizeCommand('properties-docked-open');};
   let skillsFrame=0;
   function positionSkills(){
     if(skills.hidden)return;
@@ -607,7 +614,7 @@
     if (active) {
       move('references-panel', editor);
       move('promptMode', promptModes);
-      move('skills-open', controls);controls.append(studioButton,queue);
+      move('skills-open', controls);controls.append(studioButton,propertiesToggleButton,queue);
       move('chat-open', taskTools);taskTools.append(outpaint);
       move('grip',topActions);
       for(const [id,label] of [['canvas-copy','复制当前画面'],['pin','固定位置'],['draft-clear','清空输入'],['settings-open','设置']]){
