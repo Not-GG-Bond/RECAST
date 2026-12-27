@@ -257,12 +257,11 @@ async function composePatch(image, mask, reference, plan, options = {}) {
   if (options.fullImage === true) options = { ...options, autoExpand: false };
   const crop = sourceCrop(plan, image.naturalWidth, image.naturalHeight);
   const smartTransparentOutpaint = options.smartOutpaint === true && options.autoExpand === true && plan.manualEdgeFill !== true;
-  // Keep the returned API frame at its native/cropped pixel size. Photoshop
-  // placement already carries the document bounds separately; resizing here
-  // would throw away a native 2K/4K result before it reaches the layer. The
-  // hard mask still uses nearest-neighbour sampling to preserve its boundary.
+  // Keep native cropped pixels for soft selections and ordinary expansion.
+  // Hard selections, smart expansion and explicit source-size output need
+  // the document grid for exact mask alignment. Placement bounds are separate.
   const hardSelection = options.fullImage !== true && options.autoExpand !== true && !(Number(plan.selectionFeatherFraction) > 0);
-  const targetDims = (smartTransparentOutpaint || plan.sourceSize || crop.width > plan.width || crop.height > plan.height) ? { width: plan.width, height: plan.height } : crop;
+  const targetDims = (smartTransparentOutpaint || hardSelection || plan.sourceSize) ? { width: plan.width, height: plan.height } : crop;
   const geometry = patchCanvasDimensions(targetDims, plan, options.autoExpand === true), { width, height } = geometry;
   const canvas = document.createElement('canvas'); canvas.width = width; canvas.height = height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });

@@ -19,6 +19,19 @@ public sealed class FlowithModelInfo {
 
 public sealed class GenerationPlan {
     public int width,height,paddedWidth,paddedHeight,left,top;
+    // Validate the local frame, never the height of the parent PSB. Unknown
+    // provider dimensions are still checked by compose and SetCanvas on return.
+    public void CheckPlacementSize(bool expand,bool shared,bool documentGrid){
+        int w=width,h=height;
+        if(!documentGrid){
+            var pair=(size??"").Split('x');int a,b;
+            if(pair.Length!=2 || !int.TryParse(pair[0],out a) || !int.TryParse(pair[1],out b) || a<1 || b<1)return;
+            w=Math.Max(1,(int)Math.Floor(a*(double)width/paddedWidth+.5));h=Math.Max(1,(int)Math.Floor(b*(double)height/paddedHeight+.5));
+        }
+        long x=w+(expand?2L*(long)Math.Ceiling(2.0*w/width):0),y=h+(expand?2L*(long)Math.Ceiling(2.0*h/height):0);
+        int limit=shared?30000:32767;
+        if(x>limit || y>limit || x*y>64000000)throw new Exception("当前处理范围含扩边超过单边 "+limit+" 或 6400 万像素，未提交。请改用局部选区或较小输出。");
+    }
     public bool sourceSize,material,manualEdgeFill,applyUserPreset,smartOutpaint,objectEdit,unmaskedOutpaint;
     public double outpaintOverlap;
     public double selectionFeatherFraction;
@@ -203,7 +216,7 @@ public sealed class GenerationPlan {
             if(frameWidth*height>frameHeight*width)plan.paddedWidth=(int)((height*frameWidth+frameHeight-1)/frameHeight);
             else plan.paddedHeight=(int)((width*frameHeight+frameWidth-1)/frameWidth);
         } else if(outputRatio>ratio)plan.paddedWidth=(int)Math.Ceiling(height*outputRatio);else plan.paddedHeight=(int)Math.Ceiling(width/outputRatio);
-        if((long)plan.paddedWidth*plan.paddedHeight>64000000)throw new Exception("适配模型画幅后超过 6400 万像素，请缩小选区或分区域修改。");
+        if(plan.paddedWidth>32767 || plan.paddedHeight>32767 || (long)plan.paddedWidth*plan.paddedHeight>64000000)throw new Exception("适配模型画幅后超过单边 32767 或 6400 万像素，请缩小选区或分区域修改。");
         plan.left=(plan.paddedWidth-width)/2;plan.top=(plan.paddedHeight-height)/2;
         return plan;
     }

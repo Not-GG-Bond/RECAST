@@ -118,6 +118,27 @@ public static class VariantPreview {
             return Finish(scene,frame);
         }
     }
+    internal static bool MaskRequired(IDictionary<string,object> meta){
+        if(meta==null)return false;
+        object correction;meta.TryGetValue("correction",out correction);
+        var details=correction as IDictionary<string,object>;
+        return meta.ContainsKey("layerMaskFile") || Json.Bool(meta,"requiresLayerMask") ||
+            (details!=null && Json.Bool(details,"separateLayerMask"));
+    }
+    internal static string RequireMask(string patchFile,IDictionary<string,object> meta){
+        if(!MaskRequired(meta))return "";
+        try{
+            string path=LayerMaskPath(patchFile,meta);
+            if(path==null)throw new FileNotFoundException();
+            using(var maskStream=OpenPng(path,32767))using(var mask=Image.FromStream(maskStream,false,true)){
+                if(!Image.IsAlphaPixelFormat(mask.PixelFormat))throw new InvalidDataException();
+                using(var patch=Image.FromFile(patchFile)){
+                    if(!Json.Bool(meta,"inheritedMaskGrid") && (mask.Width!=patch.Width || mask.Height!=patch.Height))throw new InvalidDataException();
+                }
+            }
+            return path;
+        }catch(Exception ex){throw new InvalidDataException("LINK_MASK: 蒙版或图片缺失、损坏或尺寸不符，已阻止回填。请恢复原文件后重试。",ex);}
+    }
     static string LayerMaskPath(string patchFile,IDictionary<string,object> meta) {
         object raw;if(meta==null || !meta.TryGetValue("layerMaskFile",out raw) || !(raw is string))return null;
         string name=(string)raw;if(!SafeName(name) || !name.EndsWith(".mask.png",StringComparison.OrdinalIgnoreCase))return null;
@@ -126,14 +147,14 @@ public static class VariantPreview {
     }
     static Bitmap ApplyOptionalLayerMask(Image patch,string patchFile,IDictionary<string,object> meta) {
         string maskFile=LayerMaskPath(patchFile,meta);
-        if(maskFile==null)return null;
+        if(maskFile==null){if(MaskRequired(meta))throw new InvalidDataException("缺少选区蒙版，预览已暂停。");return null;}
         try {
             using(var maskStream=OpenPng(maskFile,32767))using(var mask=Image.FromStream(maskStream,false,true)) {
-                if(mask.Width!=patch.Width || mask.Height!=patch.Height)return null;
+                if(!Image.IsAlphaPixelFormat(mask.PixelFormat) || (!Json.Bool(meta,"inheritedMaskGrid") && (mask.Width!=patch.Width || mask.Height!=patch.Height)))throw new InvalidDataException();
                 var masked=new Bitmap(patch.Width,patch.Height,PixelFormat.Format32bppArgb);
                 using(var g=Graphics.FromImage(masked)){g.CompositingMode=CompositingMode.SourceCopy;g.DrawImageUnscaled(patch,0,0);}
-                using(var maskBmp=new Bitmap(mask.Width,mask.Height,PixelFormat.Format32bppArgb)) {
-                    using(var mg=Graphics.FromImage(maskBmp)){mg.CompositingMode=CompositingMode.SourceCopy;mg.DrawImageUnscaled(mask,0,0);}
+                using(var maskBmp=new Bitmap(patch.Width,patch.Height,PixelFormat.Format32bppArgb)) {
+                    using(var mg=Graphics.FromImage(maskBmp)){mg.CompositingMode=CompositingMode.SourceCopy;mg.DrawImage(mask,0,0,patch.Width,patch.Height);}
                     var rect=new Rectangle(0,0,patch.Width,patch.Height);
                     var pd=masked.LockBits(rect,ImageLockMode.ReadWrite,PixelFormat.Format32bppArgb);
                     var md=maskBmp.LockBits(rect,ImageLockMode.ReadOnly,PixelFormat.Format32bppArgb);
@@ -147,7 +168,7 @@ public static class VariantPreview {
                 }
                 return masked;
             }
-        }catch{return null;}
+        }catch(Exception ex){throw new InvalidDataException("蒙版不可用，预览已暂停。",ex);}
     }
     public static string Thumbnail(string patchFile,IDictionary<string,object> meta) {
         try {
@@ -215,7 +236,7 @@ public static class VariantPreview {
             string file=BasePath(patchFile,meta),baseName=meta==null?"":Json.Str(meta,"previewBaseFile");
             string geometry=meta==null?"":BoundsKey(meta,"previewBounds")+"|"+BoundsKey(meta,meta.ContainsKey("placementBounds")?"placementBounds":"bounds");
             foreach(string key in new[]{"docWidth","docHeight"}){object raw=null;double number;bool present=meta!=null && meta.TryGetValue(key,out raw);geometry+="|"+(!present?"missing":Number(raw,out number)?number.ToString("R",CultureInfo.InvariantCulture):"invalid");}
-            return Stamp(patchFile)+"|"+baseName+"|"+Stamp(file)+"|"+geometry;
+            return Stamp(patchFile)+"|"+MaskRequired(meta)+"|"+Stamp(LayerMaskPath(patchFile,meta))+"|"+baseName+"|"+Stamp(file)+"|"+geometry;
         }catch{return "unavailable";}
     }
 }

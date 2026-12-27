@@ -20,6 +20,9 @@ try{
  var multiple=1;try{var dr=new ActionReference();dr.putProperty(charIDToTypeID('Prpr'),stringIDToTypeID('targetLayersIDs'));dr.putEnumerated(charIDToTypeID('Dcmn'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));multiple=executeActionGet(dr).getList(stringIDToTypeID('targetLayersIDs')).count;}catch(noCount){}
  if(INCLUDELAYER && (multiple!==1 || active.typename!=='ArtLayer' || active.grouped))throw new Error('请选中一个实际移动的产品图层；多图层或剪贴组暂不能安全归属。');
  var meta={docId:source.id,docName:source.name,sourceLayerId:active.id,docWidth:w,docHeight:h,pixelWidth:w,pixelHeight:h,bounds:[0,0,w,h],selection:false,global:false,expand:false,autoExpand:false,fill:true,moveRepair:true,moveHistoryId:hid};
+ var parents=[],ancestor=active.parent;
+ while(ancestor && ancestor.typename==='LayerSet'){parents.push(ancestor.id);ancestor=ancestor.parent;}
+ meta.sourceParents=parents.join('/');
  var path=[],cursor=active;while(cursor && cursor!==source){var parent=cursor.parent;for(var i=0;i<parent.layers.length;i++)if(parent.layers[i]===cursor){path.unshift(i);break;}cursor=parent;}
  copy=source.duplicate('RECAST Move Snapshot',!INCLUDELAYER);
  if(copy.mode!==DocumentMode.RGB)copy.changeMode(ChangeMode.RGB);copy.bitsPerChannel=BitsPerChannelType.EIGHT;

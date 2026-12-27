@@ -119,7 +119,7 @@ internal static class ProfileData {
                     if(duplicate.Pending || PendingPlacement.Paused(duplicate))PendingPlacement.Stop(duplicate,"needs-review");
                     throw new InvalidDataException();
                 }
-                if((item.Pending || PendingPlacement.Paused(item)) && !PendingPlacement.ValidTarget(item)){
+                if((item.Pending || PendingPlacement.Paused(item)) && !PendingPlacement.ValidRecord(item)){
                     PendingPlacement.Stop(item,"needs-review");damaged=true;
                 }
                 foreach(var key in new[]{"docWidth","docHeight","variant","variantCount","layerId"}){

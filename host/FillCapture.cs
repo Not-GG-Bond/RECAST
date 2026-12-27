@@ -166,8 +166,18 @@ try {
   if(b[3]-b[1]<minFrame && docHeight>b[3]-b[1]){var needH=Math.min(docHeight,minFrame)-(b[3]-b[1]);var addT=Math.floor(needH/2);b[1]=Math.max(0,b[1]-addT);b[3]=Math.min(docHeight,b[1]+Math.min(docHeight,minFrame));b[1]=Math.max(0,b[3]-Math.min(docHeight,minFrame));}
  }
  if(expanding)b=[0,0,docWidth,docHeight];
- if((b[2]-b[0])*(b[3]-b[1])>64000000)throw new Error('处理范围超过 6400 万像素，请建立较小选区后使用选区修改。');
+ if(b[2]-b[0]>32767 || b[3]-b[1]>32767 || (b[2]-b[0])*(b[3]-b[1])>64000000)throw new Error('处理范围超过单边 32767 或 6400 万像素，请建立较小选区后使用选区修改。');
  var meta={docId:source.id,docName:source.name,sourceLayerId:source.activeLayer.id,docWidth:docWidth,docHeight:docHeight,bounds:b,selection:!!selected,fill:true,expand:expanding,autoExpand:expanding && !selected,global:false,pixelWidth:b[2]-b[0],pixelHeight:b[3]-b[1],cropToolReleased:cropToolReleased,sourceColorMode:sourceColorMode,sourceBitDepth:sourceBitDepth,sourceColorProfile:sourceColorProfile};
+ var parents=[],ancestor=source.activeLayer.parent;
+ while(ancestor && ancestor.typename==='LayerSet'){parents.push(ancestor.id);ancestor=ancestor.parent;}
+ meta.sourceParents=parents.join('/');
+ meta.sourceLayerName=source.activeLayer.name;
+ // Display only. Never resolve or authorize a write by these names.
+ for(var j=0;j<parents.length;j++)try{
+  var ar=new ActionReference(),ak=stringIDToTypeID('artboardEnabled');ar.putProperty(stringIDToTypeID('property'),ak);ar.putIdentifier(stringIDToTypeID('layer'),parents[j]);
+  var ad=executeActionGet(ar);if(ad.hasKey(ak)&&ad.getBoolean(ak)){var ap=source.activeLayer.parent;for(var aj=0;aj<j;aj++)ap=ap.parent;meta.sourceBoardName=ap.name;break;}
+ }catch(noBoardLabel){}
+ meta.sourceDpi=Number(source.resolution)||0;meta.sourceDepthKey=String(source.bitsPerChannel||'');
  if((RELEASESELECTION || CREATIONKIND==='selection') && selected){var historyRef=new ActionReference();historyRef.putEnumerated(charIDToTypeID('HstS'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));meta.captureHistoryId=executeActionGet(historyRef).getInteger(stringIDToTypeID('ID'));meta.selectionReleaseState='pending';}
  if(CREATIONKIND==='studio'){
   var studioHistory=new ActionReference();studioHistory.putEnumerated(charIDToTypeID('HstS'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));
@@ -308,7 +318,7 @@ finally{try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}finally{app.active
         return (Dictionary<string,object>)Run("if(!app.documents.length)return null;var d=app.activeDocument;return {docId:d.id,docName:d.name,docWidth:d.width.as('px'),docHeight:d.height.as('px')};");
     }
     public static Dictionary<string,object> ActiveLayerInfo() {
-        return (Dictionary<string,object>)Run(@"if(!app.documents.length)return null;var d=app.activeDocument,l=d.activeLayer,r=new ActionReference();r.putIdentifier(charIDToTypeID('Lyr '),l.id);var q=executeActionGet(r),file='',comp=-1;try{file=q.getObjectValue(stringIDToTypeID('smartObject')).getString(stringIDToTypeID('fileReference'));comp=q.getObjectValue(stringIDToTypeID('smartObjectMore')).getInteger(stringIDToTypeID('comp'));}catch(noFile){}var count=1;try{var dr=new ActionReference();dr.putProperty(charIDToTypeID('Prpr'),stringIDToTypeID('targetLayersIDs'));dr.putEnumerated(charIDToTypeID('Dcmn'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));count=executeActionGet(dr).getList(stringIDToTypeID('targetLayersIDs')).count;}catch(noCount){}return {docId:d.id,docName:d.name,docWidth:d.width.as('px'),docHeight:d.height.as('px'),layerId:l.id,layerName:l.name,fileReference:file,selectedCount:count,compID:comp};");
+        return (Dictionary<string,object>)Run(@"if(!app.documents.length)return null;var d=app.activeDocument,l=d.activeLayer,r=new ActionReference();r.putIdentifier(charIDToTypeID('Lyr '),l.id);var q=executeActionGet(r),file='',comp=-1;try{file=q.getObjectValue(stringIDToTypeID('smartObject')).getString(stringIDToTypeID('fileReference'));comp=q.getObjectValue(stringIDToTypeID('smartObjectMore')).getInteger(stringIDToTypeID('comp'));}catch(noFile){}var count=1;try{var dr=new ActionReference();dr.putProperty(charIDToTypeID('Prpr'),stringIDToTypeID('targetLayersIDs'));dr.putEnumerated(charIDToTypeID('Dcmn'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));count=executeActionGet(dr).getList(stringIDToTypeID('targetLayersIDs')).count;}catch(noCount){}var chain=[],p=l.parent;while(p && p.typename==='LayerSet'){chain.push(p.id);p=p.parent;}var hr=new ActionReference();hr.putEnumerated(charIDToTypeID('HstS'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));var version=executeActionGet(hr).getInteger(stringIDToTypeID('ID'));return {parentPath:chain.join('/'),historyId:version,docId:d.id,docName:d.name,docWidth:d.width.as('px'),docHeight:d.height.as('px'),layerId:l.id,layerName:l.name,fileReference:file,selectedCount:count,compID:comp};");
     }
     public static Dictionary<string,object>[] DocumentsInfo() {
         var response=(Dictionary<string,object>)Run("var documents=[],active=app.documents.length?app.activeDocument.id:0;for(var i=0;i<app.documents.length;i++){var d=app.documents[i];documents.push({docId:d.id,docName:d.name,docWidth:d.width.as('px'),docHeight:d.height.as('px'),active:d.id===active});}return {documents:documents};");
@@ -318,14 +328,12 @@ finally{try{if(copy)copy.close(SaveOptions.DONOTSAVECHANGES);}finally{app.active
         if(!meta.ContainsKey("docWidth") || !meta.ContainsKey("docHeight"))return true;
         return Convert.ToBoolean(Run("return app.documents.length && Math.abs(app.activeDocument.width.as('px')-"+Convert.ToInt32(meta["docWidth"])+")<=0.01 && Math.abs(app.activeDocument.height.as('px')-"+Convert.ToInt32(meta["docHeight"])+")<=0.01;"));
     }
-    public static int Place(string path, IDictionary<string,object> meta,bool background=false, Dictionary<string,object> displayProof=null) {
+    public static int Place(string path, IDictionary<string,object> meta,bool background=false, Dictionary<string,object> displayProof=null,string linkSession=null) {
         // Use the smart object's full transform, including transparent pixels. Visible layer
         // bounds would incorrectly enlarge an irregular masked patch to the context rectangle.
         // Declare once, before both script fragments. Never replace tokens inside
         // a document title or path after serializing the caller's values.
-        string maskName=Json.Str(meta,"layerMaskFile");
-        string layerMaskPath=(maskName.Length>0 && Path.GetFileName(maskName)==maskName && maskName.EndsWith(".mask.png",StringComparison.OrdinalIgnoreCase))?Path.Combine(Path.GetDirectoryName(path),maskName):"";
-        if(layerMaskPath.Length>0 && !File.Exists(layerMaskPath))layerMaskPath="";
+        string layerMaskPath=VariantPreview.RequireMask(path,meta);
         string script="var META="+Json.Encode(meta)+",IMAGEPATH="+Json.Encode(path)+",LAYERMASKPATH="+Json.Encode(layerMaskPath)+
             ",BACKGROUND="+Json.Encode(background)+",preview="+Json.Encode(displayProof)+";"+@"
 var previous=app.documents.length?app.activeDocument:null,doc=null;
@@ -333,82 +341,105 @@ for(var i=0;i<app.documents.length;i++)if(app.documents[i].id===META.docId && ap
 if(!doc)throw new Error('原文档已关闭或更名，结果仍保存在本机。');
 if(!BACKGROUND && doc!==previous)throw new Error('请先切回生成时的原文档。');
 if(typeof META.docWidth!=='undefined' && !(Math.abs(doc.width.as('px')-META.docWidth)<=0.01 && Math.abs(doc.height.as('px')-META.docHeight)<=0.01))throw new Error('生成期间画布尺寸发生变化，请恢复尺寸后载入，或按新画布重新生成。');
-var oldLayer=doc.activeLayer,oldChannels=doc.activeChannels,oldUnits=app.preferences.rulerUnits,oldDialogs=app.displayDialogs,selectionChannel=null,selectionStored=false,layer=null,complete=false;
-"+BatchLayer.PreviewValidation+@"
-try{
- app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;app.activeDocument=doc;
- validatePreview();
- var selected=false;try{doc.selection.bounds;selected=true;}catch(noSelection){}
- // Store the exact selection in a private alpha channel in the target. No
- // full-canvas grayscale document, conversion or document switch is needed.
- if(selected){selectionChannel=doc.channels.add();selectionChannel.name='RECAST Temporary Selection';doc.selection.store(selectionChannel,SelectionType.REPLACE);selectionStored=true;doc.activeChannels=oldChannels;}
- function transform(){var ref=new ActionReference();ref.putEnumerated(charIDToTypeID('Lyr '),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));return executeActionGet(ref).getObjectValue(stringIDToTypeID('smartObjectMore')).getList(stringIDToTypeID('transform'));}
- function pixelSnap(value){
-  var key=stringIDToTypeID('toolsPreferences'),snap=stringIDToTypeID('transformsSnapToPixels'),ref=new ActionReference();ref.putProperty(charIDToTypeID('Prpr'),key);ref.putEnumerated(charIDToTypeID('capp'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));
-  if(!arguments.length)return executeActionGet(ref).getObjectValue(key).getBoolean(snap);
-  var p=new ActionDescriptor(),settings=new ActionDescriptor();p.putReference(charIDToTypeID('null'),ref);settings.putBoolean(snap,value);p.putObject(charIDToTypeID('T   '),key,settings);executeAction(charIDToTypeID('setd'),p,DialogModes.NO);
- }
- // Place can replace the active empty layer. Give it a plugin-owned empty
- // layer so a user's later active layer is never consumed by placement.
- var holder=doc.artLayers.add(),holderId=holder.id;
- try{var d=new ActionDescriptor();d.putPath(charIDToTypeID('null'),new File(IMAGEPATH));executeAction(charIDToTypeID('Plc '),d,DialogModes.NO);if(doc.activeLayer.id!==holderId)try{holder.remove();}catch(ignoreEmptyHolder){}}
- catch(placeError){try{holder.remove();}catch(ignoreHolder){}throw placeError;}
- layer=doc.activeLayer;layer.name=META.variantCount>1?'RECAST · 方案 '+META.variant+'/'+META.variantCount:'RECAST · 生成结果';
- function findAnchor(parent,id){for(var i=0;i<parent.layers.length;i++){var candidate=parent.layers[i];if(candidate.id===id)return candidate;if(candidate.typename==='LayerSet'){var nested=findAnchor(candidate,id);if(nested)return nested;}}return null;}
- if(META.sourceLayerId){var anchor=findAnchor(doc,META.sourceLayerId);if(anchor && anchor.id!==layer.id)layer.move(anchor,ElementPlacement.PLACEBEFORE);else layer.move(doc,ElementPlacement.PLACEATBEGINNING);}
- var b=META.placementBounds || META.bounds,t=transform(),w=Math.sqrt(Math.pow(t.getDouble(2)-t.getDouble(0),2)+Math.pow(t.getDouble(3)-t.getDouble(1),2)),h=Math.sqrt(Math.pow(t.getDouble(6)-t.getDouble(0),2)+Math.pow(t.getDouble(7)-t.getDouble(1),2));
- var oldSnap=pixelSnap();
- try{
-  if(oldSnap)pixelSnap(false);
-  layer.resize((b[2]-b[0])/w*100,(b[3]-b[1])/h*100,AnchorPosition.MIDDLECENTER);
-  t=transform();layer.translate(UnitValue((b[0]+b[2]-t.getDouble(0)-t.getDouble(4))/2,'px'),UnitValue((b[1]+b[3]-t.getDouble(1)-t.getDouble(5))/2,'px'));
-  if(typeof LAYERMASKPATH!=='undefined' && LAYERMASKPATH){
-   var mh=doc.artLayers.add(),mhId=mh.id,mLayer=null;
-   try{
-    var md=new ActionDescriptor();md.putPath(charIDToTypeID('null'),new File(LAYERMASKPATH));executeAction(charIDToTypeID('Plc '),md,DialogModes.NO);
-    if(doc.activeLayer.id!==mhId)try{mh.remove();}catch(ignoreMh){}
-    mLayer=doc.activeLayer;
-    var mt=transform(),mw=Math.sqrt(Math.pow(mt.getDouble(2)-mt.getDouble(0),2)+Math.pow(mt.getDouble(3)-mt.getDouble(1),2)),mhPx=Math.sqrt(Math.pow(mt.getDouble(6)-mt.getDouble(0),2)+Math.pow(mt.getDouble(7)-mt.getDouble(1),2));
-    mLayer.resize((b[2]-b[0])/mw*100,(b[3]-b[1])/mhPx*100,AnchorPosition.MIDDLECENTER);
-    mt=transform();mLayer.translate(UnitValue((b[0]+b[2]-mt.getDouble(0)-mt.getDouble(4))/2,'px'),UnitValue((b[1]+b[3]-mt.getDouble(1)-mt.getDouble(5))/2,'px'));
-    var td=new ActionDescriptor(),tr=new ActionReference(),trsp=new ActionReference();
-    tr.putProperty(charIDToTypeID('Chnl'),charIDToTypeID('fsel'));td.putReference(charIDToTypeID('null'),tr);
-    trsp.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Trsp'));td.putReference(charIDToTypeID('T   '),trsp);
-    executeAction(charIDToTypeID('setd'),td,DialogModes.NO);
-    mLayer.remove();mLayer=null;
-    doc.activeLayer=layer;
-    var mk=new ActionDescriptor(),atRef=new ActionReference();
-    mk.putClass(charIDToTypeID('Nw  '),charIDToTypeID('Chnl'));
-    atRef.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Msk '));
-    mk.putReference(charIDToTypeID('At  '),atRef);
-    mk.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('UsrM'),charIDToTypeID('RvlS'));
-    executeAction(charIDToTypeID('Mk  '),mk,DialogModes.NO);
-    doc.selection.deselect();
-   }finally{if(mLayer)try{mLayer.remove();}catch(ignoreRmM){}else try{mh.remove();}catch(ignoreRmH){}}
-  }
- }finally{if(oldSnap)pixelSnap(oldSnap);}
- if(META.variantCount>1)layer.visible=META.variant===1;
- complete=true;
-}finally{
- if(!complete && layer){try{layer.remove();}catch(ignoreRemove){}}
- try{app.activeDocument=doc;if(selectionStored)doc.selection.load(selectionChannel,SelectionType.REPLACE);}catch(restoreSelectionError){
-  // Do not report a failed placement while leaving an unrecorded layer that
-  // would be inserted a second time by the pending-result retry.
-  if(layer)try{layer.remove();}catch(ignoreRollback){}throw restoreSelectionError;
- }finally{
-  try{doc.activeChannels=oldChannels;}catch(ignoreActiveChannels){}
-  try{if(selectionChannel)selectionChannel.remove();}catch(ignoreSelectionChannel){}
-  try{app.activeDocument=doc;doc.activeLayer=oldLayer;doc.activeChannels=oldChannels;}catch(ignoreLayer){}
-  try{if(previous)app.activeDocument=previous;}catch(ignorePrevious){}
-  app.preferences.rulerUnits=oldUnits;app.displayDialogs=oldDialogs;
- }
+var oldLayer=doc.activeLayer,oldChannels=doc.activeChannels,oldUnits=app.preferences.rulerUnits,oldDialogs=app.displayDialogs,selectionChannel=null,selectionStored=false,layer=null,before=null,complete=false,txError=null;
+"+BatchLayer.PreviewValidation+BatchLayer.TargetGuard+LinkPhotoshopTargetProbe+@"
+function findAnchor(parent,id){
+ try{if(parent===doc && doc.activeLayer && doc.activeLayer.id===id)return doc.activeLayer;}catch(noActive){}
+ for(var i=0;i<parent.layers.length;i++){var candidate=parent.layers[i];if(candidate.id===id)return candidate;if(candidate.typename==='LayerSet'){var nested=findAnchor(candidate,id);if(nested)return nested;}}
+ return null;
 }
-if(previewLayer){
- try{previewLayer.remove();}
- catch(retireError){try{layer.remove();}catch(ignoreRollback){}throw retireError;}
+function transform(){var ref=new ActionReference();ref.putEnumerated(charIDToTypeID('Lyr '),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));return executeActionGet(ref).getObjectValue(stringIDToTypeID('smartObjectMore')).getList(stringIDToTypeID('transform'));}
+function pixelSnap(value){
+ var key=stringIDToTypeID('toolsPreferences'),snap=stringIDToTypeID('transformsSnapToPixels'),ref=new ActionReference();ref.putProperty(charIDToTypeID('Prpr'),key);ref.putEnumerated(charIDToTypeID('capp'),charIDToTypeID('Ordn'),charIDToTypeID('Trgt'));
+ if(!arguments.length)return executeActionGet(ref).getObjectValue(key).getBoolean(snap);
+ var p=new ActionDescriptor(),settings=new ActionDescriptor();p.putReference(charIDToTypeID('null'),ref);settings.putBoolean(snap,value);p.putObject(charIDToTypeID('T   '),key,settings);executeAction(charIDToTypeID('setd'),p,DialogModes.NO);
+}
+try{
+ app.preferences.rulerUnits=Units.PIXELS;app.displayDialogs=DialogModes.NO;if(app.activeDocument!==doc)app.activeDocument=doc;
+ validatePreview();
+ var anchor=requireAnchor(doc,META,findAnchor);
+ if(META.linkInsert){
+  if(linkSelectedLayerCount()!==1||doc.activeLayer.id!==anchor.id||anchor.typename!=='ArtLayer')throw Error('LINK_TARGET: 当前图层已变化，未插入。');
+  if(linkHistoryId()!==META.captureHistoryId)throw Error('LINK_TARGET: 文档已修改，请重新接收。');
+  var box=null;try{box=doc.selection.bounds;}catch(noSelection){}
+  if(!!box!==(META.boundsSource==='selection'))throw Error('LINK_TARGET: 选区已变化，未插入。');
+  if(box)for(var k=0;k<4;k++)if(Math.abs(box[k].as('px')-META.bounds[k])>.01)throw Error('LINK_TARGET: 选区已变化，未插入。');
+ }
+ function applySingle(){
+  try{
+   var selected=false;try{doc.selection.bounds;selected=true;}catch(noSelection){}
+   // Store the exact selection in a private alpha channel in the target. No
+   // full-canvas grayscale document, conversion or document switch is needed.
+   if(selected){selectionChannel=doc.channels.add();selectionChannel.name='RECAST Temporary Selection';doc.selection.store(selectionChannel,SelectionType.REPLACE);selectionStored=true;doc.activeChannels=oldChannels;}
+   // Place can replace the active empty layer. Give it a plugin-owned empty
+   // layer so a user's later active layer is never consumed by placement.
+   var holder=doc.artLayers.add(),holderId=holder.id;
+   try{var d=new ActionDescriptor();d.putPath(charIDToTypeID('null'),new File(IMAGEPATH));executeAction(charIDToTypeID('Plc '),d,DialogModes.NO);if(doc.activeLayer.id!==holderId)try{holder.remove();}catch(ignoreEmptyHolder){}}
+   catch(placeError){try{holder.remove();}catch(ignoreHolder){}throw placeError;}
+   layer=doc.activeLayer;layer.name=META.linkInsert?'DesignFlow Link · 插入图片':META.variantCount>1?'DesignFlow Link · 方案 '+META.variant+'/'+META.variantCount:'DesignFlow Link · 生成结果';
+   layer.move(anchor,ElementPlacement.PLACEBEFORE);
+   var b=META.placementBounds || META.bounds,t=transform(),w=Math.sqrt(Math.pow(t.getDouble(2)-t.getDouble(0),2)+Math.pow(t.getDouble(3)-t.getDouble(1),2)),h=Math.sqrt(Math.pow(t.getDouble(6)-t.getDouble(0),2)+Math.pow(t.getDouble(7)-t.getDouble(1),2));
+   var oldSnap=pixelSnap();
+   try{
+    if(oldSnap)pixelSnap(false);
+    if(w!==b[2]-b[0] || h!==b[3]-b[1])layer.resize((b[2]-b[0])/w*100,(b[3]-b[1])/h*100,AnchorPosition.MIDDLECENTER);
+    t=transform();layer.translate(UnitValue((b[0]+b[2]-t.getDouble(0)-t.getDouble(4))/2,'px'),UnitValue((b[1]+b[3]-t.getDouble(1)-t.getDouble(5))/2,'px'));
+    if(typeof LAYERMASKPATH!=='undefined' && LAYERMASKPATH){
+     var mh=doc.artLayers.add(),mhId=mh.id,mLayer=null;
+     try{
+      var md=new ActionDescriptor();md.putPath(charIDToTypeID('null'),new File(LAYERMASKPATH));executeAction(charIDToTypeID('Plc '),md,DialogModes.NO);
+      if(doc.activeLayer.id!==mhId)try{mh.remove();}catch(ignoreMh){}
+      mLayer=doc.activeLayer;
+      var mt=transform(),mw=Math.sqrt(Math.pow(mt.getDouble(2)-mt.getDouble(0),2)+Math.pow(mt.getDouble(3)-mt.getDouble(1),2)),mhPx=Math.sqrt(Math.pow(mt.getDouble(6)-mt.getDouble(0),2)+Math.pow(mt.getDouble(7)-mt.getDouble(1),2));
+      if(mw!==b[2]-b[0] || mhPx!==b[3]-b[1])mLayer.resize((b[2]-b[0])/mw*100,(b[3]-b[1])/mhPx*100,AnchorPosition.MIDDLECENTER);
+      mt=transform();mLayer.translate(UnitValue((b[0]+b[2]-mt.getDouble(0)-mt.getDouble(4))/2,'px'),UnitValue((b[1]+b[3]-mt.getDouble(1)-mt.getDouble(5))/2,'px'));
+      var td=new ActionDescriptor(),tr=new ActionReference(),trsp=new ActionReference();
+      tr.putProperty(charIDToTypeID('Chnl'),charIDToTypeID('fsel'));td.putReference(charIDToTypeID('null'),tr);
+      trsp.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Trsp'));td.putReference(charIDToTypeID('T   '),trsp);
+      executeAction(charIDToTypeID('setd'),td,DialogModes.NO);
+      mLayer.remove();mLayer=null;
+      doc.activeLayer=layer;
+      var mk=new ActionDescriptor(),atRef=new ActionReference();
+      mk.putClass(charIDToTypeID('Nw  '),charIDToTypeID('Chnl'));
+      atRef.putEnumerated(charIDToTypeID('Chnl'),charIDToTypeID('Chnl'),charIDToTypeID('Msk '));
+      mk.putReference(charIDToTypeID('At  '),atRef);
+      mk.putEnumerated(charIDToTypeID('Usng'),charIDToTypeID('UsrM'),charIDToTypeID('RvlS'));
+      executeAction(charIDToTypeID('Mk  '),mk,DialogModes.NO);
+      doc.selection.deselect();
+     }finally{if(mLayer)try{mLayer.remove();}catch(ignoreRmM){}else try{mh.remove();}catch(ignoreRmH){}}
+    }
+   }finally{if(oldSnap)pixelSnap(oldSnap);}
+   if(META.variantCount>1)layer.visible=META.variant===1;
+   if(META.linkInsert && parentPath(layer)!==META.sourceParents)throw Error('LINK_TARGET: 插入位置偏离目标画板，已回退。');
+   if(previewLayer)previewLayer.remove();
+   if(selectionStored){doc.selection.load(selectionChannel,SelectionType.REPLACE);selectionStored=false;}
+   doc.activeChannels=oldChannels;
+   if(selectionChannel){selectionChannel.remove();selectionChannel=null;}
+   complete=true;
+  }catch(err){txError=err;throw err;}
+  finally{
+   try{if(selectionStored)doc.selection.load(selectionChannel,SelectionType.REPLACE);}catch(ignoreSelection){}
+   try{doc.activeChannels=oldChannels;}catch(ignoreActiveChannels){}
+   try{if(selectionChannel)selectionChannel.remove();selectionChannel=null;}catch(ignoreSelectionChannel){}
+  }
+ }
+ before=doc.activeHistoryState;
+ var historyLabel=META.linkInsert?'DesignFlow Link · 插入图片':META.variantCount>1?'DesignFlow Link · 方案 '+META.variant+'/'+META.variantCount:'DesignFlow Link · 生成结果';
+ try{
+  doc.suspendHistory(historyLabel,'applySingle()');
+  if(txError)throw txError;
+  if(!complete || !layer)throw new Error('单张回填未完成，已回退。');
+ }catch(error){
+  try{doc.activeHistoryState=before;}catch(ignoreRollback){if(layer)try{layer.remove();}catch(ignoreRemove){}}
+  throw error;
+ }
+}finally{
+ try{if(app.activeDocument!==doc)app.activeDocument=doc;doc.activeLayer=oldLayer;doc.activeChannels=oldChannels;}catch(ignoreLayer){}
+ try{if(previous && app.activeDocument!==previous)app.activeDocument=previous;}catch(ignorePrevious){}
+ app.preferences.rulerUnits=oldUnits;app.displayDialogs=oldDialogs;
 }
 return layer.id;";
-        return Convert.ToInt32(RunSnapshot(script));
+        return Photoshop.PlacementId(Json.Bool(meta,"linkInsert")?Photoshop.RunLinkScript(script,true,linkSession):RunSnapshot(script));
     }
     public static Dictionary<string,object> SelectVariant(IDictionary<string,object> meta,Dictionary<string,object>[] variants,string resultId) {
         string script="var meta="+Json.Encode(meta)+",entries="+Json.Encode(variants)+",targetId="+Json.Encode(resultId)+";\n"+@"

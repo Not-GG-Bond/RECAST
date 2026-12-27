@@ -68,7 +68,7 @@ function run(options = {}) {
     source.layers = [{id: 8}, source.activeLayer];
     source.activeLayer.parent = source;
     copy.layers = [{visible:true}, {visible:false}];
-  } else Object.defineProperty(source.activeLayer, 'parent', {get() { throw new Error('unexpected layer traversal'); }});
+  } else source.activeLayer.parent = {typename:'LayerSet',id:7,parent:{typename:'LayerSet',id:31,parent:source}};
   active = source;
   const app = {
     documents: { length: flags.noDocuments ? 0 : 1 },
@@ -115,6 +115,7 @@ const generated = run();
 const studio = run({studio:true,release:false,automatic:true,selected:true});
 check(studio.meta.global && !studio.meta.selection && studio.meta.captureHistoryId===123 && restored(studio) && studio.toolReads===0, 'Studio records history without consuming selection or switching tools');
 if (generated.error) throw generated.error;
+check(generated.meta.sourceParents==='7/31','capture freezes group and artboard identities');
 check(!generated.error && generated.meta.cropToolReleased === true && generated.tool === 'moveTool', 'generation with cropTool leaves moveTool active and returns an explicit tool-release marker in the mocked production script');
 check(generated.events.indexOf('tool:set:moveTool') < generated.events.indexOf('source:selection') && generated.events.indexOf('source:selection') < generated.events.indexOf('source:duplicate'), 'crop exit happens before selection inspection and temporary-document creation');
 check(generated.events.filter(event => event.startsWith('tool:set:')).join() === 'tool:set:moveTool' && restored(generated), 'capture cleanup restores document/preferences while deliberately preserving the crop exit');

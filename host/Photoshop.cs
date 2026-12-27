@@ -9,7 +9,15 @@ namespace PSAICanvas {
 public sealed class PhotoshopBusyException : Exception {
     public PhotoshopBusyException(Exception cause) : base("Photoshop 正在裁剪、变换或等待对话框确认。",cause) { }
 }
+// A lost acknowledgement is not evidence that Photoshop rejected the write.
+internal sealed class PhotoshopOutcomeUnknownException : Exception {
+    internal PhotoshopOutcomeUnknownException() : base("Photoshop 未返回有效的执行结果，本次执行状态无法确认，请检查画面后再操作。") { }
+}
 public static partial class Photoshop {
+    internal static int PlacementId(object value){
+        if(!(value is int) || (int)value<=0)throw new PhotoshopOutcomeUnknownException();
+        return (int)value;
+    }
     [StructLayout(LayoutKind.Sequential)]struct LastInput { public uint Size,Time; }
     [DllImport("user32.dll")]static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")]static extern uint GetWindowThreadProcessId(IntPtr window,out uint pid);
@@ -22,27 +30,38 @@ public static partial class Photoshop {
         return code==0x80010001 || code==0x8001010A;
     }
     internal static object DecodeResponse(string output) {
-        const string invalid="Photoshop 未返回有效的执行结果，本次执行状态无法确认，请检查画面后再操作。";
-        if(string.IsNullOrWhiteSpace(output))throw new Exception(invalid);
+        if(string.IsNullOrWhiteSpace(output))throw new PhotoshopOutcomeUnknownException();
         Dictionary<string,object> response;
         try { response=Json.Object(output); }
         // Parser diagnostics may echo script output. Do not expose the raw
         // response, or imply that an ambiguously executed script is safe to retry.
-        catch(ArgumentException){throw new Exception(invalid);}
-        catch(InvalidOperationException){throw new Exception(invalid);}
+        catch(ArgumentException){throw new PhotoshopOutcomeUnknownException();}
+        catch(InvalidOperationException){throw new PhotoshopOutcomeUnknownException();}
         object success,value;
-        if(response==null || !response.TryGetValue("ok",out success) || !(success is bool))throw new Exception(invalid);
+        if(response==null || !response.TryGetValue("ok",out success) || !(success is bool))throw new PhotoshopOutcomeUnknownException();
         if(!(bool)success) {
             object error;
-            if(!response.TryGetValue("error",out error) || !(error is string) || string.IsNullOrWhiteSpace((string)error))throw new Exception(invalid);
+            if(!response.TryGetValue("error",out error) || !(error is string) || string.IsNullOrWhiteSpace((string)error))throw new PhotoshopOutcomeUnknownException();
             throw new Exception((string)error);
         }
-        if(!response.TryGetValue("value",out value))throw new Exception(invalid);
+        if(!response.TryGetValue("value",out value))throw new PhotoshopOutcomeUnknownException();
         return value;
     }
     // Verify mouse ownership again after COM binding, before dispatching a script.
     internal static string InspectCanvasState(IntPtr expected,Func<bool> current) {
-        return InspectIndicator(expected,current,"(function(){if(!app.documents.length)return '--';var s='0';try{if(app.activeDocument.selection.bounds)s='1';}catch(e){}return s+(app.currentTool==='cropTool'?'1':'0');})()");
+        // Reuse the existing hover read. No idle PS polling or layer-tree scan.
+        return InspectIndicator(expected,current,@"(function(){
+ if(!app.documents.length)return '--';var d=app.activeDocument,s='0';try{if(d.selection.bounds)s='1';}catch(e){}
+ s+=app.currentTool==='cropTool'?'1':'0';
+ try{
+  var l=d.activeLayer,label=l.name,p=l.parent,b=stringIDToTypeID('artboardEnabled');
+  while(p && p.typename==='LayerSet'){
+   var r=new ActionReference();r.putProperty(stringIDToTypeID('property'),b);r.putIdentifier(stringIDToTypeID('layer'),p.id);
+   var x=executeActionGet(r);if(x.hasKey(b)&&x.getBoolean(b)){label=p.name+' / '+label;break;}p=p.parent;
+  }
+  return s+'|'+encodeURIComponent(d.name)+'|'+encodeURIComponent(label);
+ }catch(noLabel){return s;}
+})()");
     }
     static string InspectIndicator(IntPtr expected,Func<bool> current,string query) {
         if(expected==IntPtr.Zero || GetForegroundWindow()!=expected || !current())return null;
@@ -69,7 +88,10 @@ function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(ti
     const string SceneStringify = @"function j(v){if(v===null)return 'null';var t=typeof v;if(t==='string')return String.fromCharCode(34)+v.replace(/[\\\x22\u0000-\u001f]/g,function(c){return String.fromCharCode(92)+'u'+('0000'+c.charCodeAt(0).toString(16)).slice(-4);})+String.fromCharCode(34);if(t==='number'||t==='boolean')return String(v);var a=[],i;if(v instanceof Array){for(i=0;i<v.length;i++)a.push(j(v[i]));return '['+a.join(',')+']';}for(i in v)if(v.hasOwnProperty(i))a.push(j(i)+':'+j(v[i]));return '{'+a.join(',')+'}';}";
     // Follows this placement across disk awaits, never unrelated panel requests.
     internal static readonly System.Threading.AsyncLocal<Func<bool>> ReturnPermit=new System.Threading.AsyncLocal<Func<bool>>();
-    static object Execute(string body,bool suppressRedraw) {
+    internal static object RunLinkScript(string body,bool suppressRedraw,string expectedSession) {
+        return Execute(body,suppressRedraw,new LinkPhotoshopConnection(expectedSession));
+    }
+    static object Execute(string body,bool suppressRedraw,LinkPhotoshopConnection link=null) {
         using(var diagnostic=new PhotoshopDiagnostics())using(var gate=new PhotoshopScriptGate()) {
         diagnostic.Stage(PhotoshopDiagnosticStage.GateAcquired);
         string stringify=SceneStringify;
@@ -79,7 +101,7 @@ function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(ti
         var originalInput=new LastInput {Size=(uint)Marshal.SizeOf(typeof(LastInput))};
         bool haveInput=GetLastInputInfo(ref originalInput);
         try {
-            app = Marshal.GetActiveObject("Photoshop.Application");
+            app = link==null?Marshal.GetActiveObject("Photoshop.Application"):link.Bind();
             diagnostic.Stage(PhotoshopDiagnosticStage.Connected);
             string output;
             using(var floating=PhotoshopWindow.ProtectFloatingDocument(originalForeground))
@@ -89,6 +111,7 @@ function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(ti
                 diagnostic.Stage(PhotoshopDiagnosticStage.GuardReady);
                 var permit=ReturnPermit.Value;
                 if(permit!=null && !permit())throw new OperationCanceledException();
+                if(link!=null)link.VerifyCurrent();
                 diagnostic.Stage(PhotoshopDiagnosticStage.ScriptBegin);
                 output=Convert.ToString(app.GetType().InvokeMember("DoJavaScript",BindingFlags.InvokeMethod,null,app,new object[] { script }));
                 diagnostic.Stage(PhotoshopDiagnosticStage.ScriptComplete);
@@ -106,13 +129,14 @@ function find(d){var title=d.hasKey(s('title'))?d.getString(s('title')):'';if(ti
             // Photoshop can temporarily leave the Running Object Table during a crop
             // preview. No script has run if GetActiveObject failed in this branch.
             if(IsRejectedCall(ex) || (app==null && unchecked((uint)ex.ErrorCode)==0x800401E3 && Process.GetProcessesByName("Photoshop").Length>0))throw new PhotoshopBusyException(ex);
+            if(app!=null)throw new PhotoshopOutcomeUnknownException();
             throw new Exception("无法连接 Photoshop，请确认 PS 已打开。",ex);
         }
         catch (TargetInvocationException ex) {
             diagnostic.Failed();
             var rejected=ex.InnerException as COMException;
             if(rejected!=null && IsRejectedCall(rejected))throw new PhotoshopBusyException(rejected);
-            throw new Exception("Photoshop 执行失败："+(ex.InnerException == null ? ex.Message : ex.InnerException.Message));
+            throw new PhotoshopOutcomeUnknownException();
         }
         catch(Exception){diagnostic.Failed();throw;}
         finally {

@@ -18,6 +18,7 @@ import uuid
 import pythoncom
 import pywintypes
 import win32com.client
+import win32event
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
@@ -25,6 +26,8 @@ VERSION = "1.0.1"
 STATE = Path(os.environ.get("PS_MCP_DATA_DIR", str(Path.home() / "AppData/Local/PhotoshopMCP")))
 OUTPUT = STATE / "exports"
 LOCK = threading.Lock()
+# Shared with PhotoshopScriptGate. Only hold across the synchronous COM operation.
+SCRIPT_GATE = r"Local\DesignFlow.Link.Photoshop.Script.v1"
 OWNED: dict[int, tuple[str, tuple[int, int]]] = {}
 
 
@@ -132,7 +135,15 @@ def execute(body: str, *, mutation: bool = False, track_session: bool = False, e
         pythoncom.CoInitialize()
         app = None
         invoked = False
+        gate, acquired = None, False
         try:
+            gate = win32event.CreateMutex(None, False, SCRIPT_GATE)
+            wait = win32event.WaitForSingleObject(gate, 0)
+            acquired = wait in (win32event.WAIT_OBJECT_0, win32event.WAIT_ABANDONED)
+            if wait != win32event.WAIT_OBJECT_0:
+                record.update(ok=False, executionState="not-started")
+                return {"ok": False, "requestId": request_id, "executionState": "not-started",
+                        "error": "Photoshop is busy or the previous writer exited. Verify the target before retrying."}
             session = photoshop_session() if track_session or expected_session is not None else None
             if expected_session is not None and session != expected_session:
                 raise RuntimeError("Photoshop restarted; this MCP no longer owns that document. It will not be closed.")
@@ -166,7 +177,13 @@ def execute(body: str, *, mutation: bool = False, track_session: bool = False, e
             return {"ok": False, "requestId": request_id, "executionState": state, "error": str(error)}
         finally:
             app = None
-            pythoncom.CoUninitialize()
+            try:
+                if acquired:
+                    win32event.ReleaseMutex(gate)
+            finally:
+                if gate is not None:
+                    gate.Close()
+                pythoncom.CoUninitialize()
             record["elapsedMs"] = round((time.monotonic() - start) * 1000)
             # Audit only IDs/timing/outcome, never script text, image bytes or credentials.
             try:

@@ -22,7 +22,7 @@ internal static class PhotoshopWindow {
     internal static IDisposable ProtectFloatingDocument(IntPtr foreground) {
         if(!IsFloatingDocument(foreground))return null;
         uint pid;GetWindowThreadProcessId(foreground,out pid);
-        IntPtr listener=FindWindowEx(new IntPtr(-3),IntPtr.Zero,"RECAST.DetachedDocument",pid.ToString());
+        IntPtr listener=FindWindowEx(new IntPtr(-3),IntPtr.Zero,"DesignFlowLink.DetachedDocument",pid.ToString());
         uint listenerPid;
         if(listener==IntPtr.Zero || GetWindowThreadProcessId(listener,out listenerPid)==0 || listenerPid!=pid)return null;
         IntPtr token;

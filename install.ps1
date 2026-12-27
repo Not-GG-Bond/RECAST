@@ -161,30 +161,49 @@ function Copy-RecastPayloadInPlace([string]$Source, [string]$Target) {
     return $nativePending
 }
 
-if (-not $InstallPath) {
+function Resolve-RecastInstallTarget {
+    param(
+        [string]$InstallPath,
+        [string]$PhotoshopRoot,
+        [string[]]$RunningRoots = @(),
+        [string[]]$InstalledRoots = @(),
+        [scriptblock]$HasPhotoshopExe = { param([string]$Dir) Test-Path -LiteralPath (Join-Path $Dir 'Photoshop.exe') }
+    )
+    if ($InstallPath) {
+        return [pscustomobject]@{ InstallPath = $InstallPath; SelectedRoot = ''; Source = 'explicit-install-path' }
+    }
     if ($PhotoshopRoot) {
-        $candidate = Join-Path $PhotoshopRoot 'Plug-ins\RECAST'
-        if (-not (Test-Path -LiteralPath (Join-Path $PhotoshopRoot 'Photoshop.exe'))) { Fail "找不到 Photoshop.exe：$PhotoshopRoot" }
-        $InstallPath = $candidate
-    } else {
-        # Prefer the Photoshop instance the user is actually running.  A
-        # machine can have PS 2020/2023/2026 side by side; selecting by folder
-        # name alone can silently install into a different version than the
-        # one that will load the plugin.
-        $running = @(Get-Process -Name Photoshop -ErrorAction SilentlyContinue | ForEach-Object {
-            try {
-                $path = [IO.Path]::GetFullPath($_.Path)
-                if ([IO.Path]::GetFileName($path) -ieq 'Photoshop.exe') {
-                    [pscustomobject]@{ Root = [IO.Path]::GetDirectoryName($path); Started = $_.StartTime }
-                }
-            } catch { }
-        } | Sort-Object Started -Descending)
-        if ($running.Count -gt 0) {
-            $InstallPath = Join-Path $running[0].Root 'Plug-ins\RECAST'
-            Write-Host "检测到正在运行的 Photoshop，安装目标：$($running[0].Root)" -ForegroundColor Cyan
-        }
-        if ($InstallPath) { }
-        else {
+        if (-not (& $HasPhotoshopExe $PhotoshopRoot)) { Fail "找不到 Photoshop.exe：$PhotoshopRoot" }
+        return [pscustomobject]@{ InstallPath = (Join-Path $PhotoshopRoot 'Plug-ins\RECAST'); SelectedRoot = $PhotoshopRoot; Source = 'explicit-photoshop-root' }
+    }
+    $uniqueRunning = @($RunningRoots | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\') } | Select-Object -Unique)
+    if ($uniqueRunning.Count -gt 1) {
+        Fail ("检测到多个不同版本的正在运行的 Photoshop，为避免装错版本已停止安装：`n - " + ($uniqueRunning -join "`n - ") + "`n请使用 -PhotoshopRoot `"目标Photoshop目录`" 明确指定安装位置。")
+    }
+    if ($uniqueRunning.Count -eq 1) {
+        return [pscustomobject]@{ InstallPath = (Join-Path $uniqueRunning[0] 'Plug-ins\RECAST'); SelectedRoot = $uniqueRunning[0]; Source = 'unique-running' }
+    }
+    $uniqueInstalled = @($InstalledRoots | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { [IO.Path]::GetFullPath($_).TrimEnd('\') } | Select-Object -Unique)
+    if ($uniqueInstalled.Count -gt 1) {
+        Fail ("检测到多个已安装的 Photoshop 版本，为避免静默选错版本已停止安装：`n - " + ($uniqueInstalled -join "`n - ") + "`n请使用 -PhotoshopRoot `"目标Photoshop目录`" 明确指定安装位置。")
+    }
+    if ($uniqueInstalled.Count -eq 1) {
+        return [pscustomobject]@{ InstallPath = (Join-Path $uniqueInstalled[0] 'Plug-ins\RECAST'); SelectedRoot = $uniqueInstalled[0]; Source = 'unique-installed' }
+    }
+    Fail '没有自动找到 Photoshop.exe。请使用 -PhotoshopRoot "Photoshop安装目录" 重新执行。'
+}
+
+if (-not $InstallPath -and -not $PhotoshopRoot) {
+    $runningRoots = @(Get-Process -Name Photoshop -ErrorAction SilentlyContinue | ForEach-Object {
+        try {
+            $path = [IO.Path]::GetFullPath($_.Path)
+            if ([IO.Path]::GetFileName($path) -ieq 'Photoshop.exe') {
+                [IO.Path]::GetDirectoryName($path)
+            }
+        } catch { }
+    })
+    $installedRoots = @()
+    if ($runningRoots.Count -eq 0) {
         $roots = @(
             'C:\Program Files\Adobe',
             'C:\Program Files\Common Files\Adobe',
@@ -192,14 +211,18 @@ if (-not $InstallPath) {
             'D:\Adobe',
             'D:\RuanJian'
         ) | Where-Object { Test-Path -LiteralPath $_ }
-        $found = foreach ($root in $roots) {
-            Get-ChildItem -LiteralPath $root -Filter Photoshop.exe -File -Recurse -ErrorAction SilentlyContinue
-        }
-        $exe = $found | Sort-Object FullName -Descending | Select-Object -First 1
-        if (-not $exe) { Fail '没有自动找到 Photoshop.exe。请使用 -PhotoshopRoot "Photoshop安装目录" 重新执行。' }
-        $InstallPath = Join-Path $exe.DirectoryName 'Plug-ins\RECAST'
-        }
+        $installedRoots = @(foreach ($root in $roots) {
+            Get-ChildItem -LiteralPath $root -Filter Photoshop.exe -File -Recurse -ErrorAction SilentlyContinue | ForEach-Object { $_.DirectoryName }
+        })
     }
+    $resolvedTarget = Resolve-RecastInstallTarget -RunningRoots $runningRoots -InstalledRoots $installedRoots
+    if ($resolvedTarget.Source -eq 'unique-running') {
+        Write-Host "检测到唯一正在运行的 Photoshop，安装目标：$($resolvedTarget.SelectedRoot)" -ForegroundColor Cyan
+    }
+    $InstallPath = $resolvedTarget.InstallPath
+} else {
+    $resolvedTarget = Resolve-RecastInstallTarget -InstallPath $InstallPath -PhotoshopRoot $PhotoshopRoot
+    $InstallPath = $resolvedTarget.InstallPath
 }
 $InstallPath = [IO.Path]::GetFullPath($InstallPath)
 $parent = Split-Path -Parent $InstallPath

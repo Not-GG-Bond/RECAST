@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id), full=document.querySelector('.taskbar');
   if(!full || !$('prompt'))return;
-  const strip=document.createElement('div');strip.id='taskbar-rest-bar';strip.hidden=true;strip.setAttribute('role','toolbar');strip.setAttribute('aria-label','RECAST 紧凑任务栏');
+  const strip=document.createElement('div');strip.id='taskbar-rest-bar';strip.hidden=true;strip.setAttribute('role','toolbar');strip.setAttribute('aria-label','紧凑任务栏');
   const slot=document.createElement('div');slot.className='rest-prompt';
   // The editor stays in its original DOM home, including IME and undo history.
   const summary=document.createElement('button');summary.type='button';summary.className='rest-summary';
@@ -29,7 +29,7 @@
     const seconds=Math.max(0,Math.floor((performance.now()-started)/1000));
     const clock=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
     const caution=window.recastSafety?.blocked();
-    const label=pending&&!started?pendingText:caution&&!started?$('task-fix')?.parentElement?.querySelector('.inline-notice')?.textContent:confirmStop?'已提交的请求仍可能计费':started?`${activity}  ${clock}`:placed?'已回填至新图层':notice||draft||'展开输入提示词';
+    const label=pending&&!started?pendingText:caution&&!started?$('task-fix')?.parentElement?.querySelector('.inline-notice')?.textContent:confirmStop?'已提交的请求仍可能计费':started?`${activity}  ${clock}`:placed?'已回填至新图层':notice||draft||'输入提示词…';
     strip.dataset.caution=String(!!caution&&!started);
     strip.dataset.confirm=String(confirmStop);resume.hidden=!confirmStop;done.hidden=!placed;
     if(resting)$('cancel').setAttribute('aria-label',confirmStop?'确认停止，已提交的请求仍可能计费':$('cancel').title);
@@ -53,12 +53,12 @@
     clearTimeout(timer);clearInterval(timer);
     if(data.busy){
       started=performance.now()-Math.max(0,Number(data.elapsedSeconds)||0)*1000 || 1;
-      failed=false;notice='';timer=setInterval(updateSummary,1000);
+      failed=false;notice='';timer=setInterval(()=>{updateSummary();window.LinkState?.tick();},1000);
     }else{
       const wasRunning=!!started;started=0;
       failed=data.stage==='error'||data.stage==='layer-error';
       const partial=data.stage==='partial'&&data.batchLoaded>0&&data.batchFailed>0&&!pending;
-      notice=partial?`已回填 ${data.batchLoaded}/${data.batchTotal} 张 · ${data.batchFailed} 张生成失败`:
+      notice=partial?`已生成 ${data.batchSaved||data.batchLoaded}/${data.batchTotal} 张 · ${data.batchFailed} 张生成失败`:
         failed||wasRunning||placed?String(data.status||''):'';
       if(notice&&!failed)timer=setTimeout(()=>{notice='';placed=false;updateSummary();},2600);
     }

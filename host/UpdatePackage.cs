@@ -196,8 +196,10 @@ namespace PSAICanvas
             }
             string native, panel;
             bool hasPanel = manifest.Files.TryGetValue("properties/native.html", out panel) || manifest.Files.TryGetValue("RECAST-Properties.ccx", out panel);
-            if (!manifest.Files.ContainsKey("RECAST.exe") ||
-                !manifest.Files.TryGetValue("RECAST.8li", out native) || !HashEquals(native, manifest.NativeSha256) ||
+            bool hasHost = manifest.Files.ContainsKey("DesignFlowLink.exe") || manifest.Files.ContainsKey("RECAST.exe");
+            bool hasNative = manifest.Files.TryGetValue("DesignFlowLink.8li", out native) || manifest.Files.TryGetValue("RECAST.8li", out native);
+            if (!hasHost ||
+                !hasNative || !HashEquals(native, manifest.NativeSha256) ||
                 !hasPanel || !HashEquals(panel, manifest.PanelSha256))
                 throw new InvalidDataException("更新包必须包含宿主、原生插件和属性组件，且组件哈希必须一致。");
             foreach (string name in manifest.Files.Keys)

@@ -10,7 +10,7 @@ using PSAICanvas;
 
 class PropertiesBatchSafetyTests {
     static BindingFlags Fields=BindingFlags.Instance|BindingFlags.NonPublic;
-    static void Set(FillBar bar,string name,object value){typeof(FillBar).GetField(name,Fields).SetValue(bar,value);}
+    static void Set(FillBar bar,string name,object value){var field=typeof(FillBar).GetField(name,Fields);if(field!=null)field.SetValue(bar,value);else typeof(FillBar).GetProperty(name,Fields).SetValue(bar,value,null);}
     static void Check(bool value,string name){if(!value)throw new Exception(name);Console.WriteLine("PASS: "+name);}
     static Task<object> Request(FillBar bar,string path,Dictionary<string,object> data=null){return (Task<object>)typeof(FillBar).GetMethod("PropertiesRequest",Fields).Invoke(bar,new object[]{path,data??new Dictionary<string,object>{{"generation",true},{"panelRevision",PropertiesBridge.ExpectedPanelRuntime}}});}
     static object Wait(Task<object> task){var until=DateTime.UtcNow.AddSeconds(5);while(!task.IsCompleted && DateTime.UtcNow<until){Application.DoEvents();Thread.Sleep(5);}if(!task.IsCompleted)throw new Exception("UI dispatch timed out");return task.GetAwaiter().GetResult();}

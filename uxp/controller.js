@@ -3,7 +3,7 @@
 // request generation, so a late reply cannot restore a previous layer's view.
 class PropertiesController {
   constructor({ context, request, render }) { this.context = context; this.request = request; this.render = render; this.revision = 0; this.selecting = false; this.key = ''; this.signature = ''; this.retryPending = false; this.selectionError = null; }
-  static key(c) { return c ? [c.docId, c.layerId, c.selectedCount, c.fileReference, c.compID == null ? '' : c.compID].join('|') : ''; }
+  static key(c) { return c ? [c.docId, c.layerId, c.selectedCount, c.fileReference, c.parentPath, c.historyId, c.docName, c.docWidth, c.docHeight, c.compID == null ? '' : c.compID].join('|') : ''; }
   static layerKey(c) { return c ? [c.docId, c.layerId, c.selectedCount, c.fileReference].join('|') : ''; }
   invalidate() { this.revision++; this.key = ''; this.signature = ''; }
   async refresh() {

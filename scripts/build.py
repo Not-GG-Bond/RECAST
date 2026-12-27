@@ -7,6 +7,7 @@ import struct
 import subprocess
 import zipfile
 import argparse
+import pipl_resource
 import webview_runtime_package
 
 arguments = argparse.ArgumentParser()
@@ -28,9 +29,9 @@ VERSION = version_match.group(1)
 DIST = args.destination.resolve() if args.destination else ROOT / 'dist' / VERSION
 if DIST.exists():
     raise FileExistsError('Choose a new release directory: '+str(DIST))
-OUT = DIST / 'RECAST'
+OUT = DIST / 'DesignFlow Link'
 BUILD = DIST / 'build'
-archive = DIST / ('RECAST-'+VERSION+'-Windows-x64.zip')
+archive = DIST / ('DesignFlow-Link-'+VERSION+'-Windows-x64.zip')
 OUT.mkdir(parents=True)
 BUILD.mkdir()
 component = json.loads((ROOT/'native/PiPLs.json').read_text('utf-8'))['PiPLs'][0]
@@ -48,12 +49,17 @@ def resource(kind, name, data):
     return output + b'\0' * (-len(output) % 4)
 
 res = BUILD / 'plugin.res'
-res.write_bytes(resource(0,0,b'') + resource('JSON','JSON_PIPL',(ROOT/'native/PiPLs.json').read_bytes()))
+pipl_json_bytes = (ROOT/'native/PiPLs.json').read_bytes()
+res.write_bytes(
+    resource(0,0,b'')
+    + resource('JSON','JSON_PIPL',pipl_json_bytes)
+    + resource('PIPL',16000,pipl_resource.build_windows_pipl(component))
+)
 zig = next(DEPS.glob('zig-*/zig.exe'))
 subprocess.run([str(zig),'c++','-target','x86_64-windows-gnu','-shared','-O2',
-                '-static','-o',str(BUILD/'RECAST.8li'),
+                '-static','-o',str(BUILD/'DesignFlowLink.8li'),
                 str(ROOT/'native/launcher.cpp'),str(res),'-luser32'],check=True)
-shutil.copy2(BUILD/'RECAST.8li',OUT/'RECAST.8li')
+shutil.copy2(BUILD/'DesignFlowLink.8li',OUT/'DesignFlowLink.8li')
 csc = Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe')
 webview = DEPS/'webview2'
 refs = ['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Forms.dll',
@@ -63,7 +69,7 @@ refs = ['System.dll','System.Core.dll','System.Drawing.dll','System.Windows.Form
         str(webview/'lib/net462/Microsoft.Web.WebView2.WinForms.dll')]
 subprocess.run([str(csc),'/nologo','/target:winexe','/platform:x64','/optimize+',
                 '/win32manifest:'+str(ROOT/'host/app.manifest'),
-                '/out:'+str(OUT/'RECAST.exe')] + ['/reference:'+x for x in refs] +
+                '/out:'+str(OUT/'DesignFlowLink.exe')] + ['/reference:'+x for x in refs] +
                [str(x) for x in (ROOT/'host').glob('*.cs')], check=True)
 update_out = OUT/'updates'
 update_out.mkdir(exist_ok=True)
@@ -75,7 +81,7 @@ if channel.get('repository') or channel.get('publicKeyXml') or not channel.get('
 shutil.copy2(ROOT/'updates/channel.json', update_out/'channel.json')
 subprocess.run([str(csc),'/nologo','/target:winexe','/platform:x64','/optimize+',
                 '/win32manifest:'+str(ROOT/'host/app.manifest'),
-                '/out:'+str(update_out/'RECAST-Updater.exe'),
+                '/out:'+str(update_out/'DesignFlowLink-Updater.exe'),
                 '/reference:System.dll','/reference:System.Core.dll',
                 '/reference:System.Web.Extensions.dll','/reference:System.Security.dll',
                 '/reference:System.IO.Compression.dll','/reference:System.IO.Compression.FileSystem.dll',
@@ -139,7 +145,10 @@ for name in ('index.html', 'chat.html'):
     if name == 'index.html':
         html = html.replace('</head>', '<link rel="stylesheet" href="taskbar.css"></head>', 1)
     html = html.replace('</head>', '<link rel="stylesheet" href="unified-ui.css"></head>', 1)
-    html = html.replace('</body>', '<script src="interface.js"></script><script src="channel-picker.js"></script></body>', 1)
+    if name == 'index.html':
+        sheet = '<link rel="stylesheet" href="link-shell.css">'
+        html = html.replace(sheet, '').replace('</head>', sheet+'</head>', 1)
+    html = html.replace('</body>',  '<script src="interface.js"></script><script src="channel-picker.js"></script></body>', 1)
     html = html.replace('<script src="canvas-glass.js"></script>', '')
     page.write_text(html, 'utf-8')
     packaged = page.read_text('utf-8')
@@ -152,7 +161,7 @@ for name in ('index.html', 'chat.html'):
         'href="unified-ui.css"',
     ]
     if name == 'index.html':
-        required.append('href="taskbar.css"')
+        required.extend(['href="taskbar.css"','href="link-shell.css"','src="link-shell.js"','src="link-state.js"','src="link-inbox.js"'])
     if not all(item in packaged for item in required):
         raise RuntimeError('The production '+name+' page is missing its release UI integration.')
 shutil.copy2(ROOT/'design/ios27/taskbar.css', OUT/'web/taskbar.css')
@@ -169,7 +178,7 @@ shutil.copy2(ROOT/'THIRD_PARTY_NOTICES.md',OUT/'THIRD_PARTY_NOTICES.md')
 shutil.copy2(ROOT/'docs/RECAST.md',OUT/'使用说明.md')
 for name in ('Flowith-Service-Client.ps1','Flowith-Private-Network.ps1','Restore-InstallSnapshot.ps1'):
     (OUT/name).write_text((ROOT/'scripts'/name).read_text('utf-8-sig'),encoding='utf-8-sig' if name.endswith('.ps1') else 'utf-8')
-(OUT/'RECAST.exe.config').write_text('<?xml version="1.0"?><configuration><startup useLegacyV2RuntimeActivationPolicy="true"><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup></configuration>')
+(OUT/'DesignFlowLink.exe.config').write_text('<?xml version="1.0"?><configuration><startup useLegacyV2RuntimeActivationPolicy="true"><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup></configuration>')
 component_files=[OUT/'flowith-runtime/node.exe',OUT/'Node-LICENSE.txt',*list((OUT/'flowith-cowork').rglob('*'))]
 (OUT/'flowith-components.json').write_text(json.dumps({'contract':'d59d24a','node':node,'files':{p.relative_to(OUT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in component_files if p.is_file()}},indent=2),encoding='utf-8')
 with zipfile.ZipFile(archive,'x',zipfile.ZIP_DEFLATED) as z:

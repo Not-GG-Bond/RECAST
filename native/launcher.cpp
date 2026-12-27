@@ -12,7 +12,7 @@ static HWND focusListener, documentWindow, tabbedWindow;
 static HHOOK activationHook;
 static DWORD inputAtStart;
 static UINT_PTR lease;
-static constexpr wchar_t listenerClass[] = L"RECAST.DetachedDocument";
+static constexpr wchar_t listenerClass[] = L"DesignFlowLink.DetachedDocument";
 static constexpr UINT beginReturn = WM_APP + 21, endReturn = WM_APP + 22;
 
 static bool windowClass(HWND window, const wchar_t* expected) {
@@ -87,7 +87,7 @@ static int launchHost(bool automatic) {
     if (!length || length >= 32768) return -1;
     std::wstring folder(path);
     folder.resize(folder.find_last_of(L"\\/"));
-    std::wstring exe = folder + L"\\RECAST.exe";
+    std::wstring exe = folder + L"\\DesignFlowLink.exe";
     std::wstring command = L"\"" + exe + L"\" --photoshop-pid " + std::to_wstring(GetCurrentProcessId());
     if (automatic) command += L" --photoshop-startup";
     STARTUPINFOW startup = {sizeof(startup)};
@@ -95,7 +95,7 @@ static int launchHost(bool automatic) {
     if (!CreateProcessW(exe.c_str(), &command[0], nullptr, nullptr, FALSE, 0,
                         nullptr, folder.c_str(), &startup, &process)) {
         // Startup must never block Photoshop with a missing-file dialog.
-        if (!automatic) MessageBoxW(nullptr, L"Cannot launch RECAST.exe. Copy the entire RECAST folder into Plug-Ins.", L"RECAST", MB_OK | MB_ICONERROR);
+        if (!automatic) MessageBoxW(nullptr, L"Cannot launch DesignFlowLink.exe. Copy the entire DesignFlow Link folder into Plug-Ins.", L"DesignFlow Link", MB_OK | MB_ICONERROR);
         return automatic ? 0 : -1;
     }
     CloseHandle(process.hThread);

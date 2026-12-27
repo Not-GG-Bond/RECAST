@@ -18,7 +18,7 @@ public sealed class PhotoshopRedrawScope:IDisposable {
     public static IDisposable Begin(){Active++;return new PhotoshopRedrawScope();}
     public void Dispose(){Active--;}
 }
-public static class Photoshop {
+public static partial class Photoshop {
     public static Func<string,object> Handler;
     static object RunWithoutRedraw(string script){using(PhotoshopRedrawScope.Begin())return Handler(script);}
 }
@@ -65,7 +65,10 @@ class SharedCommitAsyncTests {
         owner=Thread.CurrentThread.ManagedThreadId;var pump=new Pump();SynchronizationContext.SetSynchronizationContext(pump);
         folder=Path.Combine(Path.GetFullPath(args[0]),Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
         image=Path.Combine(folder,"result.png");container=Path.Combine(folder,"batch-variants.psd");Photoshop.Handler=Script;
-        Reset();var meta=Meta();Task<int> task;var timer=Stopwatch.StartNew();
+        Reset();var meta=Meta();Task<int> task;
+        task=BatchLayer.ApplyAsync(image,meta,0,new[]{"batch-variants.psd"},true,"AI Fill 1",CancellationToken.None,()=>true);
+        pump.Until(task);Check(Error(task) is InvalidDataException && calls==0 && File.ReadAllText(container)=="old PSD","Unknown existing PSD is not overwritten by initial placement");
+        var timer=Stopwatch.StartNew();
         using(var locked=new FileStream(container,FileMode.Open,FileAccess.Read,FileShare.Read)){
             task=Start(meta);Check(!task.IsCompleted && timer.ElapsedMilliseconds<180,"Locked PSD yields control before bounded disk retries finish");
             Check(PhotoshopRedrawScope.Active==0,"No screenshot guard lease spans the disk wait");
@@ -88,6 +91,12 @@ class SharedCommitAsyncTests {
         }
         Check(File.ReadAllText(container)=="old PSD" && !File.Exists(pending),"Cancelled commit preserves old container and removes temporary file");
 
+        Reset();using(var editing=new FileStream(container,FileMode.Open,FileAccess.ReadWrite,FileShare.Read)){
+            task=Start(Meta());pump.Until(Task.Delay(75));
+            editing.Seek(0,SeekOrigin.End);editing.WriteByte(33);editing.Flush();pump.Until(task);
+            Check(Error(task) is InvalidDataException && calls==1,"User edit during sharing retry aborts before final Photoshop script");
+        }
+        Check(File.ReadAllText(container)=="old PSD!" && !File.Exists(pending),"Concurrent edit is preserved; only the pending file is retired");
         Reset();bool valid=true;using(var locked=new FileStream(container,FileMode.Open,FileAccess.Read,FileShare.Read)){
             task=Start(Meta(),CancellationToken.None,()=>valid);valid=false;
         }

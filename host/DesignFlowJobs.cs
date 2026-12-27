@@ -29,6 +29,7 @@ public sealed class DesignFlowCandidate {
 }
 public sealed class DesignFlowJobs {
     internal Action Downloading;
+    internal bool StreamFirstGroup;
     readonly string root;
     public DesignFlowJobs(string profile){root=Path.Combine(profile,"designflow-jobs");}
     string FileFor(string id){Guid value;if(!Guid.TryParseExact(id,"N",out value))throw new Exception("DesignFlow 任务编号无效。");return Path.Combine(root,id,"job.json");}
@@ -179,10 +180,23 @@ public sealed class DesignFlowJobs {
         if(!Json.Bool(exported,"saved")||!File.Exists(target))throw new Exception("DesignFlow 原图未完整取回，请恢复原任务。");
         ApiClient.ValidateReferenceFile(target);return target;
     }
-    string[] RecoverHeadless(DesignFlowJob job,CancellationToken token){
+    // Continue the same submission after a partial delivery. Do not return the
+    // same completed subset in a tight loop when another slot is still pending.
+    internal string[] RecoverMore(DesignFlowJob job,CancellationToken token){
+        if(job.state!="running" || job.jobIds==null || job.jobIds.Length==0)throw new InvalidOperationException("没有待取回的原任务。");
+        try{return RecoverHeadless(job,token,(job.primarySourceSlots??new int[0]).Length);}
+        catch(OperationCanceledException){Pause(job);throw;}
+    }
+    string[] RecoverHeadless(DesignFlowJob job,CancellationToken token,int alreadyReady=0){
         if(job.jobIds.Length!=job.expected || job.jobIds.Distinct().Count()!=job.expected)throw new Exception("DesignFlow 任务组编号不完整，未猜测结果归属。");
         int batch=Math.Max(1,job.generationBatchSize);var clock=System.Diagnostics.Stopwatch.StartNew();
-        using(var mcp=new DesignFlowMcp(job.cliPath))while(clock.Elapsed<TimeSpan.FromMinutes(9)){
+        int delay=300;
+        using(var mcp=new DesignFlowMcp(job.cliPath,token))while(clock.Elapsed<TimeSpan.FromMinutes(9)){
+            // One stdio stream: never block an earlier sibling behind a slow job.
+            var slots=job.jobIds.Select(id=>TaskResult(job,id)).ToArray();
+            int remaining=slots.Count(r=>!Terminal(r.status) && r.status!="completed");
+            bool backlog=slots.Any(r=>r.status=="completed" && ((r.files??new string[0]).Length!=batch || !r.files.All(File.Exists)));
+            long cycleStart=clock.ElapsedMilliseconds;
             token.ThrowIfCancellationRequested();bool pending=false;string queryError=null;
             foreach(string id in job.jobIds){
                 var result=TaskResult(job,id);
@@ -190,7 +204,10 @@ public sealed class DesignFlowJobs {
                 // are durable. Never re-submit or let a failed sibling block them.
                 if(Terminal(result.status) || result.status=="completed" && (result.assetIds??new string[0]).Length==batch)continue;
                 try{
-                    var state=mcp.ReadJob(id,token);string status=Json.Str(state,"status");
+                    var state=mcp.ReadJob(id,token,remaining==1 && !backlog);
+                    var nested=DesignFlow.Object(state,"job");
+                    if(nested.Count>0)state=nested;
+                    string status=Json.Str(state,"status");if(status=="succeeded")status="completed";
                     string returnedId=Json.Str(state,"jobId",Json.Str(state,"id"));
                     if(returnedId.Length>0 && returnedId!=id)throw new Exception("DesignFlow 返回的任务编号不符，未自动回填或重新提交。");
                     if(status=="completed"){
@@ -207,10 +224,12 @@ public sealed class DesignFlowJobs {
             if(assetsKnown.Distinct().Count()!=assetsKnown.Length)throw new Exception("DesignFlow 返回了重复的结果素材，已停止自动回填；原任务保留，未重新生成。");
             // Archive by original task/candidate position, never by the number of
             // successful siblings. Persist each download so interruption is safe.
+            bool firstGroupReady=false;
             for(int task=0;task<known.Length;task++){
                 var result=known[task];
                 if(result.status!="completed" || result.assetIds.Length!=batch){if(!Terminal(result.status))pending=true;continue;}
                 var saved=(result.files??new string[0]).ToList();
+                if(StreamFirstGroup && alreadyReady==0 && firstGroupReady && (saved.Count!=batch || !saved.All(File.Exists))){pending=true;continue;}
                 for(int column=0;column<batch;column++){
                     token.ThrowIfCancellationRequested();
                     if(column<saved.Count && File.Exists(saved[column]))continue;
@@ -224,6 +243,7 @@ public sealed class DesignFlowJobs {
                     }catch(OperationCanceledException){throw;}
                     catch(Exception ex){result.error=ex.Message;queryError=ex.Message;Save(job);}
                 }
+                if(saved.Count==batch && saved.All(File.Exists))firstGroupReady=true;
             }
             var ready=Enumerable.Range(0,known.Length).Where(i=>known[i].status=="completed" && (known[i].files??new string[0]).Length==batch && known[i].files.All(f=>f!=null&&File.Exists(f))).ToArray();
             job.primarySourceSlots=ready;
@@ -234,9 +254,13 @@ public sealed class DesignFlowJobs {
             bool failed=known.Any(r=>Terminal(r.status));
             job.state=pending?"running":queryError!=null?"download-incomplete":failed?(ready.Length>0?"partial-failed":"failed"):"downloaded";
             job.lastError=queryError??(failed?"部分原任务未成功；成功结果可取回，失败项未重新提交。":null);Save(job);
-            if(ready.Length>0)return ResultFiles(job).Select(f=>ApiClient.DataUrl(File.ReadAllBytes(f))).ToArray();
+            if(ready.Length>alreadyReady || (!pending && ready.Length>0))return ResultFiles(job).Select(f=>ApiClient.DataUrl(File.ReadAllBytes(f))).ToArray();
             if(!pending || queryError!=null)throw new Exception(job.lastError??"DesignFlow 原后台任务未返回完整图片；未重新提交。");
-            if(token.WaitHandle.WaitOne(10000))token.ThrowIfCancellationRequested();
+            // Old services can ignore wait=true. Back off only when a query
+            // actually returned early. A slow server-side wait needs no extra sleep.
+            int rest=delay-(int)(clock.ElapsedMilliseconds-cycleStart);
+            if(rest>0 && token.WaitHandle.WaitOne(rest))token.ThrowIfCancellationRequested();
+            delay=Math.Min(1500,delay*2);
         }
         throw new Exception("DesignFlow 原后台任务仍在等待，可恢复原任务；未重新提交。");
     }

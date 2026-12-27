@@ -138,7 +138,7 @@ public sealed partial class FillBar : Form {
     string stage="idle";
     // Each async flow owns its counters. Out-of-band UI callbacks see the active batch.
     sealed class RunState {
-        public string resolutionInfo="",currentBatchId="",batchFailure="",label="",step="capture",document="";
+        public string resolutionInfo="",currentBatchId="",batchFailure="",label="",step="capture",document="",targetLabel="";
         public readonly string key=Guid.NewGuid().ToString("N");
         public int client,batchCurrent,batchTotal,batchSaved;
         public readonly GenerationProgress generationProgress=new GenerationProgress();
@@ -301,7 +301,7 @@ public sealed partial class FillBar : Form {
             if(referencePopup!=null)referencePopup.Dismiss();if(!dragging && !resizing){CloseOptionsViewportForWindowAction();CollapseEditor();}
             Post(new{taskbarFocused=false,popupInteractionProtected=false});
         };
-        Text="RECAST · Photoshop 选区填充";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
+        Text="DesignFlow Link";FormBorderStyle=FormBorderStyle.None;ShowInTaskbar=false;
         Width=TaskbarSizing.DefaultWidth;Height=264;MinimumSize=new Size(TaskbarSizing.MinimumWidth,100);StartPosition=FormStartPosition.Manual;
         BackColor=Color.FromArgb(30,30,30);web.Dock=DockStyle.Fill;web.DefaultBackgroundColor=BackColor;web.AllowExternalDrop=true;if(startupMode.UseWebView)Controls.Add(web);
         Directory.CreateDirectory(folder);Directory.CreateDirectory(Path.Combine(folder,"temp"));Directory.CreateDirectory(Path.Combine(folder,"outputs"));
@@ -346,6 +346,7 @@ public sealed partial class FillBar : Form {
             DisposeMoveRepair();
             ReleaseResource("image.processor",()=>{if(imageProcessor!=null)imageProcessor.Dispose();});
             ReleaseResource("image.waiters",()=>{foreach(var completion in normalizers.Values.ToArray())completion.TrySetCanceled();normalizers.Clear();});
+            ReleaseResource("link.receive",()=>EndLinkReceive());
             ReleaseResource("properties.bridge",()=>{if(propertiesBridge!=null)propertiesBridge.Dispose();});
             ReleaseResource("properties.window",()=>{if(nativeProperties!=null)nativeProperties.Dispose();});
             ReleaseResource("chat",()=>{if(chat!=null)chat.Shutdown();});
@@ -514,6 +515,7 @@ public sealed partial class FillBar : Form {
             if(available)results.Add(item);
             else unavailableResults.Add(item);
         }
+        if(PendingPlacement.NormalizeSharedQueue(history))stoppedOnLoad=true;
         // Persist the stop even if every output is temporarily offline. A file
         // appearing later does not prove its contents are safe to auto-place.
         if(stoppedOnLoad){
@@ -653,7 +655,7 @@ public sealed partial class FillBar : Form {
                 if(!startupMode.AllowPaidRequests)throw new Exception("启动隔离测试不提交生图或付费请求。");
                 if(capturingReference || placing || !AcceptsNext)throw new Exception("已有读图、载入或生成任务正在执行，请稍后再试。");
                 var baseResult=results.FirstOrDefault(r=>r.Id==Json.Str(data,"resultId") && !r.Pending);
-                if(baseResult==null)throw new Exception("找不到要升 4K 的方案。");
+                if(baseResult==null || PendingPlacement.Detached(baseResult))throw new Exception("找不到可安全升 4K 的方案，请先检查回填状态。");
                 string baseFile=ResultPath(baseResult);
                 if(!File.Exists(baseFile))throw new Exception("该方案图片已移动或删除，无法升 4K。");
                 byte[] baseBytes=File.ReadAllBytes(baseFile);
@@ -662,9 +664,13 @@ public sealed partial class FillBar : Form {
                 var upMeta=new Dictionary<string,object>(baseResult.Meta);
                 upMeta["global"]=true;upMeta["expand"]=false;upMeta["autoExpand"]=false;upMeta["selection"]=false;
                 upMeta["pixelWidth"]=baseW;upMeta["pixelHeight"]=baseH;
-                foreach(string k in new[]{"batchId","variant","variantCount","layerId","containerFile","containerCompName","containerCompId","fullCompId","containerSelectedComp","layerMode","containerFormat","placementState","creationId"})upMeta.Remove(k);
-                string inheritedMask=Json.Str(baseResult.Meta,"layerMaskFile");
-                if(inheritedMask.Length>0)upMeta["inheritedLayerMaskFile"]=inheritedMask;
+                foreach(string k in new[]{"batchId","variant","variantCount","layerId","containerFile","containerCompName","containerCompId","fullCompId","containerSelectedComp","layerMode","containerFormat","placementState","autoClaimed","sharedRevision","creationId"})upMeta.Remove(k);
+                string inheritedMask=Path.GetFileName(VariantPreview.RequireMask(ResultPath(baseResult),baseResult.Meta));
+                if(inheritedMask.Length>0){
+                    if(!String.Equals(Path.GetDirectoryName(Path.GetFullPath(baseFile)).TrimEnd(Path.DirectorySeparatorChar),ResultStorage.DirectoryFor(settings,folder).TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("已切换结果目录，无法安全继承原蒙版。请先切回原结果目录，未提交升 4K。");
+                    upMeta["inheritedLayerMaskFile"]=inheritedMask;
+                }
                 string emptyMask;
                 using(var editable=new System.Drawing.Bitmap(Math.Max(1,Math.Min(baseW,64)),Math.Max(1,Math.Min(baseH,64))))
                 using(var ms=new MemoryStream()){editable.Save(ms,System.Drawing.Imaging.ImageFormat.Png);emptyMask=ApiClient.DataUrl(ms.ToArray());}
@@ -684,24 +690,27 @@ public sealed partial class FillBar : Form {
             if(PropertiesLocked)throw new Exception("PS 正在读图或载入，完成后即可切换方案。");
             // Hold the same placement lease across validation, container update
             // and result bookkeeping, including COM's STA message pumping.
+            CheckManualSwitch();
             propertiesWrite=true;placing=true;UpdateBridgeActivity();
             var current=FillCapture.ActiveLayerInfo();
             var chosen=LayerProperties.Choose(results,context,current,Json.Str(data,"resultId"));
             if(!File.Exists(ResultPath(chosen)))throw new Exception("方案文件已移动或删除，未改动画面。");
             string batch=VariantGallery.BatchKey(chosen);
             var siblings=results.Where(r=>VariantGallery.BatchKey(r)==batch).ToArray();
-            var meta=new Dictionary<string,object>(chosen.Meta);foreach(string k in new[]{"docId","docName","docWidth","docHeight"})meta[k]=current[k];
+            var meta=new Dictionary<string,object>(chosen.Meta);meta["expectedContext"]=current;foreach(string k in new[]{"docId","docName","docWidth","docHeight"})meta[k]=current[k];
             if(BatchLayer.Single(chosen.Meta)){
                 bool raw=Json.Bool(data,"unprotected") && Json.Bool(meta,"hasFullOutpaint");
                 string choiceFile=ResultPath(chosen);
                 if(raw){choiceFile=Path.ChangeExtension(choiceFile,".full.png");meta["containerCompName"]=Json.Str(meta,"containerCompName")+" Full";}
                 if(!File.Exists(choiceFile))throw new Exception("扩图文件已移动或删除。原图层未更改。");
-                BatchLayer.Apply(choiceFile,meta,Convert.ToInt32(current["layerId"]),LayerProperties.AllowedFiles(siblings));
+                BatchLayer.Apply(choiceFile,meta,Convert.ToInt32(current["layerId"]),LayerProperties.AllowedFiles(siblings),append:raw?null:VariantGallery.AppendInputs(chosen,siblings,ResultPath));
                 // A recovered standalone result acquires its comp lazily. Keep
                 // that identity, without replacing its original document target.
                 if(meta.ContainsKey("containerCompId"))chosen.Meta[raw?"fullCompId":"containerCompId"]=meta["containerCompId"];
             }
             else FillCapture.SelectVariant(meta,siblings.Where(PendingPlacement.Loaded).Select(r=>new Dictionary<string,object>{{"id",r.Id},{"file",r.File},{"layerId",r.Meta.ContainsKey("layerId")?r.Meta["layerId"]:0}}).ToArray(),chosen.Id);
+            BatchLayer.RecordRevision(siblings,ResultPath(chosen),chosen.Meta);
+            PendingPlacement.Applied(chosen);
             LayerProperties.RememberChoice(siblings,chosen,current,Json.Bool(data,"unprotected"));
             foreach(var sibling in siblings)sibling.Selected=sibling.Id==chosen.Id;SaveResults();
             propertiesContextReadAt=DateTime.MinValue;
@@ -713,26 +722,34 @@ public sealed partial class FillBar : Form {
         catch(InvalidOperationException){lock(bridgeRequestsLock)bridgeRequests.Remove(task);task.TrySetException(new Exception("RECAST 正在关闭，请稍后重试。"));}
         return task.Task;
     }
+    void CheckManualSwitch(){
+        if(sceneModal || composingText || (photoshop!=IntPtr.Zero && !IsWindowEnabled(photoshop)))throw new Exception("请先结束输入或关闭 Photoshop 对话框，再切换方案。");
+    }
     VariantGalleryView SelectVariant(string resultId){
+        CheckManualSwitch();
         if(!startupMode.AllowPhotoshopReads)throw new Exception("启动隔离测试不访问 Photoshop 文档。");
         if(capturingReference || (job!=null && stage!="generate" && stage!="download"))throw new Exception("PS 正在读图或载入，请稍后再切换方案。");
         var selected=results.FirstOrDefault(r=>r.Id==resultId);if(selected==null)throw new Exception("找不到这个方案。");
         if(PendingPlacement.Detached(selected))throw new Exception("原文档已关闭，已停止回填；生成图片保留在结果目录中。");
-        if(!PendingPlacement.Loaded(selected))throw new Exception("这个方案尚未载入 PS，请等自动载入完成。");
+        if(!PendingPlacement.Selectable(selected))throw new Exception("请等待首张方案回填完成。");
         string session=Json.Str(selected.Meta,"photoshopSession");
         if(session.Length>0 && !Process.GetProcessesByName("Photoshop").Any(ps=>PhotoshopSession(ps)==session))throw new Exception("原 Photoshop 会话已结束，图片保留在结果目录。");
-        var siblings=results.Where(r=>PendingPlacement.Loaded(r) && VariantGallery.BatchKey(r)==VariantGallery.BatchKey(selected)).ToArray();
+        var siblings=results.Where(r=>PendingPlacement.Selectable(r) && VariantGallery.BatchKey(r)==VariantGallery.BatchKey(selected)).ToArray();
         var entries=siblings.Select(r=>new Dictionary<string,object>{{"id",r.Id},{"file",r.File},{"layerId",r.Meta.ContainsKey("layerId")?r.Meta["layerId"]:0}}).ToArray();
         if(BatchLayer.Single(selected.Meta)){
-            int layerId=Convert.ToInt32(selected.Meta["layerId"]);
-            BatchLayer.Apply(ResultPath(selected),selected.Meta,layerId,LayerProperties.AllowedFiles(siblings));
+            var binding=siblings.FirstOrDefault(r=>PendingPlacement.Loaded(r) && r.Meta.ContainsKey("layerId"));
+            if(binding==null || Convert.ToInt32(binding.Meta["layerId"])<=0)throw new Exception("未找到已回填的结果层，请先检查首张回填状态。");
+            int layerId=Convert.ToInt32(binding.Meta["layerId"]);
+            BatchLayer.Apply(ResultPath(selected),selected.Meta,layerId,LayerProperties.AllowedFiles(siblings),append:VariantGallery.AppendInputs(selected,siblings,ResultPath));
+            BatchLayer.RecordRevision(siblings,ResultPath(selected),selected.Meta);
+            PendingPlacement.Applied(selected);
             foreach(var sibling in siblings){sibling.Selected=sibling.Id==selected.Id;sibling.Meta["layerId"]=layerId;}
         }else{
             var resolved=FillCapture.SelectVariant(selected.Meta,entries,selected.Id);
             foreach(var sibling in siblings){sibling.Selected=sibling.Id==selected.Id;if(resolved.ContainsKey(sibling.Id))sibling.Meta["layerId"]=resolved[sibling.Id];}
         }
         LayerProperties.RememberChoice(siblings,selected,selected.Meta);
-        SaveResults();if(job==null)Status("已切换到方案 "+VariantGallery.Number(selected)+" · 在 RECAST 属性中比较","complete");else Status();return GalleryView(VariantGallery.BatchKey(selected));
+        SaveResults();if(job==null)Status("已切换到方案 "+VariantGallery.Number(selected)+" · 在属性中比较","complete");else Status();return GalleryView(VariantGallery.BatchKey(selected));
     }
     async Task Initialize() {
         try {
@@ -1167,6 +1184,10 @@ public sealed partial class FillBar : Form {
         if(job!=null || (placingBatch.Length>0 && VisibleBatch().Length>0 && placingBatch!=VisibleBatch()) || stage=="error" || stage=="cancelled")Status();
         else Status(text,nextStage);
     }
+    internal static string LinkTargetLabel(IDictionary<string,object> meta){
+        string label=String.Join(" / ",new[]{"docName","sourceBoardName","sourceLayerName"}.Select(k=>Json.Str(meta,k)).Where(x=>!String.IsNullOrWhiteSpace(x)));
+        return label+(Json.Bool(meta,"selection")?" · 选区":"");
+    }
     void Status(string text=null,string nextStage=null) {
         if(!Object.ReferenceEquals(job,publishedJob)){
             publishedJob=job;publishedJobId=job==null?"":Guid.NewGuid().ToString("N");
@@ -1186,7 +1207,14 @@ public sealed partial class FillBar : Form {
             id=g.Key,document=Json.Str(g.First().Meta,"docName"),count=g.Count(),created=g.First().Created,
             paused=g.Count(PendingPlacement.Paused),running=placing && placingBatch==g.Key,queued=g.Any(r=>placementPolling.Includes(r.Id))
         }).ToArray();
-        Post(new { placementWait=local.Any(r=>r.Pending)?returnWait:"",placementComplete=stage=="complete" && local.Length==0 && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Loaded(r)),placementStopped=stage=="saved" && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Detached(r)),returnList=returns,acceptsNext=AcceptsNext,taskList=runs.Select(r=>new{client=r.client,id=r.key,document=r.document,waiting=r.waiting,percent=r.generationProgress.Percent}).ToArray(),status=phase,stage=stage,placementPaused=local.Length>0 && local.All(PendingPlacement.Paused),placementQueued=local.Any(r=>placementPolling.Includes(r.Id)),placementRunning=placing && placingBatch==batch && local.Length>0,batchId=batch,jobId=publishedJobId,taskbarResting=taskbarResting,chatVisible=chat!=null && !chat.IsDisposed && chat.Visible,resolutionInfo=visible.resolutionInfo,batchCurrent=visible.batchCurrent,batchTotal=visible.batchTotal,batchSaved=visible.batchSaved,batchFailed=visible.generationProgress.Failed,batchLoaded=visible.currentBatchId.Length==0?0:results.Count(r=>PendingPlacement.Loaded(r) && Json.Str(r.Meta,"batchId")==visible.currentBatchId),progressId=visible.generationProgress.Id,progressDone=visible.generationProgress.Done,progressTotal=visible.generationProgress.Total,progressPercent=visible.generationProgress.Percent,elapsedSeconds=(int)visible.jobClock.Elapsed.TotalSeconds,busy=job!=null,pending=local.Length,saved=results.Count });
+        // Use only this job's snapshot, never the foreground document or another queue entry.
+        var shown=batch.Length==0?new FillResult[0]:results.Where(r=>VariantGallery.BatchKey(r)==batch).ToArray();
+        var picked=shown.FirstOrDefault(r=>r.Selected && PendingPlacement.Loaded(r));
+        string label=shown.Length>0?LinkTargetLabel(shown[0].Meta):visible.targetLabel;
+        Post(new { linkTarget=label,linkQueued=visible.waiting,linkCached=shown.Count(PendingPlacement.Cached),
+            linkSelected=picked==null?0:VariantGallery.Number(picked),linkCreation=shown.Any(r=>Json.Str(r.Meta,"creationId").Length>0),
+            linkReview=shown.Any(r=>Json.Str(r.Meta,"placementState")==PendingPlacement.NeedsReview),
+            placementWait=local.Any(r=>r.Pending)?returnWait:"",placementComplete=stage=="complete" && local.Length==0 && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Loaded(r)),placementStopped=stage=="saved" && results.Any(r=>VariantGallery.BatchKey(r)==batch && PendingPlacement.Detached(r)),returnList=returns,acceptsNext=AcceptsNext,taskList=runs.Select(r=>new{client=r.client,id=r.key,document=r.document,waiting=r.waiting,percent=r.generationProgress.Percent}).ToArray(),status=phase,stage=stage,placementPaused=local.Length>0 && local.All(PendingPlacement.Paused),placementQueued=local.Any(r=>placementPolling.Includes(r.Id)),placementRunning=placing && placingBatch==batch && local.Length>0,batchId=batch,jobId=publishedJobId,taskbarResting=taskbarResting,chatVisible=chat!=null && !chat.IsDisposed && chat.Visible,resolutionInfo=visible.resolutionInfo,batchCurrent=visible.batchCurrent,batchTotal=visible.batchTotal,batchSaved=visible.batchSaved,batchFailed=visible.generationProgress.Failed,batchLoaded=shown.Count(PendingPlacement.Loaded),progressId=visible.generationProgress.Id,progressDone=visible.generationProgress.Done,progressTotal=visible.generationProgress.Total,progressPercent=visible.generationProgress.Percent,elapsedSeconds=(int)visible.jobClock.Elapsed.TotalSeconds,busy=job!=null,pending=local.Length,saved=results.Count });
         if(chat!=null && !chat.IsDisposed)chat.UpdateGeneration(new{status=phase,stage=stage,busy=job!=null,pending=local.Length});
     }
     uint IdleMilliseconds() { var input=new LastInput {Size=(uint)Marshal.SizeOf(typeof(LastInput))};return GetLastInputInfo(ref input)?unchecked((uint)Environment.TickCount-input.Time):0; }
@@ -1229,7 +1257,7 @@ public sealed partial class FillBar : Form {
     }
     Task<string> canvasRead;
     readonly CanvasIndicatorVisit indicatorVisit=new CanvasIndicatorVisit();
-    string canvasTitle,canvasFlags;
+    string canvasTitle,canvasFlags,canvasLabel;
     DateTime canvasObservedAt;
     bool CanvasEditing(bool allowTaskbar=false,uint placementIdle=0){
         if(PhotoshopEditingState.Inspect((uint)photoshopPid,allowTaskbar?Handle:IntPtr.Zero,placementIdle)!=PropertiesInteraction.Idle)return true;
@@ -1239,10 +1267,11 @@ public sealed partial class FillBar : Form {
     IntPtr canvasWindow;
     DateTime nextCanvasPoll;
     int canvasActions;
-    void PublishCanvasFlags(string flags){
-        if(canvasFlags==flags)return;
-        canvasFlags=flags;
-        Post(new{canvasDocument=flags==null?(bool?)null:flags!="--",canvasSelection=flags==null?(bool?)null:flags[0]=='1',canvasCrop=flags!=null && flags[1]=='1'});
+    void PublishCanvasFlags(string flags,string layerLabel=""){
+        string next=flags=="--"?"":(canvasTitle??"")+layerLabel+(flags!=null && flags[0]=='1'?" · 选区":"");
+        if(canvasFlags==flags && next==canvasLabel)return;
+        canvasFlags=flags;canvasLabel=next;
+        Post(new{canvasLabel=next,canvasDocument=flags==null?(bool?)null:flags!="--",canvasSelection=flags==null?(bool?)null:flags[0]=='1',canvasCrop=flags!=null && flags[1]=='1'});
     }
     bool previewIndicator,sceneModal;
     int canvasRevision,lastSceneDocument,lastSceneCount;
@@ -1258,7 +1287,9 @@ public sealed partial class FillBar : Form {
         lastSceneAt=DateTime.UtcNow;lastSceneDocument=activeId;
         int count;if(Int32.TryParse(Json.Str(data,"docCount"),out count))lastSceneCount=count;
         if(placementPolling.ObserveDocument(activeId,Json.Bool(data,"topologyChanged")))lastPlacement=DateTime.MinValue;
-        if(placing || capturingReference || previewIndicator || activeId==0 || Json.Str(data,"docName")!=canvasTitle)return;
+        if(placing || capturingReference || previewIndicator)return;
+        if(activeId==0){PublishCanvasFlags("--");return;}
+        if(Json.Str(data,"docName")!=canvasTitle)return;
         string flags=Json.Str(data,"flags");
         if(flags=="00" || flags=="10" || flags=="01" || flags=="11")PublishCanvasFlags(flags);
     }
@@ -1315,18 +1346,21 @@ public sealed partial class FillBar : Form {
             nextCanvasPoll=DateTime.UtcNow.AddMilliseconds(500);
             int observed=canvasRevision;
             canvasRead=Task.Run(()=>Photoshop.InspectCanvasState(window,current));
-            string flags=await canvasRead;
+            string snapshot=await canvasRead;
+            if(String.IsNullOrEmpty(snapshot))return;
+            string[] parts=snapshot.Split('|');string flags=parts[0],layerLabel="";
+            if(parts.Length==3 && Uri.UnescapeDataString(parts[1])==title)layerLabel=" / "+Uri.UnescapeDataString(parts[2]);
             if(closing || IsDisposed || preparingUpdate || previewIndicator || window!=canvasWindow || title!=canvasTitle ||
                 (flags!="00" && flags!="01" && flags!="10" && flags!="11" && flags!="--") || !current())return;
             if(observed!=canvasRevision || sceneModal)return;
-            canvasObservedAt=DateTime.UtcNow;PublishCanvasFlags(flags);
+            canvasObservedAt=DateTime.UtcNow;PublishCanvasFlags(flags,layerLabel);
         } catch(Exception){
             nextCanvasPoll=DateTime.UtcNow.AddSeconds(2);
         } finally {canvasRead=null;}
     }
     static bool UsesPhotoshop(string command){
         switch(command){
-            case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
+            case "link-arm":case "link-apply":case "generate":case "select-variant":case "capture-current-reference":case "copy-current-canvas":
             case "layer-studio":case "banana-native":case "properties-open":case "properties-docked-open":return true;
             default:return false;
         }
@@ -1403,6 +1437,8 @@ public sealed partial class FillBar : Form {
         TryPlace();
     }
     bool RequestPlacement(string batch,bool stop){
+        if(!stop && (linkInbox!=null || results.Exists(r=>VariantGallery.BatchKey(r)==batch && Json.Str(r.Meta,"placementState")==PendingPlacement.NeedsReview)))
+            throw new InvalidOperationException("请先结束图片接收或核对 PS 中的写入结果，未安排重试。");
         var group=results.Where(r=>(r.Pending || PendingPlacement.Paused(r)) && VariantGallery.BatchKey(r)==batch).ToArray();
         if(placing || group.Length==0){Status();return false;}
         // Keep the original dictionaries and all queue intents until the atomic
@@ -1413,16 +1449,21 @@ public sealed partial class FillBar : Form {
                 foreach(var old in changed){
                     var r=old.row;r.Meta=new Dictionary<string,object>(old.Meta);
                     if(stop)PendingPlacement.Stop(r,"user-stopped");
-                    else {r.Meta.Remove("placementState");r.Meta.Remove("placementStoppedAt");r.Pending=true;}
+                    else {
+                        VariantPreview.RequireMask(ResultPath(r),r.Meta);
+                        r.Meta.Remove("placementState");r.Meta.Remove("placementStoppedAt");r.Pending=true;
+                        if(BatchLayer.Shared(r.Meta) && !Json.Bool(r.Meta,"autoClaimed"))PendingPlacement.ClaimFirst(r,results.Where(x=>x!=r));
+                    }
                 }
                 SaveResults();
             }catch(Exception error){
                 foreach(var old in changed){old.row.Pending=old.Pending;old.row.Selected=old.Selected;old.row.Meta=old.Meta;}
-                Status();throw new IOException((stop?"停止未生效":"重试未生效")+"，无法保存回填状态，请检查磁盘空间和写入权限。",error);
+                Status();if(error is InvalidDataException)throw;throw new IOException((stop?"停止未生效":"重试未生效")+"，无法保存回填状态，请检查磁盘空间和写入权限。",error);
             }
         }
         if(stop)placementPolling.Prune(results.Where(r=>r.Pending).Select(r=>r.Id));
-        else {placementPolling.Request(group.Select(r=>r.Id));placementPolling.Ready();lastPlacement=DateTime.MinValue;}
+        else if(group.Any(r=>r.Pending)){placementPolling.Request(group.Where(r=>r.Pending).Select(r=>r.Id));placementPolling.Ready();lastPlacement=DateTime.MinValue;}
+        else {Status("已恢复为可选方案，请在属性中切换。","saved");return true;}
         if(job==null && batch==DisplayRun.currentBatchId)Status(stop?"已停止此组回填 · 图片仍保存在结果目录":"已安排回填 · 等待 PS 空闲",stop?"saved":"waiting");
         else Status();
         return true;
@@ -1787,6 +1828,8 @@ public sealed partial class FillBar : Form {
                     try{BatchLayer.Apply(ResultPath(preferred),new Dictionary<string,object>(preferred.Meta),layerId,LayerProperties.AllowedFiles(siblings),background);}
                     catch(Exception e){preferred=null;WindowStateLog("selection after placement: "+SafeLog.Error(e));}
                 }
+                // More candidates may have landed during the asynchronous disk commit.
+                if(sharedAsync)siblings=results.Where(r=>VariantGallery.BatchKey(r)==VariantGallery.BatchKey(result) && !PendingPlacement.Detached(r)).ToArray();
                 foreach(var sibling in siblings){sibling.Selected=sibling.Id==(preferred??result).Id;sibling.Meta["layerId"]=layerId;}
                 if(mergedPending.Count>1){
                     foreach(var mp in mergedPending){
@@ -1795,6 +1838,7 @@ public sealed partial class FillBar : Form {
                         mp.Meta.Remove("_offlinePrepackSig");
                     }
                 }
+                BatchLayer.RecordRevision(siblings,ResultPath(result),result.Meta);
                 result.Meta.Remove("_offlinePrepackSig");
             }else{result.Meta["layerId"]=FillCapture.Place(ResultPath(result),result.Meta,background,displayProof);result.Selected=VariantGallery.Number(result)==1;}
             propertiesContextReadAt=DateTime.MinValue;
@@ -1817,7 +1861,7 @@ public sealed partial class FillBar : Form {
             if(batchId==currentBatchId && batchFailure.Length>0)ReturnStatus(BatchFailureStatus(),"partial");
             else if(siblings.Any(r=>r.Pending))ReturnStatus("已回填 "+siblings.Count(PendingPlacement.Loaded)+"/"+siblings.Length+" 张 · 其余方案自动回填中","waiting");
             else if(siblings.Any(PendingPlacement.Paused))ReturnStatus("部分方案已回填 · 失败的方案已暂停，可在任务中重试","partial");
-            else ReturnStatus(returnedWarning.Length>0?returnedWarning+" · 已保留并载入结果":batchId.Length>0 && Convert.ToInt32(result.Meta["variantCount"])>1?"已逐张载入 · 在 RECAST 属性中切换方案":"已自动载入独立图层 · 原图保留","complete");
+            else ReturnStatus(returnedWarning.Length>0?returnedWarning+" · 已保留并载入结果":batchId.Length>0 && Convert.ToInt32(result.Meta["variantCount"])>1?"已回填 · 其他方案在属性中按需切换":"已自动载入独立图层 · 原图保留","complete");
         }if(!sharedAsync)timing.Stage(PhotoshopDiagnosticStage.GuardLeaseReleased);timing.Complete();}
         catch(OperationCanceledException){
             if(timing!=null)timing.Deferred();
@@ -1827,6 +1871,15 @@ public sealed partial class FillBar : Form {
             ReturnStatus("等待操作结束后自动回填","waiting");
         }
         catch(PhotoshopBusyException){TraceReturn("ps-busy");placementPolling.Wait(pendingKey,DateTime.UtcNow);if(timing!=null)timing.Deferred();ReturnStatus("结果已保存 · PS 忙碌，稍后自动重试载入","waiting");}
+        catch(PhotoshopOutcomeUnknownException){
+            if(timing!=null)timing.Failed();
+            if(attempted==null){placementPolling.Wait(pendingKey,DateTime.UtcNow);ReturnStatus("暂时无法核对 PS 文档，稍后重查","waiting");return;}
+            attempted.Meta.Remove("placementStarted");
+            PendingPlacement.Stop(attempted,"needs-review");
+            placementPolling.Complete(attempted.Id);
+            try{SaveResults();}catch(Exception persist){WindowStateLog("uncertain placement: "+SafeLog.Error(persist));}
+            ReturnStatus("无法确认是否已回填 · 已停止自动重试，请先检查原结果层","partial");return;
+        }
         catch(Exception ex){
             if(attempted!=null && !attempted.Pending && !PendingPlacement.Detached(attempted)){
                 WindowStateLog("placement display: "+SafeLog.Error(ex));
@@ -1835,7 +1888,7 @@ public sealed partial class FillBar : Form {
             TraceReturn("placement-error");
             if(timing!=null)timing.Failed();
             if(attempted==null)placementPolling.Wait(pendingKey,DateTime.UtcNow);
-            else if(placementPolling.Failed(attempted.Id,DateTime.UtcNow)){
+            else if(ex.Message.Contains("LINK_TARGET:") || ex.Message.Contains("LINK_MASK:") || placementPolling.Failed(attempted.Id,DateTime.UtcNow)){
                 attempted.Meta.Remove("placementStarted");
                 PendingPlacement.Stop(attempted,PendingPlacement.RetryPaused);
                 try{SaveResults();}
@@ -1843,7 +1896,7 @@ public sealed partial class FillBar : Form {
                     WindowStateLog("pause placement: "+SafeLog.Error(persist));
                     ReturnStatus("已暂停此结果，无法保存状态，请检查磁盘空间和写入权限","partial");return;
                 }
-                ReturnStatus("回填连续失败 3 次，已暂停此结果 · 可在任务中重试 · "+ex.Message,"partial");return;
+                ReturnStatus("回填已暂停 · 可在任务中重试 · "+ex.Message,"partial");return;
             }
             ReturnStatus("回填未完成 · "+ex.Message,"waiting");
         }
@@ -1946,17 +1999,31 @@ public sealed partial class FillBar : Form {
                         if((workflow!=null || productWorkflow!=null) && Json.Str(delivery,"userPrompt").Length>0)resultInstruction+="\n"+Json.Str(delivery,"userPrompt");
                         var savedResult=new FillResult {Id=resultId,File=resultId+".png",Meta=resultMeta,Pending=Json.Str(meta,"creationId").Length==0,Instruction=resultInstruction,Prompt=currentPrompt,Created=DateTime.Now.ToString("s")};
                         string imageFile=ResultStorage.SavePng(FilePath("outputs"),batchOutputDirectory,savedResult,PngColorProfile.AsSrgb(bytes));
-                        if(separateLayerMask && composed.LayerMasks!=null && composed.LayerMasks.Length>0 && composed.LayerMasks[0].StartsWith("data:image/png;base64,",StringComparison.Ordinal)){
+                        if(separateLayerMask || resultMeta.ContainsKey("inheritedLayerMaskFile")){
+                            resultMeta["requiresLayerMask"]=true;
+                            string maskPath=Path.ChangeExtension(imageFile,".mask.png");
+                            // A recovered PNG may have an orphaned older mask. Never
+                            // display that mask as if it belonged to the new result.
+                            if(File.Exists(maskPath))maskPath=Path.ChangeExtension(imageFile,"."+Guid.NewGuid().ToString("N")+".mask.png");
+                            string temporary=maskPath+"."+Guid.NewGuid().ToString("N")+".tmp";
+                            resultMeta["layerMaskFile"]=Path.GetFileName(maskPath);
                             try{
-                                byte[] maskBytes=Convert.FromBase64String(composed.LayerMasks[0].Substring(composed.LayerMasks[0].IndexOf(',')+1));
-                                string maskPath=Path.ChangeExtension(imageFile,".mask.png");
-                                File.WriteAllBytes(maskPath,maskBytes);
-                                resultMeta["layerMaskFile"]=Path.GetFileName(maskPath);
-                            }catch(Exception err){WindowStateLog("layer mask save: "+SafeLog.Error(err));}
-                        }else if(resultMeta.ContainsKey("inheritedLayerMaskFile")){
-                            string inherited=Json.Str(resultMeta,"inheritedLayerMaskFile");
-                            if(inherited.Length>0 && File.Exists(Path.Combine(Path.GetDirectoryName(imageFile),inherited)))resultMeta["layerMaskFile"]=inherited;
-                            resultMeta.Remove("inheritedLayerMaskFile");
+                                if(separateLayerMask){
+                                    string encoded=composed.LayerMasks==null?null:composed.LayerMasks.FirstOrDefault();
+                                    if(string.IsNullOrEmpty(encoded) || !encoded.StartsWith("data:image/png;base64,",StringComparison.Ordinal))throw new InvalidDataException("未收到独立蒙版");
+                                    File.WriteAllBytes(temporary,Convert.FromBase64String(encoded.Substring(encoded.IndexOf(',')+1)));
+                                }else{
+                                    string inherited=Json.Str(resultMeta,"inheritedLayerMaskFile");
+                                    if(Path.GetFileName(inherited)!=inherited || !inherited.EndsWith(".mask.png",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException();
+                                    resultMeta["inheritedMaskGrid"]=true;
+                                    File.Copy(Path.Combine(Path.GetDirectoryName(imageFile),inherited),temporary);
+                                }
+                                File.Move(temporary,maskPath);
+                                VariantPreview.RequireMask(imageFile,resultMeta);
+                            }catch(Exception err){
+                                PendingPlacement.Stop(savedResult,PendingPlacement.RetryPaused);
+                                WindowStateLog("layer mask save: "+SafeLog.Error(err));
+                            }finally{resultMeta.Remove("inheritedLayerMaskFile");try{if(File.Exists(temporary))File.Delete(temporary);}catch(IOException){}}
                         }
                         // Preserve the untouched model output for every local
                         // composition, including feathered and expanded edits.
@@ -1987,13 +2054,15 @@ public sealed partial class FillBar : Form {
                                 resultMeta["hasFullOutpaint"]=true;
                             }catch(Exception err){WindowStateLog("outpaint alternate unavailable: "+SafeLog.Error(err));}
                         }
-                        if(priorResult!=null){
-                            foreach(string key in new[]{"layerId","creationFilled","placementState","containerFile","containerCompName","containerLayerId","containerSelectedComp"})if(priorResult.Meta.ContainsKey(key))savedResult.Meta[key]=priorResult.Meta[key];
+                        if(priorResult!=null && !PendingPlacement.Paused(savedResult)){
+                            foreach(string key in new[]{"layerId","creationFilled","placementState","autoClaimed","sharedRevision","containerFile","containerCompName","containerLayerId","containerSelectedComp"})if(priorResult.Meta.ContainsKey(key))savedResult.Meta[key]=priorResult.Meta[key];
                             savedResult.Pending=priorResult.Pending;savedResult.Selected=priorResult.Selected;
                         }
+                        if(priorResult==null)PendingPlacement.ClaimFirst(savedResult,results.Concat(unavailableResults));
                         if(priorResult!=null){savedResult.Created=priorResult.Created;results[results.IndexOf(priorResult)]=savedResult;}else results.Add(savedResult);
                         SaveResults();batchSaved++;generationProgress.Complete("save",index);
-                        Status("已保存 "+batchSaved+"/"+count+" 张"+(Json.Str(meta,"creationId").Length>0?" · 在创作中选择结果后回填":" · 正在逐张载入"),Json.Str(meta,"creationId").Length>0?"saved":"place");
+                        if(PendingPlacement.Cached(savedResult))generationProgress.Complete("load",index);
+                        Status("已保存 "+batchSaved+"/"+count+" 张"+(Json.Str(meta,"creationId").Length>0?" · 在创作中选择结果后回填":PendingPlacement.Paused(savedResult)?" · 蒙版异常，回填已暂停":PendingPlacement.Cached(savedResult)?" · 已缓存，可在属性中切换":" · 等待回填"),Json.Str(meta,"creationId").Length>0?"saved":"place");
                         // Only this serialized consumer composes or touches PS;
                         // other requests keep running while the result is placed.
                         Tick(null,EventArgs.Empty);
@@ -2316,6 +2385,10 @@ public sealed partial class FillBar : Form {
                     Post(new{taskbarFocused=false,popupInteractionProtected=false});
                 }
                 value=true;break;
+            case "link-arm":value=await ArmLinkReceive();break;
+            case "link-route":value=RouteLinkReceive(Json.Str(data,"ticket"),Json.Str(data,"route"));break;
+            case "link-release":value=CancelLinkReceive(Json.Str(data,"ticket"));break;
+            case "link-apply":value=await ApplyLinkReceive(Json.Str(data,"ticket"));break;
             case "variants":value=GalleryView(Json.Str(data,"batchId",galleryBatchId));break;
             case "select-variant":
                 if(placing || capturingReference || PhotoshopScriptGate.Executing)throw new Exception("PS 正在处理画面，请稍后重试。");
@@ -2376,14 +2449,15 @@ public sealed partial class FillBar : Form {
             case "cancel-queued":
                 var targetRun=runs.FirstOrDefault(r=>r.key==Json.Str(data,"idRun"));
                 if(targetRun!=null){targetRun.userStopped=true;targetRun.source.Cancel();}value=targetRun!=null;break;
-            case "generate":value=Json.Str(data,"workflow")==MoveRepairSession.WorkflowId?await RunMoveRepair(data):await RunGeneration(data);
+            case "generate":if(linkInbox!=null || linkApplying)throw new InvalidOperationException("请先结束接收图片，未提交生成。");
+                value=Json.Str(data,"workflow")==MoveRepairSession.WorkflowId?await RunMoveRepair(data):await RunGeneration(data);
                 break;
             default:throw new Exception("未知操作。");
             }
             Post(new {id=id,ok=true,value=value,settingsOperationId=settingsOperationId});
             if(updateExitQueued)BeginInvoke((Action)ExitForPluginUpdate);
         }catch(OperationCanceledException){Status(stage=="canvas" || stage=="capture"?"已停止等待读图 · 尚未提交生图请求":"已停止 · 已保存 "+batchSaved+"/"+batchTotal+" 张"+(batchSaved>0?"，稍后自动载入":"")+" · 服务商已提交的任务仍可能计费","cancelled");Post(new {id=id,ok=false,error=phase});}
-        catch(Exception ex){WindowStateLog((command=="generate"?"generation":command=="settings"?"settings":"panel command")+" failed: "+SafeLog.Error(ex));string error=ex.Message;if(apiKey.Length>0)error=error.Replace(apiKey,"[密钥已隐藏]");CompleteChatGeneration(chatRequestId,error);if(job==null)Status(error,command=="generate" && batchSaved>0 && batchFailure.Length>0?"partial":"error");else Status();Post(new {id=id,ok=false,error=error,settingsOperationId=settingsOperationId});}
+        catch(Exception ex){WindowStateLog((command=="generate"?"generation":command=="settings"?"settings":"panel command")+" failed: "+SafeLog.Error(ex));string error=ex.Message;if(apiKey.Length>0)error=error.Replace(apiKey,"[密钥已隐藏]");CompleteChatGeneration(chatRequestId,error);if(command.StartsWith("link-",StringComparison.Ordinal)){Post(new{id=id,ok=false,error=error});return;}if(job==null)Status(error,command=="generate" && batchSaved>0 && batchFailure.Length>0?"partial":"error");else Status();Post(new {id=id,ok=false,error=error,settingsOperationId=settingsOperationId});}
     }
 }
 }

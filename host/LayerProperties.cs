@@ -22,13 +22,18 @@ public static class LayerProperties {
         return matches.LastOrDefault();
     }
     public static bool SameContext(IDictionary<string,object> a,IDictionary<string,object> b){
-        return a!=null && b!=null && new[]{"docId","layerId","selectedCount"}.All(k=>a.ContainsKey(k)&&b.ContainsKey(k)&&Convert.ToInt32(a[k])==Convert.ToInt32(b[k])) && Json.Str(a,"fileReference")==Json.Str(b,"fileReference") && Comp(a,"compID")==Comp(b,"compID");
+        return a!=null && b!=null && new[]{"historyId","parentPath","docWidth","docHeight","docName"}.All(k=>a.ContainsKey(k)==b.ContainsKey(k) && Json.Str(a,k)==Json.Str(b,k)) && new[]{"docId","layerId","selectedCount"}.All(k=>a.ContainsKey(k)&&b.ContainsKey(k)&&Convert.ToInt32(a[k])==Convert.ToInt32(b[k])) && Json.Str(a,"fileReference")==Json.Str(b,"fileReference") && Comp(a,"compID")==Comp(b,"compID");
     }
     public static FillResult Choose(IEnumerable<FillResult> history,IDictionary<string,object> expected,IDictionary<string,object> current,string id){
         if(!SameContext(expected,current))throw new Exception("所选图层已改变，请在当前图层重新选择方案。");
         var results=history.ToArray();var bound=Resolve(results,current);
         if(bound==null)throw new Exception("当前图层不再属于这些生成方案。");
-        var chosen=results.FirstOrDefault(r=>r.Id==id && BatchKeyMatches(r,bound) && PendingPlacement.Loaded(r));
+        // A deliberate selection on a copy is still supported. The original
+        // bound layer, however, must not silently follow a moved ancestor.
+        if(bound.Meta.ContainsKey("sourceParents") && Json.Str(bound.Meta,"docId")==Json.Str(current,"docId") && Json.Str(bound.Meta,"layerId")==Json.Str(current,"layerId") &&
+            (Json.Str(bound.Meta,"sourceParents")!=Json.Str(current,"parentPath") || new[]{"docWidth","docHeight"}.Any(k=>bound.Meta.ContainsKey(k) && Json.Str(bound.Meta,k)!=Json.Str(current,k))))
+            throw new Exception("原结果层所在组、画板或文档尺寸已变，未替换方案。");
+        var chosen=results.FirstOrDefault(r=>r.Id==id && BatchKeyMatches(r,bound) && PendingPlacement.Selectable(r));
         if(chosen==null)throw new Exception("这个方案尚未完成载入。");
         return chosen;
     }
@@ -65,7 +70,9 @@ public static class LayerProperties {
             // The selected thumbnail follows the actual embedded contents. A
             // duplicated layer can therefore show its own independent choice.
             item["selected"]=Json.Str(item,"id")==bound.Id;
-            item["pending"]=!PendingPlacement.Loaded(siblings.First(r=>r.Id==Json.Str(item,"id")));
+            var row=siblings.First(r=>r.Id==Json.Str(item,"id"));
+            item["pending"]=!PendingPlacement.Selectable(row);
+            item["cached"]=PendingPlacement.Cached(row);
             return (object)item;
         }).ToArray();
         string failure=siblings.Select(r=>Json.Str(r.Meta,"batchFailure")).FirstOrDefault(s=>s.Length>0)??"";

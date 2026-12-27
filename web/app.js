@@ -3,6 +3,7 @@
   const $ = id => document.getElementById(id), native = !!(window.chrome && chrome.webview);
   // Normal placement runs automatically. Manual retry belongs to a paused result.
   window.recastPlacementText = data => {
+    if(data.linkReview)return '请先核对 PS 中的写入结果';
     if(data.placementPaused)return '回填已暂停 · 可重试';
     const failure=Number(data.batchFailed)>0?` · ${data.batchFailed} 张生成失败`:'';
     if(data.placementRunning)return '正在回填…'+failure;
@@ -159,11 +160,11 @@
   function request(command, data = {}) {
     if (!native) return Promise.reject(new Error('请从 Photoshop 的「文件 → 自动 → RECAST」打开。'));
     return new Promise((resolve, reject) => {
-      const minutes = command === 'generate' ? 44 : 12;
+      const minutes = command === 'generate' ? 44 : command.startsWith('link-') ? 1 : 12;
       const id = String(++sequence), timer = setTimeout(() => {
         pending.delete(id);
         const error = new Error(command === 'settings' ? '尚未收到保存结果，不代表保存失败。可以继续编辑或关闭；点击「确认上次保存」只核对原提交，新草稿不会被覆盖。' : command === 'generate' ? '等待超时，原任务可能仍在运行，请先核对渠道记录。' : '操作超时。');
-        error.outcomeUnknown = command === 'settings'; reject(error);
+        error.outcomeUnknown = command === 'settings' || command === 'link-apply'; reject(error);
       }, ['settings', 'init', 'settings-read', 'prepare-ui-reload', 'api-ping', 'usage-stats', 'custom-skills-list', 'custom-skills-save', 'custom-skills-delete', 'team-config-export', 'team-config-import', 'env-check'].includes(command) ? 8000 : command==='move-repair-begin'?30000:minutes * 60 * 1000);
       pending.set(id, { resolve, reject, timer, settingsOperationId: command === 'settings' ? data.operationId : null });
       try { chrome.webview.postMessage({ id, command, data }); }
@@ -250,7 +251,7 @@
       hostTaskBusy = !!message.busy; hostPendingCount = Math.max(0, Number(message.pending) || 0);
       syncJob(); progress(message);
       placementLocked = !!message.pending && !!(message.placementQueued || message.placementRunning);
-      $('place').hidden = !message.pending || !message.placementPaused;
+      $('place').hidden = !message.pending || !message.placementPaused || !!message.linkReview;
       $('place').disabled = requestingPlacement || placementLocked;
       $('place').textContent = placementLocked ? (message.placementQueued ? '已排队' : '回填中') : `重试载入 (${message.pending})`; return;
     }
@@ -417,25 +418,13 @@
     if (!before.prompt && !before.references.length) return;
     importing = true; referenceBusy(); mentions.close();
     try {
-      // Clearing is a draft reset, not a settings reset. Capture the ordinary
-      // controls before the workflow change below; refreshModel() may restore
-      // the channel default while the hidden skill selector is being cleared.
-      const preservedCount = $('count').value;
-      const preservedCountExplicit = $('count').dataset.countExplicit;
-      const preservedMode = $('mode').value;
-      const preservedPromptMode = $('promptMode').value;
+      // Mark an empty selection as intentional as well: a late startup draft
+      // must not silently enable a skill the user never saw before clearing.
+      if (!$('workflow').value) $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
       references = []; referencesOpen = false;
       $('prompt').value = '';
       $('prompt').setSelectionRange(0, 0);
       $('prompt').dispatchEvent(new Event('input', { bubbles: true }));
-      // A clear removes the selected skill as well as its hidden state, but it
-      // must not reset the user's ordinary mode/count preferences.
-      if ($('workflow').value) $('workflow').value = '';
-      $('workflow').dispatchEvent(new Event('change',{bubbles:true}));
-      $('mode').value = preservedMode;
-      $('promptMode').value = preservedPromptMode;
-      $('count').value = preservedCount;
-      if (preservedCountExplicit !== undefined) $('count').dataset.countExplicit = preservedCountExplicit;
       renderReferences(false);
       // Clearing is a destructive reset, not a reference-removal checkpoint:
       // Ctrl+Z must not resurrect a stale prompt or images that were already
@@ -877,6 +866,7 @@
       status(text);
       if (chatRequestId) try { await request('chat-generation-reject', { chatRequestId, error: text }); } catch (error) { status(error.message); }
     }
+    if (window.LinkInbox?.active()) { await reject('请先结束接收图片。'); return; }
     if (opening || initializing || !settingsLoaded || composing || $('generate').disabled || busy || switching || importing || moveRepairPreparing) { if (chatRequestId) await reject('任务栏正在生成、读取参考图或切换设置，请稍后重试。'); return; }
     mentions.close();
     if(window.recastSafety?.blocked()){await reject('请先处理任务栏提示。');return;}
@@ -912,6 +902,7 @@
   }
   // A task-local shortcut: never rewrite the editor, workflow or ordinary draft.
   async function smartOutpaint() {
+    if (window.LinkInbox?.active()) return;
     if (opening || composing || !settingsLoaded || busy || switching || importing || initializing || smartOutpaintInFlight) return;
     const inputs = references.map(({ name, dataUrl, role, note, mentionId, source }) => ({ name, dataUrl, role, note, mentionId, source }));
     const task = { prompt: smartOutpaintPrompt, mode: 'expand', promptMode: 'direct', smartOutpaint: true,
@@ -961,7 +952,7 @@
   };
   $('place').onclick = async () => {
     const button=$('place');
-    if(button.disabled || !hostPendingCount)return;
+    if(button.hidden || button.disabled || !hostPendingCount || window.LinkInbox?.active())return;
     requestingPlacement=true;button.disabled=true;
     try { if(await request('place',{batchId:returnBatch})===false)status('任务已结束或正在回填，无需重复载入'); }
     catch(error){ status(error.message); }
@@ -1004,7 +995,7 @@
   });
   document.addEventListener('keydown', event => {
     if (event.defaultPrevented || composing || event.isComposing || event.keyCode === 229 || document.querySelector('dialog[open]')) return;
-    if (event.ctrlKey && event.key === 'Enter' && !opening && !window.aiFillSelects?.isOpen()) {
+    if (event.ctrlKey && event.key === 'Enter' && !window.LinkInbox?.active() && !opening && !window.aiFillSelects?.isOpen()) {
       event.preventDefault();
       if (!event.repeat && !mentionsOpen && !window.aiFillLayout?.optionsOpen() && !$('generate').disabled) generate();
     }

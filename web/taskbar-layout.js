@@ -64,7 +64,7 @@
     if(!data.ok)$('status').textContent=data.error||'属性面板暂时无法打开';
   });
   function noteResult(text,openable=false){
-    resultNote.title=openable?'打开 RECAST 属性 · '+text:text;
+    resultNote.title=openable?'打开属性 · '+text:text;
     properties.hidden=!openable;notice.hidden=openable;
     properties.textContent=openable?text:'';notice.textContent=openable?'':text;
     properties.setAttribute('aria-label',resultNote.title);
@@ -128,9 +128,12 @@
         finally{selecting=false;resultBar.inert=false;}
       };
     }
+    window.LinkState?.preview(view.batchId,selected);
     thumbs.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
   }
+  let lastResult=null;
   async function resultState(data){
+    lastResult=data;
     if(data.busy || data.pending || data.stage==='complete')clearBlock();
     if(!data.busy&&!data.pending&&data.stage==='error'){
       const message=String(data.status);
@@ -140,15 +143,20 @@
       if(/请先打开.*文档/.test(message)){warn('document');return;}
     }
     if(blocked)return;
-    const waiting=!data.busy&&(data.pending>0||(data.stage==='saved'&&data.placementStopped));
+    const waiting=!data.busy&&(data.linkReview||data.pending>0||(data.stage==='saved'&&data.placementStopped));
     const ready=!data.busy&&!data.pending&&data.batchId&&data.batchLoaded>0&&data.batchTotal>1&&['complete','partial'].includes(data.stage);
     if(!active||(!waiting&&!ready)){if(displayed)dismissResults();if(data.busy)dismissed='';return;}
-    const id=waiting?`wait/${data.batchId}/${data.status}/${data.pending}/${data.placementWait}/${data.placementPaused}/${data.placementRunning}/${data.placementQueued}`:`batch/${data.batchId}/${data.batchLoaded}`;
+    const id=waiting?`wait/${data.batchId}/${!!data.linkReview}/${data.status}/${data.pending}/${data.placementWait}/${data.placementPaused}/${data.placementRunning}/${data.placementQueued}`:`batch/${data.batchId}/${data.batchLoaded}/${data.linkCached||0}/${data.linkSelected||0}/${data.batchFailed||0}`;
     if(id===displayed||id===dismissed)return;
+    // Status precedes the select-variant reply. That reply already contains the
+    // updated gallery; do not request it twice or replace a newer batch.
+    if(selecting&&ready&&displayed.startsWith(`batch/${data.batchId}/`)){
+      displayed=id;return;
+    }
     const serial=++version;displayed=id;guarded=waiting;
     thumbs.replaceChildren();resultBar.hidden=false;controls.classList.add('show-results');
-    useResult.hidden=waiting&&(!data.pending||!data.placementPaused);useResult.disabled=!waiting||!!(data.placementRunning||data.placementQueued);
-    if(waiting){noteResult(data.pending?window.recastPlacementText(data):data.status);useResult.textContent='重试回填';return;}
+    useResult.hidden=waiting&&(!!data.linkReview||!data.pending||!data.placementPaused);useResult.disabled=!waiting||!!(data.placementRunning||data.placementQueued);
+    if(waiting){noteResult(data.linkReview?'请先核对 PS 中的写入结果':data.pending?window.recastPlacementText(data):data.status);useResult.textContent='重试回填';return;}
     noteResult('正在读取方案…');useResult.textContent='完成';
     try{
       const view=await window.aiFillChannelBridge.request('variants',{batchId:data.batchId});
@@ -490,7 +498,7 @@
     $('chat-open').setAttribute('aria-label', '创作');
     if (active) {
       const mode = $('mode').value || 'auto';
-      $('prompt').placeholder = mode === 'expand' ? '描述扩图要求，@ 可引用图片；可留空自然延续…' : mode === 'fill' ? '描述修改要求，@ 引用图片；留空自然填充…' : '上传参考图，输入文字或用 @ 引用图片';
+      $('prompt').placeholder = mode === 'expand' ? '描述扩图要求，@ 可引用图片；可留空自然延续…' : mode === 'fill' ? '描述修改要求，@ 引用图片；留空自然填充…' : '输入要求，或用 @ 引用图片';
       $('prompt').removeAttribute('title');
     }
   }
@@ -645,5 +653,10 @@
     sync(); document.dispatchEvent(new Event('taskbar-layout-change'));
   }
   preference.hidden = true;
-  window.aiFillLayout = { apply, sync, active: () => active, closeOptions, closeSkills, setWorkflow, bindMenu,closeMenu,optionsOpen:()=>!!flyout || !options.hidden&&!optionsClosing || !skills.hidden };
+  function showBatch(id){
+    if(!active || selecting || !lastResult || lastResult.batchId!==id || lastResult.busy || blocked)return;
+    if(displayed) { thumbs.querySelector('[aria-pressed=true]')?.focus(); return; }
+    dismissed='';resultState(lastResult);
+  }
+  window.aiFillLayout = { showBatch, apply, sync, active: () => active, closeOptions, closeSkills, setWorkflow, bindMenu,closeMenu,optionsOpen:()=>!!flyout || !options.hidden&&!optionsClosing || !skills.hidden };
 })();

@@ -77,7 +77,7 @@ public sealed class UpdateService : IDisposable {
     public string StagedManifestPath {get{lock(gate)return ready==null?"":Path.Combine(ready.Folder,"RECAST-update.json");}}
     public string StagedSignaturePath {get{lock(gate)return ready==null?"":Path.Combine(ready.Folder,"RECAST-update.json.sig");}}
     public bool RequiresPhotoshopExit {get{lock(gate){if(ready==null)return false;try{
-        string native=Path.Combine(application,"RECAST.8li"),panel=Path.Combine(application,"properties","native.html");
+        string native=File.Exists(Path.Combine(application,"DesignFlowLink.8li"))?Path.Combine(application,"DesignFlowLink.8li"):Path.Combine(application,"RECAST.8li"),panel=Path.Combine(application,"properties","native.html");
         return !File.Exists(native)||!File.Exists(panel)||!UpdatePackage.HashEquals(UpdatePackage.FileHash(native),ready.Manifest.NativeSha256);
     }catch(IOException){}catch(UnauthorizedAccessException){}return true;}}}
     public bool CanRollback {get{

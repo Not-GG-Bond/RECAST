@@ -13,7 +13,8 @@ internal sealed class DesignFlowMcp : IDisposable {
     readonly Process process;
     int sequence;
     internal static Func<string,Dictionary<string,object>,CancellationToken,Dictionary<string,object>> Reader;
-    internal DesignFlowMcp(string cli) {
+    internal DesignFlowMcp(string cli,CancellationToken cancellation=default(CancellationToken)) {
+        cancellation.ThrowIfCancellationRequested();
         if(Reader!=null)return;
         string executable=Path.Combine(Path.GetDirectoryName(DesignFlow.Locate(cli)),"designflow-desktop.exe");
         if(!File.Exists(executable))throw new Exception("DesignFlow 官方后台恢复组件缺失；请保留原任务，不要重新生成。");
@@ -22,7 +23,7 @@ internal sealed class DesignFlowMcp : IDisposable {
         process.StandardInput.AutoFlush=true;
         process.ErrorDataReceived+=(s,e)=>{};process.BeginErrorReadLine();
         try{
-            Call("initialize",new{protocolVersion="2024-11-05",capabilities=new{},clientInfo=new{name="RECAST",version=BuildInfo.Version}},CancellationToken.None);
+            Call("initialize",new{protocolVersion="2024-11-05",capabilities=new{},clientInfo=new{name="RECAST",version=BuildInfo.Version}},cancellation);
             process.StandardInput.WriteLine(Json.Encode(new{jsonrpc="2.0",method="notifications/initialized"}));
         }catch{Dispose();throw;}
     }
@@ -40,8 +41,10 @@ internal sealed class DesignFlowMcp : IDisposable {
         }
         throw new Exception("DesignFlow 后台查询超时；原任务保留，未重新提交。");
     }
-    internal Dictionary<string,object> ReadJob(string jobId,CancellationToken token) {
-        var arguments=new Dictionary<string,object>{{"jobId",jobId}};
+    internal Dictionary<string,object> ReadJob(string jobId,CancellationToken token,bool wait=false) {
+        token.ThrowIfCancellationRequested();
+        var arguments=new Dictionary<string,object>{{"jobId",jobId},{"wait",wait}};
+        if(wait)arguments["timeoutMs"]=15000; // below the 45s stdio deadline; stop requests never wait
         if(Reader!=null)return Reader("designflow_query_request",arguments,token);
         var response=Call("tools/call",new{name="designflow_query_request",arguments=arguments},token);
         var block=Json.Array(response,"content").OfType<Dictionary<string,object>>().FirstOrDefault(c=>Json.Str(c,"type")=="text");

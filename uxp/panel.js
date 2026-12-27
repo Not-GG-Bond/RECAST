@@ -93,7 +93,8 @@ async function syncAppearance() {
     const next = JSON.stringify([activity.busy, activity.placing, activity.photoshopExecuting, activity.capturingReference, activity.pending, activity.stage]);
     if (lastActivity !== null && next !== lastActivity) changed();
     lastActivity = next;
-    const nativeReadDue = Date.now() - nativeReadAt >= 800;
+    // Poll unmatched layers less often; notifications and explicit actions bypass this delay.
+    const nativeReadDue = !nativeReadAt || Date.now() - nativeReadAt >= (controller.view && controller.view.matched ? 1200 : 3600);
     if (nativePlatform && !changeTimer && (nativeReadDue || controller.retryPending)) { nativeReadAt = Date.now(); await controller.refresh(); }
     else if (controller.retryPending && !changeTimer && !activity.photoshopExecuting && !activity.placing && !activity.capturingReference && !(activity.busy && ['capture', 'canvas'].includes(activity.stage))) await controller.refresh();
   } catch (error) {
@@ -469,7 +470,7 @@ const controller = new ControllerType({ context, request, render });
 // Solid surfaces do not need any background canvas reads or modal pixel leases.
 function changed() { if (!visible) return; controller.invalidate(); if (changeTimer) clearTimeout(changeTimer); if (visible) changeTimer = setTimeout(() => { changeTimer = null; if (visible) controller.refresh(); }, 200); }
 const panelLifecycle = {
-  show() { if (!visible) { hostAttempted = false; nativeReadAt = 0; } visible = true; renderKey = ''; setupCards(); syncAppearance(); if (!nativePlatform) controller.refresh(); if (!timer) timer = setInterval(() => { if (visible) syncAppearance(); }, 800); },
+  show() { if (!visible) { hostAttempted = false; nativeReadAt = 0; } visible = true; renderKey = ''; setupCards(); syncAppearance(); if (!nativePlatform) controller.refresh(); if (!timer) timer = setInterval(() => { if (visible) syncAppearance(); }, 1200); },
   hide() { closePreview(false); visible = false; controller.invalidate(); if (timer) clearInterval(timer); if (changeTimer) clearTimeout(changeTimer); timer = changeTimer = null; },
   destroy() { closePreview(false); visible = false; controller.invalidate(); if (timer) clearInterval(timer); if (changeTimer) clearTimeout(changeTimer); timer = changeTimer = null; }
 };

@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 namespace PSAICanvas {
 public sealed partial class FillBar {
     async Task<object> RunGeneration(Dictionary<string,object> data,Dictionary<string,object> frozenCapture=null,string creationId="",MoveRepairWork moveWork=null,Dictionary<string,object> frozenSettings=null,string frozenApiKey=null,CancellationToken parentToken=default(CancellationToken),Action creationSubmissionStarting=null) {
+                if(linkInbox!=null || linkApplying)throw new InvalidOperationException("请先结束接收图片，未提交生成。");
                 historyFile.RequireWritable();configFile.RequireWritable();
                 if(!startupMode.AllowPaidRequests)throw new Exception("启动隔离测试不提交生图或付费请求。");
                 string chatRequestId=Json.Str(data,"chatRequestId");
@@ -124,7 +125,7 @@ public sealed partial class FillBar {
                     string selectionRelease=await FillCapture.CompleteSelectionRelease(meta,()=>captureProcess.HasExited?"":PhotoshopSession(captureProcess),job.Token);
                     NormalizationLog("selection","release",new{state=selectionRelease,frozen=frozenCapture!=null});
                     if(selectionRelease=="busy" || selectionRelease=="failed")Status("画面与蒙版已保存；PS 暂未取消选区，继续使用本次快照生成","capture");
-                    run.document=Json.Str(meta,"docName");
+                    run.document=Json.Str(meta,"docName");run.targetLabel=LinkTargetLabel(meta);
                     if(CanReserveDisplay && parallel && !explicitCrop && ColorPreset.Selected(snapshot)=="none" && !job.IsCancellationRequested && access()==CaptureAccess.Ready)
                         displaySlot=CreateDisplaySlot(meta);
                     if(creationId.Length==0 && !moveRepair && chatRequestId.Length==0){
@@ -195,6 +196,8 @@ public sealed partial class FillBar {
                     generationProgress.Complete("capture");
                     if(!parallel)Post(new{effectiveBatchCount=count});
                     plan.manualEdgeFill=edgeFill && !Json.Bool(meta,"autoExpand");
+                    bool sharedOutput=creationId.Length==0 && (count>1 || (designflowChannel && flowithModel!=null && flowithModel.generationBatchSize>1));
+                    plan.CheckPlacementSize(expanding,sharedOutput,plan.sourceSize || (expanding && plan.smartOutpaint && !plan.manualEdgeFill) || (!expanding && !fullImage && plan.selectionFeatherFraction<=0));
                     if(expanding){
                         plan.selectionFeatherFraction=0;
                         if(string.IsNullOrEmpty(prepared.Mask))throw new Exception("扩图共享蒙版未准备完成，请重新生成。");
@@ -283,9 +286,9 @@ public sealed partial class FillBar {
                         string taskCanvas=FlowithCowork.CurrentTaskCanvas(await Task.Run(()=>FlowithCowork.ReadState(Json.Str(snapshot,"flowithAccountId"))));
                         for(int i=0;i<count;i++)flowithRequests[i]=flowithJobs.Create(taskCanvas,1,deliveries[i],Json.Str(snapshot,"flowithAccountId"));
                     }
-                    Status((creationId.Length>0?"创作结果仅预览 · ":"后台")+(count>1?"并行生成 ":"生成 ")+count+" 张"+(creationId.Length>0?" · 选择后回填PS":" · 完成一张就载入一张 · 你可以继续编辑"),"generate");
+                    Status((creationId.Length>0?"创作结果仅预览 · ":"后台")+(count>1?"并行生成 ":"生成 ")+count+" 张"+(creationId.Length>0?" · 选择后回填PS":" · 首张自动回填 · 其他方案按需切换"),"generate");
                     if(designflowChannel){
-                        var desStore=new DesignFlowJobs(folder){Downloading=downloading};
+                        var desStore=new DesignFlowJobs(folder){Downloading=downloading,StreamFirstGroup=true};
                         int candidateBatch=flowithModel.generationBatchSize>0?flowithModel.generationBatchSize:1;
                         batchTotal=count*candidateBatch;generationProgress.IncludeCandidates(batchTotal);
                         if(batchPrompts.Distinct().Count()==1 && !moveRepair){
@@ -314,7 +317,7 @@ public sealed partial class FillBar {
                     bool pendingBatch=results.Any(r=>r.Pending && Json.Str(r.Meta,"batchId")==batchId);
                     bool closedBatch=results.Any(r=>PendingPlacement.Detached(r) && Json.Str(r.Meta,"batchId")==batchId);
                     int smallerReturns=results.Count(r=>Json.Str(r.Meta,"batchId")==batchId && Json.Str(r.Meta,"resolutionWarning").Length>0);
-                    Status(creationId.Length>0?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 请在创作中预览并选择回填":pendingBatch?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 空闲后自动回填":closedBatch?"原文档已关闭 · 已保存 "+batchSaved+"/"+batchTotal+" 张，已停止回填":"已逐张载入 "+batchSaved+"/"+batchTotal+" 张"+(smallerReturns>0?" · "+smallerReturns+" 张未达到请求 "+plan.label:" · 在 RECAST 属性中切换"),creationId.Length>0?"saved":pendingBatch?"waiting":closedBatch?"saved":"complete");
+                    Status(creationId.Length>0?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 请在创作中预览并选择回填":pendingBatch?"已保存 "+batchSaved+"/"+batchTotal+" 张 · 空闲后自动回填":closedBatch?"有方案已暂停回填 · 已保存 "+batchSaved+"/"+batchTotal+" 张，已停止回填":"已保存 "+batchSaved+"/"+batchTotal+" 张"+(smallerReturns>0?" · "+smallerReturns+" 张未达到请求 "+plan.label:" · 已回填首张，在属性中切换"),creationId.Length>0?"saved":pendingBatch?"waiting":closedBatch?"saved":"complete");
                 }catch(OperationCanceledException){throw;}
                 catch(GenerationBatchException ex){
                     foreach(int failedIndex in ex.FailedIndices)for(int candidate=failedIndex;candidate<=batchTotal;candidate+=count)generationProgress.Fail(candidate);
